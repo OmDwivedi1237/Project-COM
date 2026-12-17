@@ -36,8 +36,13 @@ describe("schedule", () => {
   it("splits long work into blocks of at most maxBlockMinutes with breaks", () => {
     const r = schedule({ now: NOW, busy: [], availability: av, tasks: [task("essay", at(14, 23), 120)] });
     const lens = r.blocks.map((b) => minutesBetween(b.start, b.end));
-    expect(lens).toEqual([50, 50, 20]);
+    expect(lens).toEqual([50, 35, 35]); // no tiny 20-min leftover
     expect(minutesBetween(r.blocks[0].end, r.blocks[1].start)).toBe(10);
+  });
+
+  it("splits 60 minutes evenly instead of 50+10", () => {
+    const r = schedule({ now: NOW, busy: [], availability: av, tasks: [task("c", at(14, 23), 60)] });
+    expect(r.blocks.map((b) => minutesBetween(b.start, b.end))).toEqual([30, 30]);
   });
 
   it("avoids busy intervals (class meetings)", () => {

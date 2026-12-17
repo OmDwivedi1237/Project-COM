@@ -33,8 +33,8 @@ export interface ChangeResult {
 }
 
 /** Run after anything that changes tasks/meetings: re-plan, then update phone pings. */
-export async function afterChange(db: Db, cfg: AppConfig, now = new Date()): Promise<ChangeResult> {
-  const r = await replan(db, cfg.availability, now);
+export async function afterChange(db: Db, cfg: AppConfig, now = new Date(), opts: { full?: boolean } = {}): Promise<ChangeResult> {
+  const r = await replan(db, cfg.availability, now, opts);
   let notify: NotifySyncResult | null = null;
   if (ntfyReady(cfg)) notify = await syncNotifications(db, { server: cfg.ntfyServer, topic: cfg.ntfyTopic! }, r.removed, now);
   return { replan: r, notify };

@@ -51,6 +51,15 @@ export function studyWindows(av: Availability, from: Date): Interval[] {
   return out;
 }
 
+/** True if [start,end) lies entirely inside one of the intervals. */
+export function insideAny(start: Date, end: Date, intervals: Interval[]): boolean {
+  return intervals.some((w) => start >= w.start && end <= w.end);
+}
+
+export function overlapsAny(start: Date, end: Date, intervals: Interval[]): boolean {
+  return intervals.some((b) => start < b.end && end > b.start);
+}
+
 const roundUp = (d: Date, mins: number) => {
   const ms = mins * 60_000;
   return new Date(Math.ceil(d.getTime() / ms) * ms);
@@ -126,7 +135,10 @@ function allocate(free: Interval[], deadline: Date, minutes: number, av: Availab
     const usableEnd = slot.end < deadline ? slot.end : deadline;
     while (remaining > 0) {
       const room = minutesBetween(cursor, usableEnd);
-      const want = Math.min(remaining, av.maxBlockMinutes);
+      let want = Math.min(remaining, av.maxBlockMinutes);
+      // Avoid a tiny trailing block (e.g. 60 min -> 30+30, not 50+10).
+      if (remaining > av.maxBlockMinutes && remaining - av.maxBlockMinutes < av.minBlockMinutes)
+        want = Math.ceil(remaining / 2 / 5) * 5;
       // Don't create tiny fragments unless it's the last bit of the task.
       const minLen = Math.min(av.minBlockMinutes, remaining);
       if (room < minLen) break;
