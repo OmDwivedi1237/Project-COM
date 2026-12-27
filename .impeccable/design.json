@@ -1,0 +1,842 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-27T13:05:46.295Z",
+  "title": "Design System: Project COM",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#f2f6f4",
+        "tonalRamp": [
+          "oklch(15% 0.002 165)",
+          "oklch(26% 0.004 165)",
+          "oklch(38% 0.005 165)",
+          "oklch(50% 0.005 165)",
+          "oklch(62% 0.005 165)",
+          "oklch(74% 0.004 165)",
+          "oklch(85% 0.002 165)",
+          "oklch(95% 0.001 165)"
+        ]
+      },
+      "ground-dark": {
+        "role": "neutral",
+        "displayName": "Ground dark",
+        "canonical": "#101614",
+        "tonalRamp": [
+          "oklch(15% 0.004 173)",
+          "oklch(26% 0.007 173)",
+          "oklch(38% 0.010 173)",
+          "oklch(50% 0.010 173)",
+          "oklch(62% 0.010 173)",
+          "oklch(74% 0.008 173)",
+          "oklch(85% 0.005 173)",
+          "oklch(95% 0.002 173)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 107)",
+          "oklch(26% 0.000 107)",
+          "oklch(38% 0.000 107)",
+          "oklch(50% 0.000 107)",
+          "oklch(62% 0.000 107)",
+          "oklch(74% 0.000 107)",
+          "oklch(85% 0.000 107)",
+          "oklch(95% 0.000 107)"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Surface dark",
+        "canonical": "#1a2220",
+        "tonalRamp": [
+          "oklch(15% 0.005 178)",
+          "oklch(26% 0.009 178)",
+          "oklch(38% 0.012 178)",
+          "oklch(50% 0.012 178)",
+          "oklch(62% 0.012 178)",
+          "oklch(74% 0.010 178)",
+          "oklch(85% 0.006 178)",
+          "oklch(95% 0.003 178)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#14201c",
+        "tonalRamp": [
+          "oklch(15% 0.008 172)",
+          "oklch(26% 0.014 172)",
+          "oklch(38% 0.019 172)",
+          "oklch(50% 0.019 172)",
+          "oklch(62% 0.019 172)",
+          "oklch(74% 0.015 172)",
+          "oklch(85% 0.009 172)",
+          "oklch(95% 0.004 172)"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Ink dark",
+        "canonical": "#e8eeeb",
+        "tonalRamp": [
+          "oklch(15% 0.003 165)",
+          "oklch(26% 0.006 165)",
+          "oklch(38% 0.008 165)",
+          "oklch(50% 0.008 165)",
+          "oklch(62% 0.008 165)",
+          "oklch(74% 0.006 165)",
+          "oklch(85% 0.004 165)",
+          "oklch(95% 0.002 165)"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Ink soft",
+        "canonical": "#4a5a54",
+        "tonalRamp": [
+          "oklch(15% 0.010 171)",
+          "oklch(26% 0.017 171)",
+          "oklch(38% 0.022 171)",
+          "oklch(50% 0.022 171)",
+          "oklch(62% 0.022 171)",
+          "oklch(74% 0.018 171)",
+          "oklch(85% 0.011 171)",
+          "oklch(95% 0.005 171)"
+        ]
+      },
+      "ink-soft-dark": {
+        "role": "neutral",
+        "displayName": "Ink soft dark",
+        "canonical": "#a6b4ae",
+        "tonalRamp": [
+          "oklch(15% 0.008 168)",
+          "oklch(26% 0.013 168)",
+          "oklch(38% 0.018 168)",
+          "oklch(50% 0.018 168)",
+          "oklch(62% 0.018 168)",
+          "oklch(74% 0.014 168)",
+          "oklch(85% 0.009 168)",
+          "oklch(95% 0.004 168)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#d0dad6",
+        "tonalRamp": [
+          "oklch(15% 0.005 170)",
+          "oklch(26% 0.009 170)",
+          "oklch(38% 0.012 170)",
+          "oklch(50% 0.012 170)",
+          "oklch(62% 0.012 170)",
+          "oklch(74% 0.010 170)",
+          "oklch(85% 0.006 170)",
+          "oklch(95% 0.003 170)"
+        ]
+      },
+      "rule-dark": {
+        "role": "neutral",
+        "displayName": "Rule dark",
+        "canonical": "#2f3a36",
+        "tonalRamp": [
+          "oklch(15% 0.007 171)",
+          "oklch(26% 0.012 171)",
+          "oklch(38% 0.016 171)",
+          "oklch(50% 0.016 171)",
+          "oklch(62% 0.016 171)",
+          "oklch(74% 0.013 171)",
+          "oklch(85% 0.008 171)",
+          "oklch(95% 0.004 171)"
+        ]
+      },
+      "control-edge": {
+        "role": "neutral",
+        "displayName": "Control edge",
+        "canonical": "#71817a",
+        "tonalRamp": [
+          "oklch(15% 0.010 167)",
+          "oklch(26% 0.016 167)",
+          "oklch(38% 0.022 167)",
+          "oklch(50% 0.022 167)",
+          "oklch(62% 0.022 167)",
+          "oklch(74% 0.017 167)",
+          "oklch(85% 0.011 167)",
+          "oklch(95% 0.005 167)"
+        ]
+      },
+      "control-edge-dark": {
+        "role": "neutral",
+        "displayName": "Control edge dark",
+        "canonical": "#7a8a83",
+        "tonalRamp": [
+          "oklch(15% 0.010 168)",
+          "oklch(26% 0.016 168)",
+          "oklch(38% 0.021 168)",
+          "oklch(50% 0.021 168)",
+          "oklch(62% 0.021 168)",
+          "oklch(74% 0.017 168)",
+          "oklch(85% 0.011 168)",
+          "oklch(95% 0.005 168)"
+        ]
+      },
+      "shell": {
+        "role": "primary",
+        "displayName": "Shell",
+        "canonical": "#12382e",
+        "tonalRamp": [
+          "oklch(15% 0.021 173)",
+          "oklch(26% 0.035 173)",
+          "oklch(38% 0.047 173)",
+          "oklch(50% 0.047 173)",
+          "oklch(62% 0.047 173)",
+          "oklch(74% 0.038 173)",
+          "oklch(85% 0.023 173)",
+          "oklch(95% 0.010 173)"
+        ]
+      },
+      "shell-dark": {
+        "role": "primary",
+        "displayName": "Shell dark",
+        "canonical": "#0b2720",
+        "tonalRamp": [
+          "oklch(15% 0.016 174)",
+          "oklch(26% 0.027 174)",
+          "oklch(38% 0.037 174)",
+          "oklch(50% 0.037 174)",
+          "oklch(62% 0.037 174)",
+          "oklch(74% 0.029 174)",
+          "oklch(85% 0.018 174)",
+          "oklch(95% 0.008 174)"
+        ]
+      },
+      "on-shell": {
+        "role": "primary",
+        "displayName": "On shell",
+        "canonical": "#f3f8f6",
+        "tonalRamp": [
+          "oklch(15% 0.003 170)",
+          "oklch(26% 0.004 170)",
+          "oklch(38% 0.006 170)",
+          "oklch(50% 0.006 170)",
+          "oklch(62% 0.006 170)",
+          "oklch(74% 0.005 170)",
+          "oklch(85% 0.003 170)",
+          "oklch(95% 0.001 170)"
+        ]
+      },
+      "on-shell-soft": {
+        "role": "primary",
+        "displayName": "On shell soft",
+        "canonical": "#bcd0c8",
+        "tonalRamp": [
+          "oklch(15% 0.011 170)",
+          "oklch(26% 0.018 170)",
+          "oklch(38% 0.024 170)",
+          "oklch(50% 0.024 170)",
+          "oklch(62% 0.024 170)",
+          "oklch(74% 0.019 170)",
+          "oklch(85% 0.012 170)",
+          "oklch(95% 0.005 170)"
+        ]
+      },
+      "action": {
+        "role": "primary",
+        "displayName": "Action",
+        "canonical": "#14503f",
+        "tonalRamp": [
+          "oklch(15% 0.030 170)",
+          "oklch(26% 0.050 170)",
+          "oklch(38% 0.067 170)",
+          "oklch(50% 0.067 170)",
+          "oklch(62% 0.067 170)",
+          "oklch(74% 0.054 170)",
+          "oklch(85% 0.034 170)",
+          "oklch(95% 0.015 170)"
+        ]
+      },
+      "action-dark": {
+        "role": "primary",
+        "displayName": "Action dark",
+        "canonical": "#8fd3ba",
+        "tonalRamp": [
+          "oklch(15% 0.035 169)",
+          "oklch(26% 0.058 169)",
+          "oklch(38% 0.078 169)",
+          "oklch(50% 0.078 169)",
+          "oklch(62% 0.078 169)",
+          "oklch(74% 0.062 169)",
+          "oklch(85% 0.039 169)",
+          "oklch(95% 0.017 169)"
+        ]
+      },
+      "action-hover": {
+        "role": "primary",
+        "displayName": "Action hover",
+        "canonical": "#0d3b2e",
+        "tonalRamp": [
+          "oklch(15% 0.024 170)",
+          "oklch(26% 0.041 170)",
+          "oklch(38% 0.054 170)",
+          "oklch(50% 0.054 170)",
+          "oklch(62% 0.054 170)",
+          "oklch(74% 0.044 170)",
+          "oklch(85% 0.027 170)",
+          "oklch(95% 0.012 170)"
+        ]
+      },
+      "action-hover-dark": {
+        "role": "primary",
+        "displayName": "Action hover dark",
+        "canonical": "#b0e4d1",
+        "tonalRamp": [
+          "oklch(15% 0.027 171)",
+          "oklch(26% 0.045 171)",
+          "oklch(38% 0.060 171)",
+          "oklch(50% 0.060 171)",
+          "oklch(62% 0.060 171)",
+          "oklch(74% 0.048 171)",
+          "oklch(85% 0.030 171)",
+          "oklch(95% 0.013 171)"
+        ]
+      },
+      "on-action": {
+        "role": "primary",
+        "displayName": "On action",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 107)",
+          "oklch(26% 0.000 107)",
+          "oklch(38% 0.000 107)",
+          "oklch(50% 0.000 107)",
+          "oklch(62% 0.000 107)",
+          "oklch(74% 0.000 107)",
+          "oklch(85% 0.000 107)",
+          "oklch(95% 0.000 107)"
+        ]
+      },
+      "on-action-dark": {
+        "role": "primary",
+        "displayName": "On action dark",
+        "canonical": "#0c2019",
+        "tonalRamp": [
+          "oklch(15% 0.013 169)",
+          "oklch(26% 0.022 169)",
+          "oklch(38% 0.030 169)",
+          "oklch(50% 0.030 169)",
+          "oklch(62% 0.030 169)",
+          "oklch(74% 0.024 169)",
+          "oklch(85% 0.015 169)",
+          "oklch(95% 0.007 169)"
+        ]
+      },
+      "urgent": {
+        "role": "secondary",
+        "displayName": "Urgent",
+        "canonical": "#983200",
+        "tonalRamp": [
+          "oklch(15% 0.065 40)",
+          "oklch(26% 0.109 40)",
+          "oklch(38% 0.145 40)",
+          "oklch(50% 0.145 40)",
+          "oklch(62% 0.145 40)",
+          "oklch(74% 0.116 40)",
+          "oklch(85% 0.073 40)",
+          "oklch(95% 0.032 40)"
+        ]
+      },
+      "urgent-dark": {
+        "role": "secondary",
+        "displayName": "Urgent dark",
+        "canonical": "#ffb48c",
+        "tonalRamp": [
+          "oklch(15% 0.046 49)",
+          "oklch(26% 0.077 49)",
+          "oklch(38% 0.103 49)",
+          "oklch(50% 0.103 49)",
+          "oklch(62% 0.103 49)",
+          "oklch(74% 0.082 49)",
+          "oklch(85% 0.051 49)",
+          "oklch(95% 0.023 49)"
+        ]
+      },
+      "urgent-tint": {
+        "role": "secondary",
+        "displayName": "Urgent tint",
+        "canonical": "#fdeee5",
+        "tonalRamp": [
+          "oklch(15% 0.009 53)",
+          "oklch(26% 0.015 53)",
+          "oklch(38% 0.020 53)",
+          "oklch(50% 0.020 53)",
+          "oklch(62% 0.020 53)",
+          "oklch(74% 0.016 53)",
+          "oklch(85% 0.010 53)",
+          "oklch(95% 0.004 53)"
+        ]
+      },
+      "urgent-tint-dark": {
+        "role": "secondary",
+        "displayName": "Urgent tint dark",
+        "canonical": "#38211a",
+        "tonalRamp": [
+          "oklch(15% 0.017 38)",
+          "oklch(26% 0.029 38)",
+          "oklch(38% 0.038 38)",
+          "oklch(50% 0.038 38)",
+          "oklch(62% 0.038 38)",
+          "oklch(74% 0.030 38)",
+          "oklch(85% 0.019 38)",
+          "oklch(95% 0.008 38)"
+        ]
+      },
+      "on-course": {
+        "role": "tertiary",
+        "displayName": "On course",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 107)",
+          "oklch(26% 0.000 107)",
+          "oklch(38% 0.000 107)",
+          "oklch(50% 0.000 107)",
+          "oklch(62% 0.000 107)",
+          "oklch(74% 0.000 107)",
+          "oklch(85% 0.000 107)",
+          "oklch(95% 0.000 107)"
+        ]
+      },
+      "course-blue": {
+        "role": "tertiary",
+        "displayName": "Course blue",
+        "canonical": "#1f5fbf",
+        "tonalRamp": [
+          "oklch(15% 0.074 259)",
+          "oklch(26% 0.123 259)",
+          "oklch(38% 0.164 259)",
+          "oklch(50% 0.164 259)",
+          "oklch(62% 0.164 259)",
+          "oklch(74% 0.131 259)",
+          "oklch(85% 0.082 259)",
+          "oklch(95% 0.036 259)"
+        ]
+      },
+      "course-blue-line-dark": {
+        "role": "tertiary",
+        "displayName": "Course blue line dark",
+        "canonical": "#7fb0ff",
+        "tonalRamp": [
+          "oklch(15% 0.057 260)",
+          "oklch(26% 0.095 260)",
+          "oklch(38% 0.126 260)",
+          "oklch(50% 0.126 260)",
+          "oklch(62% 0.126 260)",
+          "oklch(74% 0.101 260)",
+          "oklch(85% 0.063 260)",
+          "oklch(95% 0.028 260)"
+        ]
+      },
+      "course-teal": {
+        "role": "tertiary",
+        "displayName": "Course teal",
+        "canonical": "#0b6b7a",
+        "tonalRamp": [
+          "oklch(15% 0.037 212)",
+          "oklch(26% 0.061 212)",
+          "oklch(38% 0.082 212)",
+          "oklch(50% 0.082 212)",
+          "oklch(62% 0.082 212)",
+          "oklch(74% 0.066 212)",
+          "oklch(85% 0.041 212)",
+          "oklch(95% 0.018 212)"
+        ]
+      },
+      "course-teal-line-dark": {
+        "role": "tertiary",
+        "displayName": "Course teal line dark",
+        "canonical": "#5cc3d3",
+        "tonalRamp": [
+          "oklch(15% 0.044 209)",
+          "oklch(26% 0.073 209)",
+          "oklch(38% 0.098 209)",
+          "oklch(50% 0.098 209)",
+          "oklch(62% 0.098 209)",
+          "oklch(74% 0.078 209)",
+          "oklch(85% 0.049 209)",
+          "oklch(95% 0.021 209)"
+        ]
+      },
+      "course-green": {
+        "role": "tertiary",
+        "displayName": "Course green",
+        "canonical": "#2a7036",
+        "tonalRamp": [
+          "oklch(15% 0.051 147)",
+          "oklch(26% 0.086 147)",
+          "oklch(38% 0.114 147)",
+          "oklch(50% 0.114 147)",
+          "oklch(62% 0.114 147)",
+          "oklch(74% 0.091 147)",
+          "oklch(85% 0.057 147)",
+          "oklch(95% 0.025 147)"
+        ]
+      },
+      "course-green-line-dark": {
+        "role": "tertiary",
+        "displayName": "Course green line dark",
+        "canonical": "#7cc98a",
+        "tonalRamp": [
+          "oklch(15% 0.053 149)",
+          "oklch(26% 0.088 149)",
+          "oklch(38% 0.118 149)",
+          "oklch(50% 0.118 149)",
+          "oklch(62% 0.118 149)",
+          "oklch(74% 0.094 149)",
+          "oklch(85% 0.059 149)",
+          "oklch(95% 0.026 149)"
+        ]
+      },
+      "course-olive": {
+        "role": "tertiary",
+        "displayName": "Course olive",
+        "canonical": "#635d10",
+        "tonalRamp": [
+          "oklch(15% 0.042 105)",
+          "oklch(26% 0.070 105)",
+          "oklch(38% 0.093 105)",
+          "oklch(50% 0.093 105)",
+          "oklch(62% 0.093 105)",
+          "oklch(74% 0.074 105)",
+          "oklch(85% 0.046 105)",
+          "oklch(95% 0.020 105)"
+        ]
+      },
+      "course-olive-line-dark": {
+        "role": "tertiary",
+        "displayName": "Course olive line dark",
+        "canonical": "#c9c05a",
+        "tonalRamp": [
+          "oklch(15% 0.056 104)",
+          "oklch(26% 0.093 104)",
+          "oklch(38% 0.124 104)",
+          "oklch(50% 0.124 104)",
+          "oklch(62% 0.124 104)",
+          "oklch(74% 0.099 104)",
+          "oklch(85% 0.062 104)",
+          "oklch(95% 0.027 104)"
+        ]
+      },
+      "course-brown": {
+        "role": "tertiary",
+        "displayName": "Course brown",
+        "canonical": "#885224",
+        "tonalRamp": [
+          "oklch(15% 0.042 58)",
+          "oklch(26% 0.071 58)",
+          "oklch(38% 0.094 58)",
+          "oklch(50% 0.094 58)",
+          "oklch(62% 0.094 58)",
+          "oklch(74% 0.075 58)",
+          "oklch(85% 0.047 58)",
+          "oklch(95% 0.021 58)"
+        ]
+      },
+      "course-brown-line-dark": {
+        "role": "tertiary",
+        "displayName": "Course brown line dark",
+        "canonical": "#dda375",
+        "tonalRamp": [
+          "oklch(15% 0.041 59)",
+          "oklch(26% 0.069 59)",
+          "oklch(38% 0.092 59)",
+          "oklch(50% 0.092 59)",
+          "oklch(62% 0.092 59)",
+          "oklch(74% 0.074 59)",
+          "oklch(85% 0.046 59)",
+          "oklch(95% 0.020 59)"
+        ]
+      },
+      "course-magenta": {
+        "role": "tertiary",
+        "displayName": "Course magenta",
+        "canonical": "#ab2970",
+        "tonalRamp": [
+          "oklch(15% 0.080 352)",
+          "oklch(26% 0.133 352)",
+          "oklch(38% 0.178 352)",
+          "oklch(50% 0.178 352)",
+          "oklch(62% 0.178 352)",
+          "oklch(74% 0.142 352)",
+          "oklch(85% 0.089 352)",
+          "oklch(95% 0.039 352)"
+        ]
+      },
+      "course-magenta-line-dark": {
+        "role": "tertiary",
+        "displayName": "Course magenta line dark",
+        "canonical": "#f08abf",
+        "tonalRamp": [
+          "oklch(15% 0.062 348)",
+          "oklch(26% 0.104 348)",
+          "oklch(38% 0.138 348)",
+          "oklch(50% 0.138 348)",
+          "oklch(62% 0.138 348)",
+          "oklch(74% 0.111 348)",
+          "oklch(85% 0.069 348)",
+          "oklch(95% 0.030 348)"
+        ]
+      },
+      "course-violet": {
+        "role": "tertiary",
+        "displayName": "Course violet",
+        "canonical": "#6845b3",
+        "tonalRamp": [
+          "oklch(15% 0.075 294)",
+          "oklch(26% 0.125 294)",
+          "oklch(38% 0.167 294)",
+          "oklch(50% 0.167 294)",
+          "oklch(62% 0.167 294)",
+          "oklch(74% 0.133 294)",
+          "oklch(85% 0.083 294)",
+          "oklch(95% 0.037 294)"
+        ]
+      },
+      "course-violet-line-dark": {
+        "role": "tertiary",
+        "displayName": "Course violet line dark",
+        "canonical": "#b79cf5",
+        "tonalRamp": [
+          "oklch(15% 0.058 297)",
+          "oklch(26% 0.096 297)",
+          "oklch(38% 0.128 297)",
+          "oklch(50% 0.128 297)",
+          "oklch(62% 0.128 297)",
+          "oklch(74% 0.102 297)",
+          "oklch(85% 0.064 297)",
+          "oklch(95% 0.028 297)"
+        ]
+      },
+      "course-slate": {
+        "role": "tertiary",
+        "displayName": "Course slate",
+        "canonical": "#4c5b70",
+        "tonalRamp": [
+          "oklch(15% 0.018 257)",
+          "oklch(26% 0.029 257)",
+          "oklch(38% 0.039 257)",
+          "oklch(50% 0.039 257)",
+          "oklch(62% 0.039 257)",
+          "oklch(74% 0.031 257)",
+          "oklch(85% 0.020 257)",
+          "oklch(95% 0.009 257)"
+        ]
+      },
+      "course-slate-line-dark": {
+        "role": "tertiary",
+        "displayName": "Course slate line dark",
+        "canonical": "#a7b6cc",
+        "tonalRamp": [
+          "oklch(15% 0.016 258)",
+          "oklch(26% 0.027 258)",
+          "oklch(38% 0.036 258)",
+          "oklch(50% 0.036 258)",
+          "oklch(62% 0.036 258)",
+          "oklch(74% 0.029 258)",
+          "oklch(85% 0.018 258)",
+          "oklch(95% 0.008 258)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "time": {
+        "displayName": "Time",
+        "purpose": "The time in the Next panel, nothing else."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "h1, and what is next."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "h2, one for each part of a screen."
+      },
+      "row": {
+        "displayName": "Row",
+        "purpose": "h3, the title of a row, stop or question."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Everything else."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Sources, side notes, tags and the count."
+      }
+    },
+    "shadows": [
+      {
+        "name": "float",
+        "value": "0 8px 24px rgb(10 30 24 / 0.18)",
+        "purpose": "Only things that lie above the page."
+      }
+    ],
+    "motion": [
+      {
+        "name": "quick",
+        "value": "160ms cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Color changes on hover. Off when the system asks for less motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "one-column",
+        "value": "60rem"
+      },
+      {
+        "name": "phone",
+        "value": "44rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Every normal action. Class .button.",
+      "html": "<button class=\"ds-button\">Other action</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:2.5rem;padding:var(--space-1) var(--space-4);border:1px solid var(--control-edge);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 1rem/1.5 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;font-weight:600;cursor:pointer;transition:background-color var(--quick),border-color var(--quick)}.ds-button:hover{border-color:var(--ink)}.ds-button:active{background:var(--rule)}.ds-button:focus-visible{outline:3px solid var(--action);outline-offset:2px}@media (max-width:44rem){.ds-button{min-height:2.75rem}}@media (prefers-reduced-motion:reduce){.ds-button{transition:none}}"
+    },
+    {
+      "name": "Main button",
+      "kind": "button",
+      "refersTo": "button-main",
+      "description": "The one main action of a view. Classes .button .button-main.",
+      "html": "<button class=\"ds-main\">Save</button>",
+      "css": ".ds-main{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:2.5rem;padding:var(--space-1) var(--space-4);border:1px solid var(--control-edge);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 1rem/1.5 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;font-weight:600;cursor:pointer;transition:background-color var(--quick),border-color var(--quick)}.ds-main:hover{border-color:var(--ink)}.ds-main:active{background:var(--rule)}.ds-main:focus-visible{outline:3px solid var(--action);outline-offset:2px}@media (max-width:44rem){.ds-main{min-height:2.75rem}}@media (prefers-reduced-motion:reduce){.ds-main{transition:none}}.ds-main{border-color:var(--action);background:var(--action);color:var(--on-action)}.ds-main:hover{border-color:var(--action-hover);background:var(--action-hover)}.ds-main:active{background:var(--action)}"
+    },
+    {
+      "name": "Link button",
+      "kind": "button",
+      "description": "A small action that looks like a link. Class .link-button.",
+      "html": "<button class=\"ds-link\">Not now</button>",
+      "css": ".ds-link{min-height:1.75rem;padding:0;border:0;background:none;color:var(--action);font:400 1rem/1.5 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;text-decoration:underline;text-underline-offset:.18em;cursor:pointer}.ds-link:hover,.ds-link:active{color:var(--action-hover);text-decoration-thickness:2px}.ds-link:focus-visible{outline:3px solid var(--action);outline-offset:2px}@media (max-width:44rem){.ds-link{min-height:2.75rem}}"
+    },
+    {
+      "name": "Field with an error",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Label, input and error. Classes .field, .input, .field-error.",
+      "html": "<div class=\"ds-field\"><label for=\"ds-title\">Title</label><input class=\"ds-input\" id=\"ds-title\" aria-invalid=\"true\" aria-describedby=\"ds-error\"><p class=\"ds-error\" id=\"ds-error\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9.5\"/><path d=\"M12 7v6M12 16.8v.1\"/></svg>Write a title.</p></div>",
+      "css": ".ds-field{display:grid;gap:var(--space-1);color:var(--ink);font:400 1rem/1.5 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;}.ds-field label{font-weight:600}.ds-input{box-sizing:border-box;width:100%;min-height:2.5rem;padding:var(--space-1) var(--space-3);border:1px solid var(--control-edge);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:inherit}.ds-input:hover,.ds-input:active{border-color:var(--ink)}.ds-input[aria-invalid=\"true\"]{border:2px solid var(--urgent)}.ds-input:focus-visible{outline:3px solid var(--action);outline-offset:2px}.ds-error{display:flex;gap:var(--space-2);margin:0;color:var(--urgent)}.ds-icon{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}@media (max-width:44rem){.ds-input{min-height:2.75rem}}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "description": "The bar on top. On phones the app moves it to the bottom. Classes .shell, .nav, .count.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Main\"><a href=\"#\" aria-current=\"page\">Today</a><a href=\"#\">Calendar</a><a href=\"#\">Needs you <span class=\"ds-count\">1</span></a></nav>",
+      "css": ".ds-nav{display:flex;gap:var(--space-1);min-height:3.5rem;background:var(--shell);font:400 1rem/1.5 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;}.ds-nav a{display:flex;align-items:center;gap:var(--space-2);padding:0 var(--space-3);color:var(--on-shell-soft);text-decoration:none;border-block:3px solid transparent;transition:color var(--quick)}.ds-nav a:hover,.ds-nav a:active{color:var(--on-shell)}.ds-nav a[aria-current=\"page\"]{color:var(--on-shell);font-weight:600;border-bottom-color:currentColor}.ds-nav a:focus-visible{outline:3px solid var(--on-shell);outline-offset:2px}.ds-count{min-width:1.5em;padding:0 .4em;border-radius:1em;background:var(--on-shell);color:var(--shell);font-size:var(--text-small);font-weight:700;text-align:center}"
+    },
+    {
+      "name": "Course",
+      "kind": "chip",
+      "description": "A dot and the name, always together. Class .course with data-course.",
+      "html": "<span class=\"ds-course\">Chem</span>",
+      "css": ".ds-course{display:inline-flex;align-items:center;gap:.45em;color:var(--ink);font:400 1rem/1.5 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;font-weight:600}.ds-course::before{content:\"\";border:.35em solid light-dark(#0b6b7a,#5cc3d3);border-radius:50%}"
+    },
+    {
+      "name": "Urgent tag",
+      "kind": "chip",
+      "refersTo": "tag-urgent",
+      "description": "Color, icon and words together. Class .tag-urgent.",
+      "html": "<span class=\"ds-tag\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9.5\"/><path d=\"M12 7v6M12 16.8v.1\"/></svg>NOT HANDED IN</span>",
+      "css": ".ds-tag{display:inline-flex;align-items:center;gap:.4em;padding:.05em .5em;border:1.5px solid currentColor;border-radius:4px;background:var(--urgent-tint);color:var(--urgent);font:400 1rem/1.5 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;font-size:var(--text-small);font-weight:700}.ds-icon{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}"
+    },
+    {
+      "name": "Row",
+      "kind": "custom",
+      "description": "One thing in a list, with a rule below and no card. Classes .rows, .row, .row-facts.",
+      "html": "<div class=\"ds-row\"><div><h3>Problem set 4</h3><p><span class=\"ds-course\">Chem</span> <span>tonight 11:59 pm</span></p></div><button class=\"ds-button\">Done</button></div>",
+      "css": ".ds-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-1) var(--space-4);padding:var(--space-3) 0;border-bottom:1px solid var(--rule);color:var(--ink);font:400 1rem/1.5 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;}.ds-row h3{margin:0;font-size:var(--text-row);font-weight:600;line-height:1.25;overflow-wrap:anywhere}.ds-row p{display:flex;flex-wrap:wrap;gap:0 var(--space-3);margin:0}.ds-course{display:inline-flex;align-items:center;gap:.45em;color:var(--ink);font:400 1rem/1.5 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;font-weight:600}.ds-course::before{content:\"\";border:.35em solid light-dark(#0b6b7a,#5cc3d3);border-radius:50%}.ds-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:2.5rem;padding:var(--space-1) var(--space-4);border:1px solid var(--control-edge);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 1rem/1.5 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;font-weight:600;cursor:pointer;transition:background-color var(--quick),border-color var(--quick)}.ds-button:hover{border-color:var(--ink)}.ds-button:active{background:var(--rule)}.ds-button:focus-visible{outline:3px solid var(--action);outline-offset:2px}@media (max-width:44rem){.ds-button{min-height:2.75rem}}@media (prefers-reduced-motion:reduce){.ds-button{transition:none}}"
+    },
+    {
+      "name": "Next panel",
+      "kind": "custom",
+      "refersTo": "next",
+      "description": "The one filled panel: what is next. Class .next with data-course.",
+      "html": "<section class=\"ds-next\"><h2>Next, in 25 min</h2><time datetime=\"11:00\">11:00 <small>am</small></time><div><p class=\"ds-what\">Stats lecture</p><p>Room 204, until 12:15 pm</p></div><a class=\"ds-open\" href=\"#\">Open Stats</a></section>",
+      "css": ".ds-next{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--space-2) var(--space-6);padding:var(--space-6);border:1px solid transparent;border-radius:var(--radius-panel);background:#1f5fbf;color:#fff;font:400 1rem/1.5 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;}.ds-next h2{grid-column:1/-1;margin:0;font-size:var(--text-row);font-weight:600;line-height:1.25}.ds-next p{margin:0}.ds-next time{font-size:var(--text-time);font-variant-numeric:normal;font-weight:700;line-height:1;letter-spacing:-.02em;white-space:nowrap}.ds-next small{font-size:.4em;font-weight:600;letter-spacing:0}.ds-next .ds-what{font-size:var(--text-title);font-weight:700;line-height:1.2;overflow-wrap:anywhere}.ds-open{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;box-sizing:border-box;min-height:2.5rem;margin-top:var(--space-2);padding:var(--space-1) var(--space-4);border:1px solid #fff;border-radius:var(--radius-control);background:#fff;color:#14201c;font-weight:600;text-decoration:none;transition:background-color var(--quick)}.ds-open:hover{background:transparent;color:#fff}.ds-open:active{background:var(--rule)}.ds-open:focus-visible{outline:3px solid #fff;outline-offset:2px}@media (max-width:44rem){.ds-next{grid-template-columns:minmax(0,1fr);padding:var(--space-4)}.ds-next time{font-size:2.75rem}.ds-next .ds-what{font-size:var(--text-heading)}.ds-open{min-height:2.75rem}}"
+    },
+    {
+      "name": "Day line",
+      "kind": "custom",
+      "description": "The day in order, with a stop where something starts. Classes .line, .stop, .line-body.",
+      "html": "<ol class=\"ds-line\"><li><time datetime=\"11:00\">11:00 am</time><span class=\"ds-stop\"></span><div><h3>Stats lecture</h3><p>Room 204, until 12:15 pm</p></div></li><li class=\"ds-free\"><p>Free for 2 h 45 min</p></li></ol>",
+      "css": ".ds-line{margin:0;padding:0;list-style:none;color:var(--ink);font:400 1rem/1.5 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;}.ds-line li{position:relative;display:grid;grid-template-columns:5rem 1.5rem minmax(0,1fr);column-gap:var(--space-3);padding-bottom:var(--space-6)}.ds-line time{font-weight:600;text-align:right;white-space:nowrap}.ds-line h3{margin:0;font-size:var(--text-row);font-weight:600;line-height:1.25}.ds-line p{margin:0;color:var(--ink-soft)}.ds-line li::before{content:\"\";position:absolute;top:.75rem;bottom:-.75rem;left:calc(5rem + var(--space-3) + .625rem);border-left:4px solid light-dark(#1f5fbf,#7fb0ff)}.ds-line li.ds-free::before{border-color:var(--rule)}.ds-line li:last-child::before{bottom:0}.ds-free p{grid-column:3}.ds-stop{position:relative;box-sizing:border-box;width:1.25rem;height:1.25rem;margin:.125rem 0 0 .125rem;border:4px solid light-dark(#1f5fbf,#7fb0ff);border-radius:50%;background:var(--ground)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Transit Timetable",
+    "overview": "The day is a line you travel, not a dashboard you monitor. Times stand in a column, a colored line runs down the page, and a stop marks where something starts. One large panel says what is next, where and when.\n\nThe look is flat, calm and exact: a cool, pale ground, a dark spruce bar, one clear typeface, and one flat color for each course. Most of a screen is text on the ground, separated by space and thin rules. Color carries meaning, so there is little of it.\n\nThe look is settled. A new screen uses these parts and tokens, and adds a part only when none of them fits.",
+    "keyCharacteristics": [
+      "What is next is the largest thing on Today.",
+      "Lists have thin rules between rows, not a card around each item.",
+      "Each course has one flat color, always next to its name.",
+      "Light and dark are equal, and both come from the same tokens.",
+      "Only floating things have a shadow."
+    ],
+    "rules": [
+      {
+        "name": "The Color and Name Rule",
+        "body": "A course color comes only from `data-course`, and the course's name always stands with it. In a list, use `.course`. On the day line and in the Next panel, the name is in the words, such as \"Stats lecture\".",
+        "section": "colors"
+      },
+      {
+        "name": "The Urgent Rule",
+        "body": "Urgent is a color, an icon and words together, never color alone. Keep it for something the student must act on now, so that red never piles up.",
+        "section": "colors"
+      },
+      {
+        "name": "The Timetable Rule",
+        "body": "Write times with am or pm: \"11:00 am\", \"tonight 11:59 pm\", \"Tue 4:10 pm\". Write lengths as \"45 min\" or \"2 h 45 min\", and dates as \"Mon Oct 12\". Put times in a `time` element with `datetime`. The page uses tabular figures, so times line up in a column. Only the large time in `.next` turns them off.",
+        "section": "typography"
+      },
+      {
+        "name": "The Floating Rule",
+        "body": "If it scrolls with the page, it has no shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The One Main Action Rule",
+        "body": "A view has at most one `.button-main`. On Today the white button in the Next panel is the main action, so Today has none.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do use the variables for every color, size, space and radius.",
+      "Do set course colors with `data-course` and show the course's name.",
+      "Do put lists in `.rows` with a 1px rule between items.",
+      "Do say how old the data is, and where a date comes from.",
+      "Do make every touch target 44px high on phones. Buttons and inputs already are. A plain link that stands alone is not, so use `.button` or `.link-button` for actions.",
+      "Do write short, plain words with real times and numbers."
+    ],
+    "donts": [
+      "Don't use gradients, glow or glass effects.",
+      "Don't build stat tiles or a wall of cards.",
+      "Don't put small decorative labels above headings.",
+      "Don't use emoji as icons.",
+      "Don't put a shadow on anything that isn't floating.",
+      "Don't fill a second panel with a course color.",
+      "Don't use `style=\"...\"` in HTML.",
+      "Don't show a guess as if it were certain, or make the student feel guilty."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "4c9d9456ba77ab0e9ab2da8489fbd97029547c10438e5aaebeb94797d6a60b92"
+  }
+}

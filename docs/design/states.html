@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parts and states - Project COM (design reference, made-up courses)</title>
+<link rel="stylesheet" href="../../src/web/core/styles.css">
+<style>
+  /* Only this page: space between the samples. */
+  .samples { display: grid; gap: var(--space-12); max-width: 44rem; }
+  .samples > section { display: grid; gap: var(--space-4); }
+  .samples .problem { margin: 0; }
+</style>
+</head>
+<body>
+<div hidden><svg>
+  <symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v6M12 16.8v.1"/></symbol>
+</svg></div>
+<header class="shell">
+  <div class="shell-inner">
+    <span class="app-name">Project COM</span>
+    <nav class="nav" aria-label="Main"><a href="today.html">Back to Today</a></nav>
+  </div>
+</header>
+
+<main class="page samples" id="content">
+  <h1>Parts and states</h1>
+
+  <section aria-labelledby="s-problem">
+    <h2 id="s-problem">Old data or a lost connection</h2>
+    <div class="problem">
+      <svg class="icon" aria-hidden="true"><use href="#alert"/></svg>
+      <div class="actions"><span>Canvas login expired. Showing data from Tue 4:10 pm.</span> <a href="#s-problem">Replace token</a></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s-next">
+    <h2 id="s-next">Next: due soon, and done for today</h2>
+    <div class="next" data-course="teal">
+      <h3>Next, due in 2 h 20 min</h3>
+      <time class="next-time" datetime="2026-10-06T13:00">1:00 <small>pm</small></time>
+      <div>
+        <p class="next-what">Problem set 4: equilibrium, buffers and titration curves</p>
+        <p>Chem, on Canvas</p>
+        <span class="tag-urgent"><svg class="icon" aria-hidden="true"><use href="#alert"/></svg>NOT HANDED IN</span>
+      </div>
+      <div class="actions"><a class="button" href="#s-next">Open in Canvas</a></div>
+    </div>
+    <div class="next-quiet">
+      <h3>You're done for today.</h3>
+      <p class="soft">Tomorrow: Bio, 9:00 am, Room 12</p>
+    </div>
+  </section>
+
+  <section id="question" aria-labelledby="s-question">
+    <h2 id="s-question">A question, with its evidence</h2>
+    <h3>Midterm 2: which date is right?</h3>
+    <div class="answers">
+      <div class="answer">
+        <button class="button">Mon Oct 12</button>
+        <p class="quote">Canvas, assignment page</p>
+      </div>
+      <div class="answer">
+        <button class="button">Wed Oct 14</button>
+        <p class="quote">Syllabus, page 3: "Midterm 2 will be held October 14"</p>
+      </div>
+    </div>
+    <div class="actions"><button class="link-button">Another date</button><button class="link-button">Not now</button></div>
+  </section>
+
+  <section id="quick-add" aria-labelledby="s-add">
+    <h2 id="s-add">Quick add, before saving</h2>
+    <form class="float fields" action="#quick-add">
+      <div class="field"><label for="title">Title</label><input class="input" id="title" value="Quiz"></div>
+      <div class="field">
+        <label for="course">Course</label>
+        <select class="input" id="course" aria-invalid="true" aria-describedby="course-error">
+          <option value="">Choose a course</option><option>Bio 101</option><option>Bio 202 lab</option>
+        </select>
+        <p class="field-error" id="course-error"><svg class="icon" aria-hidden="true"><use href="#alert"/></svg>Two courses match "bio". Choose one.</p>
+      </div>
+      <div class="field"><label for="date">Date</label><input class="input" id="date" type="date" value="2026-10-09"></div>
+      <div class="actions"><button class="button button-main">Save</button><button class="button" type="button">Cancel</button></div>
+    </form>
+  </section>
+
+  <section aria-labelledby="s-buttons">
+    <h2 id="s-buttons">Buttons</h2>
+    <div class="actions">
+      <button class="button button-main">Main action</button>
+      <button class="button">Other action</button>
+      <button class="button" disabled>Not available</button>
+      <button class="button button-main" aria-disabled="true">Saving...</button>
+      <button class="link-button">Small action</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="s-courses">
+    <h2 id="s-courses">Course colors</h2>
+    <p>The color always stands next to the course's name.</p>
+    <div class="actions">
+      <span class="course" data-course="blue">Stats</span>
+      <span class="course" data-course="teal">Chem</span>
+      <span class="course" data-course="green">Ecology</span>
+      <span class="course" data-course="olive">Geology</span>
+      <span class="course" data-course="brown">History</span>
+      <span class="course" data-course="magenta">Bio</span>
+      <span class="course" data-course="violet">Music</span>
+      <span class="course" data-course="slate">Writing</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="s-empty">
+    <h2 id="s-empty">Nothing here, loading, and failed</h2>
+    <p>Nothing is waiting for you.</p>
+    <div role="status" aria-label="Loading your day"><div class="waiting"></div></div>
+    <div class="problem">
+      <svg class="icon" aria-hidden="true"><use href="#alert"/></svg>
+      <div class="actions"><span>Can't reach your PC. Loaded at 10:12 am.</span> <button class="link-button">Try again</button></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

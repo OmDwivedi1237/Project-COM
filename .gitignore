@@ -5,3 +5,19 @@ src-tauri/gen/
 *.log
 .DS_Store
 .env
+
+# Real course data lives outside this public repo. These rules are the second lock.
+canvas-private/
+experiments/private/
+experiments/output/
+*.dpapi
+.env.*
+*.pdf
+*.docx
+*.pptx
+*.ics
+answer.json
+lectures.csv
+.claude-flow/
+.superpowers/
+.impeccable/hook.cache.json

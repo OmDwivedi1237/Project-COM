@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Today - Project COM (design reference, made-up courses)</title>
+<link rel="stylesheet" href="../../src/web/core/styles.css">
+</head>
+<body>
+<div hidden><svg>
+  <symbol id="today" viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><path d="M12 8v13"/></symbol>
+  <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 2v5M16 2v5"/></symbol>
+  <symbol id="question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9.5a3 3 0 1 1 4.4 2.6c-.9.5-1.4 1-1.4 1.9M12 17.2v.1"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v6M12 16.8v.1"/></symbol>
+</svg></div>
+
+<a class="skip" href="#content">Skip to content</a>
+<header class="shell">
+  <div class="shell-inner">
+    <span class="app-name">Project COM</span>
+    <nav class="nav" aria-label="Main">
+      <a href="today.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#today"/></svg>Today</a>
+      <a href="states.html"><svg class="icon" aria-hidden="true"><use href="#calendar"/></svg>Calendar</a>
+      <a href="states.html#question"><svg class="icon" aria-hidden="true"><use href="#question"/></svg>Needs you <span class="count">1</span></a>
+      <a class="phone-only" href="states.html#quick-add"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg>Add</a>
+      <a class="phone-only" href="states.html"><svg class="icon" aria-hidden="true"><use href="#menu"/></svg>More</a>
+      <a class="desktop-only" href="states.html">Courses</a>
+      <a class="desktop-only" href="states.html">Activity</a>
+      <a class="desktop-only" href="states.html">Settings</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page" id="content">
+  <div class="page-head">
+    <h1>Tuesday, Oct 6</h1>
+    <span class="soft">Synced 12 min ago</span>
+    <form class="quick-add" action="states.html#quick-add">
+      <input class="input" aria-label="Quick add" placeholder="bio quiz friday" autocomplete="off">
+      <button class="button">Add</button>
+    </form>
+  </div>
+
+  <div class="today">
+    <section class="next" data-course="blue" aria-labelledby="next">
+      <h2 id="next">Next, in 25 min</h2>
+      <time class="next-time" datetime="2026-10-06T11:00">11:00 <small>am</small></time>
+      <div>
+        <p class="next-what">Stats lecture</p>
+        <p>Room 204, until 12:15 pm</p>
+      </div>
+      <div class="actions"><a class="button" href="states.html">Open Stats</a></div>
+    </section>
+
+    <section class="due" aria-labelledby="due">
+      <h2 id="due">Due</h2>
+      <ul class="rows">
+        <li class="row">
+          <div>
+            <h3 class="row-what">Problem set 4</h3>
+            <p class="row-facts"><span class="course" data-course="teal">Chem</span> <span>tonight 11:59 pm</span></p>
+            <span class="tag-urgent"><svg class="icon" aria-hidden="true"><use href="#alert"/></svg>NOT HANDED IN</span>
+            <p class="soft" role="status"></p>
+          </div>
+          <button class="button" data-done aria-label="Done: Problem set 4">Done</button>
+        </li>
+        <li class="row">
+          <div>
+            <h3 class="row-what">Reading 3</h3>
+            <p class="row-facts"><span class="course" data-course="brown">History</span> <span>tomorrow</span></p>
+            <p class="soft" role="status"></p>
+          </div>
+          <button class="button" data-done aria-label="Done: Reading 3">Done</button>
+        </li>
+      </ul>
+    </section>
+
+    <section class="day" aria-labelledby="day">
+      <h2 id="day">Your day</h2>
+      <ol class="line">
+        <li class="line-over" data-course="magenta">
+          <time datetime="2026-10-06T09:00">9:00 am</time><span class="stop"></span>
+          <div class="line-body"><h3>Bio lecture</h3><p>Room 12, ended 9:50 am</p></div>
+        </li>
+        <li class="line-now">
+          <time datetime="2026-10-06T10:35">10:35 am</time><span class="stop"></span>
+          <p class="line-body">Now</p>
+        </li>
+        <li data-course="blue">
+          <time datetime="2026-10-06T11:00">11:00 am</time><span class="stop"></span>
+          <div class="line-body"><h3>Stats lecture</h3><p class="soft">Room 204, until 12:15 pm</p></div>
+        </li>
+        <li class="line-free"><p class="line-body">Free for 2 h 45 min</p></li>
+        <li data-course="magenta">
+          <time datetime="2026-10-06T15:00">3:00 pm</time><span class="stop"></span>
+          <div class="line-body">
+            <h3>Bio catch-up: cell membranes</h3>
+            <p class="soft">60 min. Added because you missed Friday's lecture.</p>
+            <div class="actions"><a class="button" href="states.html">Start</a><a href="states.html">Slides</a></div>
+          </div>
+        </li>
+        <li class="line-free"><p class="line-body">Free for 3 h 30 min</p></li>
+        <li data-course="teal">
+          <time datetime="2026-10-06T19:30">7:30 pm</time><span class="stop"></span>
+          <div class="line-body">
+            <h3>Chem problem set 4</h3>
+            <p class="soft">45 min. Moved from <s>Mon 9:00 pm</s>.</p>
+            <div class="actions"><a class="button" href="states.html">Start</a><a href="states.html">Why it moved</a></div>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="needs" aria-labelledby="needs">
+      <h2 id="needs">Needs you</h2>
+      <h3 class="rows">Midterm 2: which date is right?</h3>
+      <div class="answers">
+        <div class="answer">
+          <button class="button">Mon Oct 12</button>
+          <p class="quote">Canvas, assignment page</p>
+        </div>
+        <div class="answer">
+          <button class="button">Wed Oct 14</button>
+          <p class="quote">Syllabus, page 3: "Midterm 2 will be held October 14"</p>
+        </div>
+      </div>
+      <div class="actions"><button class="link-button">Not now</button><a href="states.html#question">See all</a></div>
+      <p class="soft small">Until you answer, your plan uses the earlier date.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+  // Reference only: shows how "Done" answers in place and can be undone.
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-done]");
+    if (!button) return;
+    const isDone = button.textContent === "Undo";
+    const row = button.closest(".row");
+    const title = row.querySelector("h3").textContent;
+    button.textContent = isDone ? "Done" : "Undo";
+    button.setAttribute("aria-label", `${button.textContent}: ${title}`);
+    row.classList.toggle("soft", !isDone);
+    row.querySelector("[role=status]").textContent = isDone ? "" : "Marked done.";
+    const tag = row.querySelector(".tag-urgent");
+    if (tag) tag.hidden = !isDone;
+  });
+</script>
+</body>
+</html>
