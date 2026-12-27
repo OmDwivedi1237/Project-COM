@@ -8,7 +8,7 @@ To undo a whole entry, on a new branch from `develop`: `git revert -m 1 <merge c
 
 **Branch** `docs/tauri-plans`, tag `tauri-plans`. Plans only, no app code. The owner decided that the app is one Tauri desktop app with everything inside it, and rejected the first look.
 
-> **Before Section 1 starts:** `.claude/build-rules.md` and `CLAUDE.md` still describe the web app (Node 26, "the look is settled"). Changing them needs the owner's yes. Until then they contradict the plans.
+> **Done on 27 December 2026, with the owner's yes:** `.claude/build-rules.md` and `CLAUDE.md` now describe the Tauri app too. The owner also picked the direction "Skyline" for the new look. The new `DESIGN.md` still has to be written and approved.
 
 **What changed**
 
@@ -41,7 +41,7 @@ Nothing was created or deleted except this entry. `experiments/`, `DESIGN.md`, `
 - No server in Section 11. It depends on whether a school's Canvas can log in a program without a secret inside it.
 
 **Open for the owner**
-- Approve the changes to the two rule files, and the new look. The new `DESIGN.md` should say near its top "Approved by the owner", with the date.
+- Approve the new look. The new `DESIGN.md` should say near its top "Approved by the owner", with the date.
 - Run `rustup update stable` once. Later, for the phone: Tailscale and ntfy. For the AI: Ollama.
 
 ## Design and build rules, 27 December 2026
