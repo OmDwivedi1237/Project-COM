@@ -54,8 +54,8 @@ Everything else is only as good as this data. A planner built on a sync that qui
 
 | ID | Priority | Requirement |
 |---|---|---|
-| S1-30 | M | The app starts with the PC and recovers from a restart without help |
-| S1-31 | M | The token is stored encrypted, and never reaches the browser, logs, AI or notifications |
+| S1-30 | M | The app starts by itself when the user signs in to Windows, keeps working with its window closed, and recovers from a restart without help |
+| S1-31 | M | The token is stored encrypted, and never reaches the screens, logs, AI, notifications or backups |
 | S1-32 | M | Automatic daily backup, one-click restore, and full export |
 | S1-33 | M | The app is reachable only by the user, even on shared campus wifi |
 | S1-34 | M | Every record has an owner |

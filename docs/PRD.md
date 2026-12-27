@@ -136,7 +136,7 @@ M = must have for the section to be done. S = should have, included unless it bl
 | 8 | [Chat assistant](prd/08-chat.md) | Ask and change things by typing | 7 | planned | [plan](plans/08-chat.plan.md) |
 | 9 | [Grades](prd/09-grades.md) | Know where you stand and what it takes | 2, 4 | planned | [plan](plans/09-grades.plan.md) |
 | 10 | [Study mode](prd/10-study-mode.md) | The studying itself gets easier | 4, 6 | planned | [plan](plans/10-study-mode.plan.md) |
-| 11 | [Opening it to others](prd/11-other-students.md) | Classmates can log in officially | MVP and school approval | planned | [plan](plans/11-other-students.plan.md) |
+| 11 | [Opening it to others](prd/11-other-students.md) | Classmates install the app and log in officially | MVP and school approval | planned | [plan](plans/11-other-students.plan.md) |
 
 - **First usable version: Sections 0 to 5.** It finds everything, shows today, plans the week and notifies the phone.
 - **MVP: Sections 0 to 8.** Adds lectures, catch-up and chat. This is the first version that is clearly more than DormWay.
@@ -161,7 +161,7 @@ A bigger feature list makes the order more important, not less. Nothing from a l
 | **Activity** | What did the app do, and why? | 2 |
 | **Settings** | Connection, limits, quiet hours, how much it does alone, AI, backup | 1 |
 
-On the phone, Today, Calendar, Study and Chat are one tap away. All screens work with a keyboard and a screen reader, use readable contrast, and never rely on color alone. How they look is in [DESIGN.md](../DESIGN.md), and two pages in [docs/design](design/today.html) show it.
+On the phone, Today, Calendar, Study and Chat are one tap away. All screens work with a keyboard and a screen reader, use readable contrast, and never rely on color alone. How they look is being redone: the first design was rejected on 27 December 2026. No screen is built before the owner has approved the new one.
 
 ## 8. Defaults
 
@@ -186,9 +186,9 @@ A road counts as open only if we test it during development. Five parts of the a
 |---|---|---|---|---|
 | **Canvas access** | The user's own token | Canvas's planned user API keys, or school-approved login | Only the connection part knows how login works. Everything else asks it for Canvas data. | Section 1: the same sync passes with a token and with a simulated official login whose access expires hourly |
 | **Getting data without the API** | Calendar link and file upload | Another approved importer | Everything arrives as the same kinds of records, whatever the source | Section 2: with the token removed, the app still works from the link and uploads |
-| **Where it runs** | The user's Windows PC | A cloud server | No Windows-only features in the core. All data lives in one database and one files folder. | Section 1: restore a backup into a clean copy and run it |
+| **Where it runs** | One desktop app on the user's Windows PC | Another PC. Later another system, or a server, by putting a new shell around the same core. | The core knows no window and nothing about Windows. All data lives in one database and one files folder. | Section 1: restore a backup into a clean copy and run it, and run the core in a test program without a window |
 | **AI model** | Small model on the PC | Bigger local model, or a cloud model with consent | Every AI job is "read this text, fill in this form", and code checks the result | Section 2: any model can be scored on the same set of real syllabi |
-| **Number of users** | One | Many | Every record has an owner from the first day | Section 1: two test users cannot see each other's data |
+| **Number of users** | One | Many, each with the app on their own PC | Every record has an owner from the first day | Section 1: two test users cannot see each other's data |
 
 ### Every login route, decided
 
@@ -216,10 +216,10 @@ Uploads -------+          ^                                      |
                        Library              |  |                 |         |
                           |                 +--|-----------------+---------+
                           v                    v
-                     Study mode     Web app (PC and phone) + notifications + chat
+                     Study mode     Screens (PC and phone) + notifications + chat
 ```
 
-The PC runs the app, the database and the AI. The phone opens the same web app over a private connection.
+On the PC it is one desktop app with its own window and a tray icon. It holds the screens, the rules, the database and the background work, and keeps working when its window is closed. The local AI model runs beside it on the same PC. The phone opens the same screens over a private connection to that app, so it needs the PC to be awake and signed in for anything new.
 
 | Core record | What it holds |
 |---|---|
@@ -239,7 +239,7 @@ The PC runs the app, the database and the AI. The phone opens the same web app o
 - Course data, files, grades and chat stay on the user's PC by default.
 - What leaves it: requests to Canvas, short notification messages, the private connection to the user's own phone, and backups if the user picks a cloud folder. Notifications never include grades or absence counts.
 - A cloud AI is used only if the user turns it on, and the app says exactly what would be sent.
-- The token is stored encrypted, and is never shown again after setup, logged, or given to the AI.
+- The token is stored encrypted by Windows for the user's account, and is never shown again after setup, logged, backed up, or given to the AI.
 - Text inside course files is treated as information only. A file cannot make the app do anything.
 - The user can export or delete everything.
 - Course files are for the user's own study and are never shared or republished.
@@ -269,7 +269,7 @@ We believe an assistant that finds everything, plans the week and handles missed
 | Slides are missing or badly named | High | High | Section 0 decides the design, and the app never guesses silently |
 | AI misreads a date | High | High | Quotes checked by code, one review, cross-checking |
 | AI writes a wrong practice question | High | Medium | Every question links to its slide, and one tap removes it |
-| PC is off or asleep | Medium | Medium | Notifications queued ahead, cloud move kept possible |
+| PC is off, asleep, or nobody has signed in since it started | Medium | Medium | Notifications queued ahead, the phone keeps the last Today, and one waiting message says when Canvas was last checked |
 | User starts ignoring the app | Medium | High | Daily limit, few notifications, no overdue pile |
 | Project grows too big to finish | High | High | Strict section order, and the app is useful from Section 5 on |
 
@@ -297,7 +297,7 @@ Checked 2026-12-25. Recheck the Canvas rows before starting Sections 1 and 11.
 | The calendar link carries events and assignments, not to-do items | [Canvas student guide](https://community.canvaslms.com/t5/Student-Guide/How-do-I-view-the-Calendar-iCal-feed-to-subscribe-to-an-external/ta-p/331), seen in search results only |
 | ntfy can delay a message up to 3 days. Anyone who knows a public topic name can read it, so use a long random one. | [ntfy docs](https://docs.ntfy.sh/publish/). Delay limit confirmed in the docs 2026-12-26; real delivery is tested in 0D. |
 | ntfy on iPhone can't take back a delivered message, and shows nothing when a button's request fails. ntfy.sh allows 250 messages a day for each internet address. | [ntfy docs](https://docs.ntfy.sh/publish/), [issue 1945](https://github.com/binwiederhier/ntfy/issues/1945), and the iPhone app's source, 2026-12-26. So buttons open the app instead. |
-| Tailscale Serve can share a local web app with only the user's own devices, and supports Windows | [Tailscale docs](https://tailscale.com/docs/features/tailscale-serve) |
+| Tailscale Serve can share an address on the PC with only the user's own devices, and supports Windows | [Tailscale docs](https://tailscale.com/docs/features/tailscale-serve) |
 | Ollama lists the user's RX 7600 graphics card as supported on Windows, and can force AI output into a fixed form | [GPU](https://docs.ollama.com/gpu), [structured outputs](https://docs.ollama.com/capabilities/structured-outputs) |
 
 ## 16. How to use these documents

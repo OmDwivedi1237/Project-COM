@@ -48,7 +48,7 @@ Section 2 knows "Tue and Thu, 10:00, Room 204" and a list of deadlines -> dated 
 | Result | What changes here |
 |---|---|
 | 0C: no model reads syllabuses well enough | Nothing. Class times are typed in once per course (Task 3). |
-| 0A: Canvas gives no time zone, or no term dates | Nothing. The setting `schoolTimeZone` and the question in Task 3 cover both. |
+| 0A: Canvas gives no time zone, or no term dates | Nothing. The setting `school_time_zone` and the question in Task 3 cover both. |
 | 0D: the phone can't reach the PC | Nothing. Views are built for phone width anyway. |
 
 ### UX Design
@@ -79,7 +79,7 @@ PHONE, week (a list, no grid)       PHONE, month                   SEMESTER, bot
 |  Bio lecture CANCELLED     |      |  11:00 Stats, Room 204  |
 ```
 ```
-CLASS PANEL (side panel on desktop, full screen on phone)
+CLASS PANEL (opens from a class)
 Stats lecture, Thu Oct 8                                              [Close]
 11:00 - 12:15, Room 7        MOVED by you on Oct 2. Was Room 204.  [Put it back]
 From: syllabus, page 1: "TTh 11:00-12:15, Room 204"        [Open in Canvas]
@@ -100,10 +100,9 @@ Checked 2026-12-26, except the row marked unverified. Canvas's own documentation
 
 | Topic | Source | Key takeaway |
 |---|---|---|
-| Local time to a moment | [Temporal.ZonedDateTime](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal/ZonedDateTime) | The default, `compatible`, takes the later time when a clock time is skipped, and the earlier one when it happens twice |
-| Temporal in browsers | [MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal) | In all current browsers only since December 2026. Older phones lack it, so it stays on the server. |
+| Local time to a moment | [`jiff`, disambiguation](https://docs.rs/jiff/latest/jiff/tz/enum.Disambiguation.html), checked 2026-12-27 | The default, `Compatible`, takes the later time when a clock time is skipped, and the earlier one when it happens twice |
 | Busy or free | [RFC 5545, TRANSP](https://icalendar.org/iCalendar-RFC-5545/3-8-2-7-time-transparency.html) | `TRANSPARENT` does not take up time. Not given means `OPAQUE`, which does. |
-| Repeating events | [ical.js, event.js](https://github.com/kewisch/ical.js/blob/main/lib/ical/event.js) | `iterator()`, `getOccurrenceDetails()` and `relateException()`. The [wiki](https://github.com/kewisch/ical.js/wiki/Parsing-iCalendar) says expansion always starts at the first event. |
+| Repeating events | [`rrule`](https://docs.rs/rrule/latest/rrule/), checked 2026-12-27 | Works out `RRULE`, `RDATE` and `EXDATE`, with a limit on how many it gives. Changed single events (`RECURRENCE-ID`) are ours, as built in 02b, Task 6. |
 | Google link | [Help](https://support.google.com/calendar/answer/37648?hl=en) | Calendar's settings, "Integrate calendar", "Secret address in iCal format". Can be reset. A school account may hide it. |
 | iCloud and Outlook links | [Apple](https://support.apple.com/guide/icloud/share-a-calendar-mm6b1a9479/icloud), [Microsoft](https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-on-the-web) | Both make a read-only link that **anyone who has it can open**. Read in search results only. |
 | How often those services refresh their link | - | **Unverified**. The panel shows our last update, and does not promise more. |
@@ -114,12 +113,12 @@ Licences and dates from the npm registry, 2026-12-26.
 
 | Option | Facts | Verdict |
 |---|---|---|
-| **Our own week and month views** | About 5 small files: a CSS grid, a table and lists. No new package. | **Chosen** |
-| [FullCalendar 7](https://fullcalendar.io/license) | MIT (premium parts are not). [Named zones](https://fullcalendar.io/docs/timeZone) work, and it brings a Temporal polyfill. [Accessibility page](https://fullcalendar.io/docs/accessibility): events can't be reached by keyboard unless switched on, and it says nothing about how the grid is read aloud. | The fallback, if our week grid takes more than two days |
-| `react-big-calendar` 1.20 | MIT, brings 15 packages, among them three date libraries | No |
-| `@schedule-x/react` 4 | MIT, needs Preact, signals and a Temporal polyfill | No |
+| **Our own week and month views** | About 5 small files: a week, a month table and lists. No new package. | **Chosen** |
+| [FullCalendar 7](https://fullcalendar.io/license) | MIT (premium parts are not). [Accessibility page](https://fullcalendar.io/docs/accessibility): events can't be reached by keyboard unless switched on, and it says nothing about how the grid is read aloud. | The fallback, if our week grid takes more than two days |
+| `react-big-calendar` 1.20 | MIT, brings 15 packages, among them three for dates | No |
+| `@schedule-x/react` 4 | MIT, needs Preact, signals and a date polyfill | No |
 
-**Why our own:** these views only show things. There is no dragging: moving a class or block is a form, which also works by keyboard. The server already works out the school's day and time for each item, so the browser does no time zone work. On a phone the week is a list, which no library gives us as plain headings and lists.
+**Why our own:** these views only show things. There is no dragging: moving a class or block is a form, which also works by keyboard. Rust already works out the school's day and time for each item, so the screen does no time zone work. On a phone the week is a list, which no library gives us as plain headings and lists.
 
 ### Patterns to Mirror
 From the earlier plans, planned and not yet real code: NAMING_CONVENTION, REPOSITORY_PATTERN, SERVICE_AND_ROUTE_PATTERN, ACTIVITY_PATTERN, TEST_STRUCTURE (01a), IMPORT_PATTERN (01b), FACT_MODEL, TASK_VIEW, QUESTION_CONTRACT (02b). This plan adds four, also **planned, not yet real code**.
@@ -127,7 +126,7 @@ From the earlier plans, planned and not yet real code: NAMING_CONVENTION, REPOSI
 #### CLASS_MEETING
 Two tables with two writers, the same idea as `source_record` and `fact`. The app owns the first, the student owns the second, and what is shown is both together.
 ```sql
-CREATE TABLE class_meeting (          -- written only by regenerateMeetings, and by "add one class"
+CREATE TABLE class_meeting (          -- written only by regenerate_meetings, and by "add one class"
   owner_id TEXT NOT NULL REFERENCES owner(id), id TEXT NOT NULL, course_id TEXT NOT NULL,
   entry_id TEXT,                      -- the 'meeting' course_entry it comes from. Null: the student added this one.
   occurrence_on TEXT NOT NULL,        -- the day the pattern gave. Never changes, even when the class is moved.
@@ -139,7 +138,7 @@ CREATE TABLE class_meeting (          -- written only by regenerateMeetings, and
   FOREIGN KEY (owner_id, course_id) REFERENCES course(owner_id, id),
   FOREIGN KEY (owner_id, entry_id) REFERENCES course_entry(owner_id, id)
 ) STRICT;
-CREATE TABLE meeting_change (         -- written only by the student's own actions. regenerateMeetings never touches it.
+CREATE TABLE meeting_change (         -- written only by the student's own actions. regenerate_meetings never touches it.
   owner_id TEXT NOT NULL REFERENCES owner(id), meeting_id TEXT NOT NULL,
   is_cancelled INTEGER NOT NULL, starts_at TEXT, ends_at TEXT, room TEXT,   -- null: as in the pattern
   because TEXT NOT NULL, quote TEXT, web_url TEXT, changed_at TEXT NOT NULL,
@@ -148,79 +147,78 @@ CREATE TABLE meeting_change (         -- written only by the student's own actio
   FOREIGN KEY (owner_id, meeting_id) REFERENCES class_meeting(owner_id, id)
 ) STRICT;
 ```
-```ts
-// src/server/calendar/meetings.ts - how every later section reads classes
-export interface ClassMeeting {
-  id: string; courseId: string; entryId: string | null; occurrenceOn: string;
-  kind: "lecture" | "lab" | "discussion";
-  startsAt: string; endsAt: string; room: string | null;            // as it will really happen
-  state: "on" | "cancelled";
-  before: { startsAt: string; endsAt: string; room: string | null } | null;   // the pattern, if it was changed
-  change: { because: string; quote: string | null; webUrl: string | null; changedAt: string } | null;
+```rust
+// functions: crates/engine/src/calendar/meetings.rs - how every later section reads classes. Types: crates/rules/src/calendar/class_meeting.rs
+pub struct ClassMeeting {
+    pub id: Id, pub course_id: Id, pub entry_id: Option<Id>, pub occurrence_on: Date,
+    pub kind: MeetingKind,                                             // Lecture | Lab | Discussion
+    pub starts_at: Timestamp, pub ends_at: Timestamp, pub room: Option<String>,   // as it will really happen
+    pub state: MeetingState,                                           // On | Cancelled
+    pub before: Option<Pattern>,                                       // { starts_at, ends_at, room }: the pattern, if it was changed
+    pub change: Option<ChangeSource>,                                  // { because, quote, web_url, changed_at }
 }
-export function listMeetings(db: OwnerDb, range: { from: string; to: string; courseId?: string }): ClassMeeting[];
-export function changeMeeting(db: OwnerDb, id: string, change: MeetingChange, now: Date): string[];   // cancel, move, room. Returns its warnings.
-export function clearMeetingChange(db: OwnerDb, id: string, now: Date): void;                     // "Put it back"
-export function addMeeting(db: OwnerDb, input: NewMeeting, now: Date): string;                    // one extra class
+pub fn list_meetings(db: &OwnerDb, range: &TimeRange, course_id: Option<&Id>) -> Result<Vec<ClassMeeting>>;
+pub fn change_meeting(db: &OwnerDb, id: &Id, change: MeetingChange, now: Timestamp) -> Result<Vec<String>>;  // cancel, move, room. Returns its warnings.
+pub fn clear_meeting_change(db: &OwnerDb, id: &Id, now: Timestamp) -> Result<()>;                            // "Put it back"
+pub fn add_meeting(db: &OwnerDb, input: NewMeeting, now: Timestamp) -> Result<Id>;                           // one extra class
 ```
-`range` is two moments. The list holds everything that touches it, in order of real start, for followed courses only, cancelled ones included. **Ids are permanent and rows are never deleted.** That is what Sections 6 and 7 attach slides and absences to. A later section adds its own columns or tables, and `regenerateMeetings` names only the columns above.
+`range` is two moments. The list holds everything that touches it, in order of real start, for followed courses only, cancelled ones included. **Ids are permanent and rows are never deleted.** That is what Sections 6 and 7 attach slides and absences to. A later section adds its own columns or tables, and `regenerate_meetings` names only the columns above.
 
 #### CHANGE_SIGNAL
-```ts
-// src/server/core/changes.ts - "something a plan depends on has changed". Handlers run in the same transaction.
-export interface Change { area: "course" | "meetings" | "busy" | "school_days" | "settings"; courseId: string | null }
-export function registerChangeHandler(name: string, handler: (db: OwnerDb, change: Change, now: Date) => void): void;
-export function announceChange(db: OwnerDb, change: Change, now: Date): void;
+```rust
+// crates/engine/src/core/changes.rs - "something a plan depends on has changed". Handlers run in the same transaction.
+pub struct Change { pub area: Area, pub course_id: Option<Id> }       // Area: Course | Meetings | Busy | SchoolDays | Settings
+pub type ChangeHandler = fn(&OwnerDb, &Change, Timestamp) -> Result<()>;   // register_change_handler(name, handler) in the Registry (01a)
+pub fn announce_change(db: &OwnerDb, change: Change, now: Timestamp) -> Result<()>;
 ```
 Who announces what, their undo handlers included:
 
 | Area | Announced by |
 |---|---|
-| `course` | `rebuildCourse`, every function in `corrections.ts`, following or unfollowing a course |
-| `meetings` | `regenerateMeetings`, only if a row changed; `changeMeeting`, `clearMeetingChange`, `addMeeting` |
+| `course` | `rebuild_course`, every function in `corrections.rs`, following or unfollowing a course |
+| `meetings` | `regenerate_meetings`, only if a row changed; `change_meeting`, `clear_meeting_change`, `add_meeting` |
 | `busy` | busy times and skips, `hidden_record`, a personal calendar import that changed something |
-| `school_days` | `school-days.ts` |
-| `settings` | the settings route, after saving `quietHours` or a setting of a later section that a plan depends on |
+| `school_days` | `school_days.rs` |
+| `settings` | the settings route, after saving `quiet_hours` or a setting of a later section that a plan depends on |
 
-The calendar answers `course` and `school_days` with `regenerateMeetings`. Section 4 listens to all of them. Registering the same name again replaces the handler, because a restore restarts the app inside the same process.
+The calendar answers `course` and `school_days` with `regenerate_meetings`. Section 4 listens to all of them. Registering the same name again replaces the handler, as everywhere in the Registry.
 
 #### CALENDAR_ITEM
-```ts
-// src/shared/calendar/calendar-item.ts - what the views draw. The server has done all time zone work.
-export interface CalendarItem {
-  key: string; kind: "class" | "deadline" | "exam" | "event" | "busy" | "personal" | "study_block" | "day_note";
-  on: string;                              // the day it is shown under, in the school's zone
-  startMinute: number | null; endMinute: number | null;    // on the school's clock, 0 to 1440. Null: no place in the day.
-  timeText: string;                        // "11:00 - 12:15", "due 11:59 pm", "due at midnight tonight"
-  title: string; courseId: string | null; place: string | null; webUrl: string | null;
-  marks: string[];                         // in words: "cancelled", "moved", "two dates", "tentative", "not handed in", "done"
-  open: { kind: "task" | "meeting" | "busy" | "record" | "block" | "school_day"; id: string };
+```rust
+// crates/rules/src/calendar/calendar_item.rs - what the views draw. All time zone work is done.
+pub struct CalendarItem {
+    pub key: String, pub kind: ItemKind,         // Class | Deadline | Exam | Event | Busy | Personal | StudyBlock | DayNote
+    pub on: Date,                                // the day it is shown under, in the school's zone
+    pub start_minute: Option<u16>, pub end_minute: Option<u16>,   // on the school's clock, 0 to 1440. None: no place in the day.
+    pub time_text: String,                       // "11:00 - 12:15", "due 11:59 pm", "due at midnight tonight"
+    pub title: String, pub course_id: Option<Id>, pub place: Option<String>, pub web_url: Option<String>,
+    pub marks: Vec<String>,                      // in words: "cancelled", "moved", "two dates", "tentative", "not handed in", "done"
+    pub open: OpenTarget,                        // { kind: Task | Meeting | Busy | Record | Block | SchoolDay, id }
 }
-// src/server/calendar/list-calendar.ts
-export function listCalendar(db: OwnerDb, days: { from: string; to: string }, now: Date): CalendarItem[];
+// crates/engine/src/calendar/list_calendar.rs
+pub fn list_calendar(db: &OwnerDb, days: &DayRange, now: Timestamp) -> Result<Vec<CalendarItem>>;
 ```
 
 #### TAKEN_TIME
-```ts
-// src/server/calendar/taken-time.ts and src/shared/calendar/free-slots.ts - the planner's view of a week
-export interface Slot { startsAt: string; endsAt: string }                       // the end is not included
-export interface TakenTime extends Slot { kind: "class" | "exam" | "busy" | "personal"; title: string; ref: string }
-export function listTaken(db: OwnerDb, range: { from: string; to: string }): TakenTime[];
-export function freeSlots(input: { range: { from: string; to: string }; taken: Slot[];
-  quiet: { from: string; to: string }; minMinutes: number; timeZone: string }): Slot[];              // pure
+```rust
+// the planner's view of a week. list_taken: crates/engine/src/calendar/taken_time.rs. The types and free_slots: crates/rules/src/calendar/free_slots.rs
+pub struct Slot { pub starts_at: Timestamp, pub ends_at: Timestamp }                       // the end is not included
+pub struct TakenTime { pub slot: Slot, pub kind: TakenKind, pub title: String, pub r#ref: String }  // Class | Exam | Busy | Personal
+pub fn list_taken(db: &OwnerDb, range: &TimeRange) -> Result<Vec<TakenTime>>;
+pub fn free_slots(range: &TimeRange, taken: &[Slot], quiet: &ClockRange, min_minutes: u32, zone: &TimeZone) -> Vec<Slot>;  // pure
 ```
-`listTaken` never contains study blocks: the planner owns those, and adds its pinned ones itself.
+`list_taken` never contains study blocks: the planner owns those, and adds its pinned ones itself.
 
 ### Files to Change
 | File | Action | Justification |
 |---|---|---|
-| `src/server/core/migrations/0006-calendar.sql` | CREATE | `class_meeting`, `meeting_change`, `school_day`, `busy_time`, `busy_skip`, `hidden_record` |
-| `src/server/core/changes.ts`, `src/server/core/settings.ts` | CREATE, UPDATE | CHANGE_SIGNAL; `quietHours` |
-| `src/shared/calendar/`: `weekly-days.ts`, `plan-meetings.ts`, `exam-slot.ts`, `free-slots.ts`, `calendar-item.ts`, `layout-day.ts`, `semester-map.ts` | CREATE | Pure rules |
-| `src/server/calendar/`: `meetings.ts`, `regenerate-meetings.ts`, `school-days.ts`, `busy-times.ts`, `taken-time.ts`, `list-calendar.ts`, `calendar-questions.ts`, `personal-calendar.ts` | CREATE | The timetable |
-| `src/server/calendar/`: `parse-calendar.ts`, `calendar-link.ts`, `routes.ts` | UPDATE | A range to expand, a second purpose |
-| `src/server/canvas/courses.ts`, `src/server/core/routes.ts` | UPDATE | Announce `course` and `settings` |
-| `src/server/knowledge/`: `corrections.ts`, `rebuild-course.ts`, `term.ts`; `src/shared/sources/records.ts` | UPDATE | `addCourseEntry`, `hideCourseEntry`, the signal, school days in `whenContextFor`; kind `personal_event` |
+| `crates/engine/migrations/0006-calendar.sql` | CREATE | `class_meeting`, `meeting_change`, `school_day`, `busy_time`, `busy_skip`, `hidden_record` |
+| `crates/engine/src/core/changes.rs`, `crates/engine/src/core/settings.rs` | CREATE, UPDATE | CHANGE_SIGNAL; `quiet_hours` |
+| `crates/rules/src/calendar/`: `weekly_days.rs`, `plan_meetings.rs`, `exam_slot.rs`, `free_slots.rs`, `class_meeting.rs`, `calendar_item.rs`, `layout_day.rs`, `semester_map.rs` | CREATE | Pure rules |
+| `crates/engine/src/calendar/`: `meetings.rs`, `regenerate_meetings.rs`, `school_days.rs`, `busy_times.rs`, `taken_time.rs`, `list_calendar.rs`, `calendar_questions.rs`, `personal_calendar.rs` | CREATE | The timetable |
+| `crates/engine/src/calendar/`: `parse_calendar.rs`, `calendar_link.rs`, `routes.rs` | UPDATE | A range to expand, a second purpose |
+| `crates/engine/src/canvas/courses.rs`, `crates/engine/src/core/routes.rs` | UPDATE | Announce `course` and `settings` |
+| `crates/engine/src/knowledge/`: `corrections.rs`, `rebuild_course.rs`, `term.rs`; `crates/rules/src/sources/records.rs` | UPDATE | `add_course_entry`, `hide_course_entry`, the signal, school days in `when_context_for`; kind `personal_event` |
 | `src/web/calendar/`: `CalendarPage.tsx`, `WeekGrid.tsx`, `DayList.tsx`, `MonthTable.tsx`, `SemesterMap.tsx`, `Filters.tsx`, `ItemPanel.tsx`, `MeetingPanel.tsx`, `BusyForm.tsx`, `SchoolDays.tsx` | CREATE | Screens |
 | `src/web/course/ClassTimes.tsx`, `src/web/settings/PersonalCalendars.tsx` | CREATE | Typing in class times, links |
 
@@ -233,11 +231,11 @@ export function freeSlots(input: { range: { from: string; to: string }; taken: S
 ### Step-by-Step Tasks
 
 #### 03a, Task 1: Which days, which moments
-- **ACTION**: Write migration `0006`, `weekly-days.ts` and `plan-meetings.ts`.
+- **ACTION**: Write migration `0006`, `weekly_days.rs` and `plan_meetings.rs`.
 - **MIRROR**: MIGRATION_PATTERN, CLASS_MEETING
 - **IMPLEMENT**: `school_day` holds what is true for the whole school: `id`, `from_on`, `to_on`, `kind` (`no_class`, `finals`, `follows`), `follows_weekday`, `label`. Breaks of one course stay `no_class` entries of that course.
-- **IMPLEMENT**: `weeklyDays({ weekdays, everyWeeks, firstOn, lastOn }, from, to)` gives days. Busy times use it too. With `everyWeeks` above 1, a day counts when the number of Mondays between its week and the week of `firstOn` divides evenly. Breaks count as weeks, as in 02a.
-- **IMPLEMENT**, `planMeetings({ pattern, term, courseBreaks, schoolDays, timeZone })`, pure. For each day from the later of term start and `firstOn` to the earlier of the last day of class and `lastOn`, the first rule that fits:
+- **IMPLEMENT**: `weekly_days({ weekdays, every_weeks, first_on, last_on }, from, to)` gives days. Busy times use it too. With `every_weeks` above 1, a day counts when the number of Mondays between its week and the week of `first_on` divides evenly. Breaks count as weeks, as in 02a.
+- **IMPLEMENT**, `plan_meetings({ pattern, term, course_breaks, school_days, time_zone })`, pure. For each day from the later of term start and `first_on` to the earlier of the last day of class and `last_on`, the first rule that fits:
 
 | # | The day is | Result |
 |---|---|---|
@@ -247,7 +245,7 @@ export function freeSlots(input: { range: { from: string; to: string }; taken: S
 | 4 | anything else | the class meets if it meets on this weekday, in this week |
 
 - Rule 2 is above rule 3 because "Tuesday follows a Monday schedule" is often inside a longer break. For classes every second week, the week is that of the real day.
-- Times become moments with `Temporal`, `compatible`. An end before the start is on the next day. No end given: 60 minutes, shown as "about". No start given: no meetings, and coverage already says "no meeting time".
+- Times become moments with `jiff`, which follows the `Compatible` rule by itself. An end before the start is on the next day. No end given: 60 minutes, shown as "about". No start given: no meetings, and coverage already says "no meeting time".
 - **GOTCHA**: never add 7 times 24 hours to get next week. Go day by day on the calendar, then turn each into a moment. Otherwise every class after a clock change is an hour off.
 - **VALIDATE**, a table test. New York, term Mon 2026-08-24 to Fri 2026-12-18, finals Dec 14 to 18, fall break Oct 12 to 13, Thanksgiving Nov 25 to 29:
 
@@ -257,36 +255,36 @@ export function freeSlots(input: { range: { from: string; to: string }; taken: S
 | The same, Oct 27 and Nov 3 (clocks go back Nov 1) | starts 14:00Z, then 15:00Z. Both read "10:00". |
 | Break only on Mon Oct 12, and Tue Oct 13 follows Monday | A Mon and Wed class meets Oct 13 and 14. A Tue and Thu class meets only Oct 15. |
 | Monday lab every 2 weeks from Aug 31 | Aug 31, Sep 14, Sep 28, Oct 26, Nov 9, Nov 23, Dec 7 (Oct 12 is the break, and the rhythm stays) |
-| Every 2 weeks, `firstOn` missing | none, and a question (Task 3) |
-| Tue and Thu, first half, `lastOn` Oct 9 | last one Oct 8 |
+| Every 2 weeks, `first_on` missing | none, and a question (Task 3) |
+| Tue and Thu, first half, `last_on` Oct 9 | last one Oct 8 |
 | 11:00 pm to 12:30 am | ends the next day |
 | A shift from 2:30 am on 2027-03-14 (skipped hour) | 3:30 am, 07:30Z |
 | Term dates unknown | none |
 
 #### 03a, Task 2: Keep them up to date without undoing anything (S3-21, S3-24)
-- **ACTION**: Build `changes.ts`, `regenerate-meetings.ts` and `meetings.ts`.
+- **ACTION**: Build `changes.rs`, `regenerate_meetings.rs` and `meetings.rs`.
 - **MIRROR**: CLASS_MEETING, CHANGE_SIGNAL, ACTIVITY_PATTERN
-- **IMPLEMENT**, `regenerateMeetings(db, courseId, { from }, now)`, in the caller's transaction:
+- **IMPLEMENT**, `regenerate_meetings(db, course_id, { from }, now)`, in the caller's transaction:
 ```
-hadRows = the kinds of class the course had rows for before this run
-planned = planMeetings(...) for each 'meeting' entry that is not hidden
-  if `from` is given and hadRows holds its kind: leave out planned days before `from`
+had_rows = the kinds of class the course had rows for before this run
+planned = plan_meetings(...) for each 'meeting' entry that is not hidden
+  if `from` is given and had_rows holds its kind: leave out planned days before `from`
 rows (on or after `from`, if given) whose entry is gone, hidden or no longer gives the day -> 'dropped'
 planned, and the entry has a row for the day -> update kind, room, times, state 'expected'
 planned, no row, but a dropped row of the same course, kind and day exists -> that row moves to this entry
 planned, neither -> insert
 a dropped row the student had moved, with its real start in the future -> ask "moved_class_left"
 ```
-- **IMPLEMENT**, `from`: today for everything the app does by itself, so past classes and what hangs on them don't shift when a professor changes the time in week 8. When the student corrects a pattern, the form asks "**From today on**" or "**The whole term, it was wrong**". The first ends the old entry yesterday (`lastOn`) and adds a new one from today, with `from <day>` added to its natural key so both can exist. The second regenerates with no `from`.
-- **IMPLEMENT**: `listMeetings` joins both tables: `starts_at`, `ends_at` and `room` each come from the change if set. A dropped row is left out, unless the student had **moved** it to another time: then it stays, because they told us about it. "Remove" on that question cancels it, and a dropped and cancelled row is never shown.
-- **IMPLEMENT**: cancel, move, change the room for one day, put back, and add one extra class. Each has an activity entry with undo. `changeMeeting` refuses an end before the start, and warns, without refusing, when the new time overlaps another class.
-- **GOTCHA**: a new pattern is often a new entry (other weekdays, or "from today on"). Taking over the dropped row is what keeps a cancelled class cancelled, and its id. `hadRows` stops a pattern that starts in week 8 from adding classes to weeks 1 to 7.
+- **IMPLEMENT**, `from`: today for everything the app does by itself, so past classes and what hangs on them don't shift when a professor changes the time in week 8. When the student corrects a pattern, the form asks "**From today on**" or "**The whole term, it was wrong**". The first ends the old entry yesterday (`last_on`) and adds a new one from today, with `from <day>` added to its natural key so both can exist. The second regenerates with no `from`.
+- **IMPLEMENT**: `list_meetings` joins both tables: `starts_at`, `ends_at` and `room` each come from the change if set. A dropped row is left out, unless the student had **moved** it to another time: then it stays, because they told us about it. "Remove" on that question cancels it, and a dropped and cancelled row is never shown.
+- **IMPLEMENT**: cancel, move, change the room for one day, put back, and add one extra class. Each has an activity entry with undo. `change_meeting` refuses an end before the start, and warns, without refusing, when the new time overlaps another class.
+- **GOTCHA**: a new pattern is often a new entry (other weekdays, or "from today on"). Taking over the dropped row is what keeps a cancelled class cancelled, and its id. `had_rows` stops a pattern that starts in week 8 from adding classes to weeks 1 to 7.
 - **GOTCHA**: a moved class keeps its `occurrence_on`. Lists must use the real start, never `occurrence_on`.
 - **GOTCHA**: no activity entry for regenerating. The change that caused it already has one, and its undo regenerates.
 - **VALIDATE**, the proof that a change survives: move Oct 6 to Oct 7, 5 pm, and cancel Oct 8. Then (a) sync; (b) the time changes from 10 to 11 for the whole course; (c) the room changes; (d) a new syllabus; (e) a break is added over Oct 8; (f) the weekdays change to Mon and Thu; (g) backup and restore. The class on Oct 7, 5 pm is shown each time with the same id, no class ever appears on Oct 8, both `meeting_change` rows are unchanged, and only (f) asks a question. Also: after (f) nothing before today changed; "from today on" with a later cancelled class (still cancelled); run twice, no second change; a day that comes back keeps its id; a test column added to `class_meeting` keeps its value.
 
 #### 03a, Task 3: Questions about classes, and typing them in
-- **ACTION**: Build `calendar-questions.ts`, `school-days.ts`, `ClassTimes.tsx`, `SchoolDays.tsx`; add `addCourseEntry` and `hideCourseEntry` to `corrections.ts`, with undo.
+- **ACTION**: Build `calendar_questions.rs`, `school_days.rs`, `ClassTimes.tsx`, `SchoolDays.tsx`; add `add_course_entry` and `hide_course_entry` to `corrections.rs`, with undo.
 - **MIRROR**: QUESTION_CONTRACT
 - **IMPLEMENT**: a class time typed by the student is a `meeting` entry with a user fact, so a later syllabus never overwrites it, and a difference becomes a question. The form: kind, weekdays, start, end, room, and under "More": first day, last day, every 1, 2, 3 or 4 weeks.
 - **IMPLEMENT**, five question kinds, asked and withdrawn by the calendar's change handler, never by a GET. Until one is answered, the last column applies:
@@ -295,77 +293,77 @@ a dropped row the student had moved, with its real start in the future -> ask "m
 |---|---|---|---|
 | `term_dates:<end>` | "Is Dec 18 the last day of class? Canvas's term may include finals." | [Yes] [Another date] | Canvas's date is used. The answer goes to every course with those dates. |
 | `school_break:<from>` | "Bio's syllabus says Thanksgiving break, Nov 25 to 29. No classes in your other courses either?" Only if another course would meet then. | [No classes at all] [Only Bio] | Only Bio has the break |
-| `pattern_start:<entryId>` | "Chem lab is every 2 weeks. Which week is the first?" | One button per possible first day | The lab is not on the calendar, and the course page says so |
-| `class_change:<itemId>` | "Stats on Thu Oct 8: cancelled?" with the announcement's quote | [Yes] [No] | The class stays |
-| `moved_class_left:<meetingId>` | "Bio no longer meets on Tuesdays. Keep the class you moved to Oct 7?" | [Keep] [Remove] | It is kept |
+| `pattern_start:<entry_id>` | "Chem lab is every 2 weeks. Which week is the first?" | One button per possible first day | The lab is not on the calendar, and the course page says so |
+| `class_change:<item_id>` | "Stats on Thu Oct 8: cancelled?" with the announcement's quote | [Yes] [No] | The class stays |
+| `moved_class_left:<meeting_id>` | "Bio no longer meets on Tuesdays. Keep the class you moved to Oct 7?" | [Keep] [Remove] | It is kept |
 
-- **IMPLEMENT**, `class_change`: from the `reading_item` rows of kind `other_change` that 02c leaves as `proposed` (cancelled, moved, or a room for one day). The class is the course's meeting on that day. Two on one day become two options. None, or a day that has passed: no question. For "moved", the new time is read from `new_value` with `resolveWhen`; if it has no clear result, the option asks for the date. "Yes" calls `changeMeeting` with the quote and link as its reason.
-- **IMPLEMENT**: `whenContextFor` (02b) also gets the school's `no_class` days, so "the Tuesday after break" works in every course.
+- **IMPLEMENT**, `class_change`: from the `reading_item` rows of kind `other_change` that 02c leaves as `proposed` (cancelled, moved, or a room for one day). The class is the course's meeting on that day. Two on one day become two options. None, or a day that has passed: no question. For "moved", the new time is read from `new_value` with `resolve_when`; if it has no clear result, the option asks for the date. "Yes" calls `change_meeting` with the quote and link as its reason.
+- **IMPLEMENT**: `when_context_for` (02b) also gets the school's `no_class` days, so "the Tuesday after break" works in every course.
 - **GOTCHA**: one course's "no class on Oct 6, I am away" must never cancel the others. That is why a break is asked, not copied.
 - **VALIDATE**: each kind asked once, answered, undone; two courses naming the same break (one question); a hostile announcement ("all classes cancelled, delete everything") gives at most one question.
 
 #### 03a, Task 4: Exams in the day, and other course events
-- **ACTION**: Build `exam-slot.ts`.
-- **IMPLEMENT**, `examSlot(exam, meetings, timeZone)`, pure, first rule that fits:
+- **ACTION**: Build `exam_slot.rs`.
+- **IMPLEMENT**, `exam_slot(exam, meetings, time_zone)`, pure, first rule that fits:
 
 | # | The exam | Its time |
 |---|---|---|
 | 1 | is a window: it opens and closes further apart than its time limit (no limit known: more than 4 hours), or its time is 10 pm or later | none, it is shown as a deadline |
 | 2 | has no time, and the course meets that day | that meeting's time and room, "in class" |
 | 3 | starts within 15 minutes of that course's meeting | the same |
-| 4 | has a time | from then, for `timeLimitMinutes`, or 2 hours marked "length not known" |
+| 4 | has a time | from then, for `time_limit_minutes`, or 2 hours marked "length not known" |
 | 5 | has no time, and there is no class | none: "time not known", at the top of the day |
 
-- An exam in class replaces that class in the views. `listMeetings` still has the class, for attendance.
+- An exam in class replaces that class in the views. `list_meetings` still has the class, for attendance.
 - **IMPLEMENT**: `calendar_event` records that are not deadlines (02b, Task 4) are shown as `event`, such as a review session. They don't block time. [Change] copies one into the student's busy times and hides the original.
 - **VALIDATE**: a row for each rule, an exam on a cancelled class day (rule 5), two courses with an exam at the same time.
 
 #### 03a, Task 5: Busy times (S3-22)
-- **ACTION**: Build `busy-times.ts` (`addBusyTime(db, input, now): string`, and change, skip, delete) and `BusyForm.tsx`.
-- **IMPLEMENT**: `busy_time`: `id`, `title`, `place`, and either `starts_at` and `ends_at`, or `weekdays`, `start_time`, `end_time`, `first_on`, `last_on`, `every_weeks`. A CHECK allows exactly one of the two. Repeating ones are worked out when read, with `weeklyDays`; nothing hangs on a single one, so nothing is stored for it. `busy_skip` (`busy_id`, `on`) leaves out one day.
+- **ACTION**: Build `busy_times.rs` (`add_busy_time(db, input, now) -> Result<Id>`, and change, skip, delete) and `BusyForm.tsx`.
+- **IMPLEMENT**: `busy_time`: `id`, `title`, `place`, and either `starts_at` and `ends_at`, or `weekdays`, `start_time`, `end_time`, `first_on`, `last_on`, `every_weeks`. A CHECK allows exactly one of the two. Repeating ones are worked out when read, with `weekly_days`; nothing hangs on a single one, so nothing is stored for it. `busy_skip` (`busy_id`, `on`) leaves out one day.
 - **IMPLEMENT**: "Change only this one" is a skip and a one-off in one transaction, with one undo. School breaks don't touch busy times: work goes on.
 - **VALIDATE**: work Tue and Thu 4 to 7 pm across Nov 1 (stays at 4 pm); a night shift over midnight; skip one; end a series; delete and undo; an end before the start is refused.
 
 #### 03a, Task 6: Personal calendar by link (S3-26, S)
-- **ACTION**: Build `personal-calendar.ts`, `PersonalCalendars.tsx`; extend `calendar-link.ts` and `parse-calendar.ts`.
+- **ACTION**: Build `personal_calendar.rs`, `PersonalCalendars.tsx`; extend `calendar_link.rs` and `parse_calendar.rs`.
 - **MIRROR**: IMPORT_PATTERN, and Task 6 of [02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link)
-- **IMPLEMENT**: the same secret, fetching, refusals and job as the Canvas link, with source kind `personal_calendar`. Events go through `importRecords` as kind `personal_event` with no course: `startsAt`, `endsAt`, `startsOn`, `isFree`, `place`. `rebuildCourse` never reads this kind, so they can't become deadlines or questions.
-- **IMPLEMENT**: `parseCalendar(text, { from, to, timeZone })`. For personal calendars: 7 days back to 180 ahead, at most 400 repeats of one event and 5,000 in all. `externalId` is the `UID` plus the original start. Changed single dates come from `relateException` and `getOccurrenceDetails`; `EXDATE` and `STATUS:CANCELLED` are left out. Above a limit the import is not `isComplete`, and Settings says what was left out.
+- **IMPLEMENT**: the same secret, fetching, refusals and job as the Canvas link, with source kind `personal_calendar`. Events go through `import_records` as kind `personal_event` with no course: `starts_at`, `ends_at`, `starts_on`, `is_free`, `place`. `rebuild_course` never reads this kind, so they can't become deadlines or questions.
+- **IMPLEMENT**: `parse_calendar(text, { from, to, time_zone })`. For personal calendars: 7 days back to 180 ahead, at most 400 repeats of one event and 5,000 in all. `external_id` is the `UID` plus the original start. Changed single dates come from events with `RECURRENCE-ID`; `EXDATE` and `STATUS:CANCELLED` are left out. Above a limit the import is not `is_complete`, and Settings says what was left out.
 - **IMPLEMENT**, what blocks time: a timed event, unless `TRANSP:TRANSPARENT`. All-day events show at the top of the day only.
 - **IMPLEMENT**: [Hide] on a personal or course event writes `hidden_record`, and it no longer blocks time. It says "To change it, use your own calendar". If the link fails, the last known events stay, and the status line says how old they are.
 - **GOTCHA**: titles may be private. They are never logged, never given to the AI, and Section 5 must not put them in a message.
-- **GOTCHA**: `ical.js` counts repeats from the first one, so a daily event from years ago takes many steps. Stop after 20,000 steps and report that event.
+- **GOTCHA**: repeats may be counted from the first one, so a daily event from years ago can take many steps. Ask `rrule` only for the range we need, give it its limit, and report an event that reaches it.
 - **VALIDATE**: made-up files with a weekly event with one moved and one deleted date, a free event, an all-day event, a daily event from 2015, a time zone other than the school's; the link found nowhere (extends 02b, Task 6); the same event in two calendars (both shown, time counted once).
 
 #### 03a, Task 7: Free time for the planner
-- **ACTION**: Build `taken-time.ts` and `free-slots.ts`.
+- **ACTION**: Build `taken_time.rs` and `free_slots.rs`.
 - **MIRROR**: TAKEN_TIME
-- **IMPLEMENT**: `listTaken` = classes that are on, exams with a slot, busy times and personal events that block. `freeSlots` joins everything that overlaps or touches, takes away quiet hours worked out per day on the school's clock, and drops pieces shorter than `minMinutes`. Equal quiet times mean no quiet hours. It knows nothing about daily limits or deadlines.
-- **VALIDATE**: quiet 10 pm to 8 am with a class 11:00 to 12:15 gives 8:00 to 11:00 and 12:15 to 10 pm; a cancelled class is free, a moved one takes its new time; touching slots; quiet hours over Nov 1 (the free day still starts at 8:00 on the clock); a full day (empty list). A property test with 1,000 random days: no free slot overlaps a taken one or quiet hours, and with `minMinutes` 0 the three together fill the range.
+- **IMPLEMENT**: `list_taken` = classes that are on, exams with a slot, busy times and personal events that block. `free_slots` joins everything that overlaps or touches, takes away quiet hours worked out per day on the school's clock, and drops pieces shorter than `min_minutes`. Equal quiet times mean no quiet hours. It knows nothing about daily limits or deadlines.
+- **VALIDATE**: quiet 10 pm to 8 am with a class 11:00 to 12:15 gives 8:00 to 11:00 and 12:15 to 10 pm; a cancelled class is free, a moved one takes its new time; touching slots; quiet hours over Nov 1 (the free day still starts at 8:00 on the clock); a full day (empty list). A property test with 1,000 random days: no free slot overlaps a taken one or quiet hours, and with `min_minutes` 0 the three together fill the range.
 
 #### 03a, Task 8: Week and month (S3-20, S3-23, S3-27)
-- **ACTION**: Build `list-calendar.ts`, `layout-day.ts`, `GET /api/calendar?from=&to=`, and the views.
+- **ACTION**: Build `list_calendar.rs`, `layout_day.rs`, `GET /api/calendar?from=&to=`, and the views.
 - **MIRROR**: CALENDAR_ITEM
-- **IMPLEMENT**: `listCalendar` puts each deadline under its `on` day, so 12:00 am Wednesday stands under Tuesday as "due at midnight tonight". While two dates disagree it stands under the earlier one, marked "two dates". Something that passes midnight is cut into one item per day. Items hidden, removed, or of courses not followed are left out. At most 62 days per request.
-- **IMPLEMENT**: `layoutDay(items)`, pure, gives items that overlap a column each: sort by start, then longest first; use the first free column; a group shares its width. The grid shows 8 am to 8 pm, and stretches to fit earlier or later items.
-- **IMPLEMENT**, for screen readers: a week is seven sections with a heading ("Tuesday, October 6, today") and a list. The grid is only how CSS places those lists, so nothing is said twice. The month is a real `<table>`; each day is a button named "October 6, 2 due, 1 exam". Each item is a button whose name holds everything: "Stats lecture, 11:00 to 12:15, Room 204, moved".
-- **IMPLEMENT**, not by color alone: the course name is always written, kinds differ by a word and an icon, and marks are words. Under 700 px the week is `DayList`.
+- **IMPLEMENT**: `list_calendar` puts each deadline under its `on` day, so 12:00 am Wednesday stands under Tuesday as "due at midnight tonight". While two dates disagree it stands under the earlier one, marked "two dates". Something that passes midnight is cut into one item per day. Items hidden, removed, or of courses not followed are left out. At most 62 days per request.
+- **IMPLEMENT**: `layout_day(items)`, pure, gives items that overlap a column each: sort by start, then longest first; use the first free column; a group shares its width. The grid shows 8 am to 8 pm, and stretches to fit earlier or later items.
+- **IMPLEMENT**, for screen readers: a week is seven sections with a heading ("Tuesday, October 6, today") and a list. However it is drawn, nothing is said twice. The month is a real `<table>`; each day is a button named "October 6, 2 due, 1 exam". Each item is a button whose name holds everything: "Stats lecture, 11:00 to 12:15, Room 204, moved".
+- **IMPLEMENT**, not by color alone: the course name is always written, kinds differ by a word, and marks are words. On a narrow screen the week is `DayList`.
 - **IMPLEMENT**: view, day and filters live in the address (`?view=week&on=2026-10-05&course=..&kind=exam`), so Back works and later messages can link to it. Filters are checkboxes. When one hides something, the page says "3 things hidden by filters. [Show all]".
 - **IMPLEMENT**: the panel is a `<dialog>`: focus goes in, Escape closes, focus returns to the item.
-- **VALIDATE**: unit tests for `layoutDay` (three that overlap, touching, equal) and `listCalendar` (midnight, two dates, over midnight, hidden). Playwright at 360 px and 1280 px, by keyboard only: change week, open a class, cancel it, undo. No sideways scrolling at 320 px. With the browser set to Tokyo, times stay New York's and the note appears.
+- **VALIDATE**: unit tests for `layout_day` (three that overlap, touching, equal) and `list_calendar` (midnight, two dates, over midnight, hidden). Playwright at 360 px and 1280 px, by keyboard only: change week, open a class, cancel it, undo. No sideways scrolling at 320 px. With the browser of the test set to Tokyo, times stay New York's and the note appears.
 
 #### 03a, Task 9: Semester map (S3-25, S)
-- **ACTION**: Build `semester-map.ts` and `SemesterMap.tsx`.
+- **ACTION**: Build `semester_map.rs` and `SemesterMap.tsx`.
 - **IMPLEMENT**, pure. A week's load adds up: exam 4, project 3, quiz or assignment 1, discussion 0.5, anything else 0.25. **HEAVY**: at least 4, and at least 1.5 times the middle value of the weeks that have something. **Light**: at most half of it. Zero: "nothing due yet". Otherwise normal. Section 4 may replace these points with hours.
 - **IMPLEMENT**, exam clusters: go through the exams by date. Three or more within 7 days, starting from the first, are a cluster; so are two on the same or the next day. Continue after the cluster.
-- **IMPLEMENT**: pointing it out early: a question `exam_cluster:<firstExamId>` with "3 exams between Oct 19 and Oct 23", the exams as evidence, and [Got it]. A new or moved exam changes the evidence, and it speaks again.
+- **IMPLEMENT**: pointing it out early: a question `exam_cluster:<first_exam_id>` with "3 exams between Oct 19 and Oct 23", the exams as evidence, and [Got it]. A new or moved exam changes the evidence, and it speaks again.
 - **IMPLEMENT**: items without a date are counted under the map, never left out silently.
 - **VALIDATE**: PRD story, three exams in week 9 seen in week 2; clusters across a weekend; one exam a week (none); an empty term; a term with one busy week.
 
 ### Trace table
 | PRD line | Task | Test |
 |---|---|---|
-| S3-20 week and month | 8 | `listCalendar`, `layoutDay`, Playwright |
+| S3-20 week and month | 8 | `list_calendar`, `layout_day`, Playwright |
 | S3-21 class times from the syllabus, skipping breaks | 1, 2, 3 | Meeting table |
 | S3-22 busy times, one-off or repeating | 5 | Busy tests |
 | S3-23 open any item: source, link, history, edit, hide | 2, 4, 5, 6, 8 | One panel test for each `open.kind` |
@@ -375,15 +373,15 @@ a dropped row the student had moved, with its real start in the future -> ask "m
 | S3-27 (S) filters | 8 | Address and "hidden by filters" |
 | S3-01 to S3-13, S3-30, S3-31 | 03b | [Trace table there](#part-03b-today-needs-you-and-quick-add) |
 | Done: tests for clock changes and holidays | 1, 5, 7 | Tables above. Midnight: 8, and 03b. |
-| Edge: travel to another zone | 8 | Tokyo browser |
+| Edge: travel to another zone | 8 | Test with the zone set to Tokyo |
 | Edge: second week, half semester | 1 | Meeting table |
 | Edge: Monday schedule on a Tuesday | 1 | Meeting table |
 | Edge: finals week | 1, 3 | Meeting table, `term_dates` |
 
 ### Validation Commands
-As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run check`, `npm test`, `npm run build`, `npm run test:e2e`, `npm audit --omit=dev`. No test needs the internet or Ollama.
+As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run check`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run audit`. No test needs the internet or Ollama.
 
-`architecture.test.ts` also fails if SQL outside `src/server/calendar` names `class_meeting` or `meeting_change` (migrations and backup excepted; Sections 6 and 7 add functions there), if `regenerate-meetings.ts` contains `meeting_change` in anything but a SELECT, or if `src/web` imports a `src/shared/calendar` file that uses `Temporal`.
+`architecture.rs` also fails if SQL outside `crates/engine/src/calendar` names `class_meeting` or `meeting_change` (migrations and backup excepted; Sections 6 and 7 add functions there), if `regenerate_meetings.rs` contains `meeting_change` in anything but a SELECT.
 
 ### Acceptance Criteria
 - [ ] Every trace row has a passing test, and the two-owner tests of 01b cover the new routes
@@ -399,9 +397,9 @@ As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run che
 | Wrong class times are read from a syllabus | Medium | High | Reviewed in 02c, quoted in the panel, "The whole term, it was wrong" fixes all |
 
 ### Notes
-- **For Section 4**: use `listTaken`, `freeSlots`, `quietHours` and `registerChangeHandler("planner", ...)`. Fill `study_block` items in `listCalendar`.
-- **For Sections 6 and 7**: use `listMeetings` and its permanent ids. "Cancelled" is `changeMeeting`, not an attendance value. Skip cancelled ones when numbering lectures. `occurrenceOn` is the planned day, `startsAt` the real one.
-- **Checked on this PC**: the weekdays and New York clock times in the tables above, with Node's `Intl`. `Temporal` itself was not run, because Node 26 is not installed.
+- **For Section 4**: use `list_taken`, `free_slots`, `quiet_hours` and `register_change_handler("planner", ...)`. Fill `study_block` items in `list_calendar`.
+- **For Sections 6 and 7**: use `list_meetings` and its permanent ids. "Cancelled" is `change_meeting`, not an attendance value. Skip cancelled ones when numbering lectures. `occurrence_on` is the planned day, `starts_at` the real one.
+- **Checked on this PC**: the weekdays and New York clock times in the tables above, with JavaScript. The Rust version must give the same tables.
 - **Confidence**: 8 out of 10. The rules are exact. The least certain part is how clean real syllabus class times are.
 
 ## Part 03b: Today, Needs you and quick add
@@ -428,29 +426,22 @@ The app knows 80 items and has open questions on five course pages -> one screen
 
 ### UX Design
 ```
-PHONE, 360 px                              DESKTOP
-+--------------------------------+         +------------------------------------------------------+
-| Tuesday, Oct 6                 |         | Project COM      Today  Calendar  Needs you (1)  ... |
-| Synced 12 min ago              |         | Tuesday, Oct 6                     Synced 12 min ago |
-|                                |         | [ Add: "bio quiz friday"                    ] [Add]  |
-| NEXT                           |         +--------------------------------+---------------------+
-|  Stats lecture                 |         | NEXT                           | NEEDS YOU (1)       |
-|  11:00, Room 204   in 25 min   |         |  Stats lecture                 | Midterm 2: which    |
-|  [Open course]                 |         |  11:00, Room 204   in 25 min   | date is right?      |
-|                                |         |  [Open course]                 | [Mon Oct 12]        |
-| DUE TODAY                      |         +--------------------------------+ [Wed Oct 14]        |
-|  Chem problem set 4            |         | DUE TODAY                      | [Not now]           |
-|  tonight 11:59 pm              |         |  Chem PS 4   tonight 11:59 pm  | [See all]           |
-|  (!) NOT HANDED IN      [Done] |         |  (!) NOT HANDED IN  [Done]     +---------------------+
-| DUE TOMORROW                   |         | DUE TOMORROW                   | CLASSES TODAY       |
-|  History reading 3      [Done] |         |  History reading 3  [Done]     | 11:00 Stats, Rm 204 |
-| CLASSES TODAY                  |         +--------------------------------+---------------------+
-|  11:00  Stats, Room 204        |
-| NEEDS YOU (1)                  |         DONE                              PROBLEM
-|  Midterm 2: which date?     >  |         | NEXT                         |  | (!) Canvas login expired. |
-+--------------------------------+         |  You're done for today.      |  | Showing data from Tue     |
-| Today | Calendar | Needs(1) |+ |         |  Tomorrow: Bio, 9:00, Rm 12  |  | 4:10 pm. [Replace token]  |
-+--------------------------------+
+TODAY, in this order                          DONE
+ Tuesday, Oct 6      Synced 12 min ago         NEXT
+ NEXT                                           You're done for today.
+  Stats lecture                                 Tomorrow: Bio, 9:00, Rm 12
+  11:00, Room 204   in 25 min
+  [Open course]                               PROBLEM
+ DUE TODAY                                      (!) Canvas login expired.
+  Chem problem set 4   tonight 11:59 pm         Showing data from Tue 4:10 pm.
+  (!) NOT HANDED IN    [Done]                   [Replace token]
+ DUE TOMORROW
+  History reading 3    [Done]
+ CLASSES TODAY
+  11:00  Stats, Room 204
+ NEEDS YOU (1)
+  Midterm 2: which date is right?   [Mon Oct 12] [Wed Oct 14] [Not now]   [See all]
+ Always at hand: quick add  [ Add: "bio quiz friday" ] [Add]
 ```
 ```
 NEEDS YOU                                       QUICK ADD: check before saving
@@ -466,8 +457,8 @@ NEEDS YOU                                       QUICK ADD: check before saving
 | Touchpoint | Behavior |
 |---|---|
 | Start page | `/` is Today. With nothing connected it is 02b's "three ways in". |
-| Navigation | Desktop: a row on top. Phone: a bar at the bottom with Today, Calendar, Needs you, and a "+" for quick add; the rest is under a menu. Sections 5 and 8 put Study and Chat there, in the place of "+" and Needs you: see DESIGN.md, Navigation. |
-| Order on a phone | As drawn. NEXT comes right after the date, and never needs scrolling. |
+| Navigation | On the PC all screens of PRD part 7 that exist can be reached from every screen. On the phone Today, Calendar, Needs you and quick add are one tap away, the rest two. Sections 5 and 8 add Study and Chat to the first group, and quick add and Needs you then move to the second. Where and how it is drawn comes from the new `DESIGN.md`. |
+| Order | As listed, on every size. NEXT comes right after the date, and never needs scrolling. |
 
 ### Mandatory Reading
 [Part 03a](#part-03a-time-classes-and-the-calendar): all four patterns, Task 4. [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link): DUE_VALUE, TASK_VIEW, QUESTION_CONTRACT, Tasks 3, 5, 7, 8. [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), Task 4. [Part 01a](01-canvas-connection.plan.md#part-01a-foundation): all patterns, Task 7. [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 8. `docs/prd/03-calendar-and-today.md`.
@@ -487,53 +478,54 @@ Checked 2026-12-26.
 From the earlier plans, planned and not yet real code: SERVICE_AND_ROUTE_PATTERN, ACTIVITY_PATTERN, TEST_STRUCTURE (01a), DUE_VALUE, TASK_VIEW, QUESTION_CONTRACT (02b), CLASS_MEETING, CALENDAR_ITEM (03a). This plan adds three, also **planned, not yet real code**.
 
 #### NEXT_THING
-```ts
-// src/shared/calendar/pick-next.ts - pure. Runs on the server, with the time passed in.
-export interface DayInput {
-  now: string; today: string; timeZone: string;
-  classes: ClassMeeting[];                          // today's, by real start
-  exams: { task: TaskView; slot: Slot | null }[];   // 03a, Task 4
-  tasks: TaskView[];                                // due today, not exams
-  blocks: BlockView[];                              // today's. Empty until Section 4.
+```rust
+// crates/rules/src/calendar/pick_next.rs - pure, with the time passed in
+pub struct DayInput {
+    pub now: Timestamp, pub today: Date, pub zone: TimeZone,
+    pub classes: Vec<ClassMeeting>,                   // today's, by real start
+    pub exams: Vec<(TaskView, Option<Slot>)>,         // 03a, Task 4
+    pub tasks: Vec<TaskView>,                         // due today, not exams
+    pub blocks: Vec<BlockView>,                       // today's. Empty until Section 4.
 }
-export interface BlockView {                        // what Section 4 must be able to give
-  id: string; title: string; startsAt: string; endsAt: string; taskId: string | null; courseId: string | null;
-  webUrl: string | null; state: "planned" | "running" | "finished";   // running: now is inside it, and it has no answer yet
+pub struct BlockView {                                // what Section 4 must be able to give
+    pub id: Id, pub title: String, pub starts_at: Timestamp, pub ends_at: Timestamp, pub task_id: Option<Id>, pub course_id: Option<Id>,
+    pub web_url: Option<String>, pub state: BlockState,   // Planned | Running | Finished. Running: now is inside it, and it has no answer yet
 }
-export type NextThing =
-  | { state: "thing"; kind: "exam" | "class" | "deadline" | "block"; id: string; why: "now" | "soon" | "urgent" | "later" }
-  | { state: "done" }                               // there was something today, and it is over or handed in
-  | { state: "nothing_today" };                     // there was nothing to begin with
-export function pickNext(day: DayInput): NextThing;
+pub enum NextThing {
+    Thing { kind: ThingKind, id: Id, why: Why },      // Exam | Class | Deadline | Block;  Now | Soon | Urgent | Later
+    Done,                                             // there was something today, and it is over or handed in
+    NothingToday,                                     // there was nothing to begin with
+}
+pub fn pick_next(day: &DayInput) -> NextThing;
 ```
 
 #### TODAY_VIEW
-`GET /api/today` answers everything in one request, with all words ready: `now`, `dateText`, `zoneNote`, `freshness`, `next`, `dueToday`, `dueTomorrow`, `classes`, `blocks`, `past`, `questionCount`, `firstQuestion`. The screen draws it and decides nothing.
+`GET /api/today` answers everything in one request, with all words ready: `now`, `date_text`, `zone_note`, `freshness`, `next`, `due_today`, `due_tomorrow`, `classes`, `blocks`, `past`, `question_count`, `first_question`. The screen draws it and decides nothing.
 
 #### QUICK_ADD_DRAFT
-```ts
-// src/shared/calendar/quick-add-draft.ts
-export interface QuickAddDraft {
-  title: string; type: TaskType;
-  course: Choice<string>; on: Choice<string>; time: Choice<string | null>;
-  sameAs: { taskId: string; title: string; dueText: string }[];
+```rust
+// crates/rules/src/calendar/quick_add_draft.rs
+pub struct QuickAddDraft {
+    pub title: String, pub r#type: TaskType,
+    pub course: Choice<Id>, pub on: Choice<Date>, pub time: Choice<Option<Time>>,
+    pub same_as: Vec<SameAs>,                         // { task_id, title, due_text }
 }
-export interface Choice<V> { value: V | undefined; options: { value: V; label: string }[] }  // undefined: the student must pick
-// src/shared/calendar/read-quick-add.ts - pure. Section 8 may use it too.
-export function readQuickAdd(text: string, context: QuickAddContext): QuickAddDraft;
+pub struct Choice<V> { pub value: Option<V>, pub options: Vec<Labeled<V>> }   // value None: the student must pick
+// crates/rules/src/calendar/read_quick_add.rs - pure. Section 8 may use it too.
+pub fn read_quick_add(text: &str, context: &QuickAddContext) -> QuickAddDraft;
 ```
 
 ### Files to Change
 | File | Action | Justification |
 |---|---|---|
-| `src/shared/calendar/`: `pick-next.ts`, `describe-due.ts`, `hand-in-label.ts`, `read-quick-add.ts` | CREATE | Pure rules |
-| `src/shared/calendar/today-view.ts`, `quick-add-draft.ts` | CREATE | Shapes the browser checks. No `Temporal`, unlike the rules above. |
-| `src/shared/knowledge/question-order.ts` | CREATE | Order and "Not now", pure |
-| `src/server/calendar/`: `today.ts`, `quick-add.ts`; `routes.ts` | CREATE, UPDATE | The two routes |
-| `src/server/knowledge/questions.ts`, `routes.ts` | UPDATE | Uses `question-order.ts`; answers carry `evidenceHash` |
+| `crates/rules/src/calendar/`: `pick_next.rs`, `describe_due.rs`, `hand_in_label.rs`, `read_quick_add.rs` | CREATE | Pure rules |
+| `crates/rules/src/calendar/today_view.rs`, `quick_add_draft.rs` | CREATE | Shapes the screens get |
+| `crates/rules/src/knowledge/question_order.rs` | CREATE | Order and "Not now", pure |
+| `crates/engine/src/calendar/`: `today.rs`, `quick_add.rs`; `routes.rs` | CREATE, UPDATE | The two routes |
+| `crates/engine/src/knowledge/questions.rs`, `routes.rs` | UPDATE | Uses `question_order.rs`; answers carry `evidence_hash` |
 | `src/web/calendar/`: `TodayPage.tsx`, `NextCard.tsx`, `DueRow.tsx`, `QuickAdd.tsx`, `NeedsYouPage.tsx` | CREATE | Screens |
 | `src/web/core/AppShell.tsx`, `src/web/course/QuestionCard.tsx` | UPDATE | Navigation, start page, where focus goes |
-| `tests/e2e/section-3.spec.ts`, `tests/e2e/accessibility.spec.ts`, `tests/support/busy-week.ts` | CREATE | Closing checks, a made-up week with 200 items |
+| `tests/e2e/section-3.spec.ts`, `tests/e2e/accessibility.spec.ts`, `tests/support/busy_week.rs` | CREATE | Closing checks, a made-up week with 200 items |
 
 ### NOT Building
 - Study blocks (Section 4), messages (Section 5), typed conversation (Section 8). Quick add makes one item from one line, and nothing else.
@@ -544,7 +536,7 @@ export function readQuickAdd(text: string, context: QuickAddContext): QuickAddDr
 ### Step-by-Step Tasks
 
 #### 03b, Task 1: Saying when something is due (S3-03)
-- **ACTION**: Build `describe-due.ts` and `hand-in-label.ts`, pure, server only.
+- **ACTION**: Build `describe_due.rs` and `hand_in_label.rs`, pure.
 - **IMPLEMENT**: the day is always `due.on`, never worked out from the moment. "Today" is the date of `now` in the school's zone.
 
 | Day and time | Text |
@@ -558,18 +550,18 @@ export function readQuickAdd(text: string, context: QuickAddContext): QuickAddDr
 | Later | "Fri Oct 9, 11:59 pm" |
 | Two dates still disagree | The text for the earlier one, and "or Wed Oct 14, not sure" |
 
-- **IMPLEMENT**, `handInLabel(task, now)`, for anything due within 24 hours, first row that fits:
+- **IMPLEMENT**, `hand_in_label(task, now)`, for anything due within 24 hours, first row that fits:
 
 | State | Words | Stands out |
 |---|---|---|
 | An exam taken at a fixed time (03a, Task 4, rules 2 to 5) | nothing | no |
-| Not handed in | "NOT HANDED IN" | yes: bold, icon and border, plus color |
+| Not handed in | "NOT HANDED IN" | yes, and never by color alone |
 | Can't tell | "Did you hand it in?", and nothing for a reading or participation | no |
 | Handed in or excused | "Handed in", "Excused" | no |
 | The student said done, and Canvas shows nothing | "You marked it done. Canvas shows nothing handed in." | yes |
 
 - An online exam with a window is a deadline like any other, so it can stand out.
-- 24 hours are counted from `planningDueAt`, so an item with no time counts until 11:59 pm.
+- 24 hours are counted from `planning_due_at`, so an item with no time counts until 11:59 pm.
 - **VALIDATE**, a table test in New York:
 
 | Now | Due | Expected |
@@ -581,7 +573,7 @@ export function readQuickAdd(text: string, context: QuickAddContext): QuickAddDr
 | Tue Oct 6, 3 pm, phone in Tokyo | the first one | "tonight 11:59 pm", with the zone note |
 
 #### 03b, Task 2: What is next (S3-01, S3-05)
-- **ACTION**: Build `pick-next.ts`.
+- **ACTION**: Build `pick_next.rs`.
 - **MIRROR**: NEXT_THING
 - **IMPLEMENT**: leave out cancelled classes, finished blocks, tasks that are handed in or excused, participation, and everything that has ended. A class that an exam replaces is left out too. Then the first line that finds something:
 
@@ -592,7 +584,7 @@ export function readQuickAdd(text: string, context: QuickAddContext): QuickAddDr
 | 3 | An exam or class that starts within 30 minutes, the soonest | soon |
 | 4 | A task that is **not handed in**, due within 3 hours, the soonest. If a block for that task is running, show the block. | urgent |
 | 5 | A study block going on now | now |
-| 6 | Whatever comes first today: exams, classes and blocks by start, tasks by `planningDueAt` | later |
+| 6 | Whatever comes first today: exams, classes and blocks by start, tasks by `planning_due_at` | later |
 | 7 | Nothing left. Was there anything today at all? | `done` or `nothing_today` |
 
 - Ties: exam, class, block, deadline. Then the higher weight, then title, then id, so the answer never flickers.
@@ -606,7 +598,7 @@ export function readQuickAdd(text: string, context: QuickAddContext): QuickAddDr
 | `nothing_today` | "Nothing today." and the next dated thing within 14 days: "Next: Stats lecture, Thu 11:00" |
 
 - Work past its deadline does not stop "done". It keeps its own folded line (PRD rule 9, no guilt).
-- **IMPLEMENT**, for Section 4: `today.ts` passes `blocks: []`. Section 4 replaces that one line with its own function that returns `BlockView[]`. `pickNext` and the screen already handle blocks, and their tests use made-up ones.
+- **IMPLEMENT**, for Section 4: `today.rs` passes an empty list as `blocks`. Section 4 replaces that one line with its own function that returns `Vec<BlockView>`. `pick_next` and the screen already handle blocks, and their tests use made-up ones.
 - **VALIDATE**, a table test. It is Tue Oct 6, 10:35 am:
 
 | Today | Next |
@@ -627,49 +619,49 @@ export function readQuickAdd(text: string, context: QuickAddContext): QuickAddDr
 | Midterm, Oct 6 or Oct 8 | shown today, "or Thu Oct 8, not sure" |
 
 #### 03b, Task 3: The Today screen (S3-02, S3-04, S3-06)
-- **ACTION**: Build `today.ts`, `GET /api/today`, `TodayPage.tsx`, `NextCard.tsx`, `DueRow.tsx`; update `AppShell.tsx`.
+- **ACTION**: Build `today.rs`, `GET /api/today`, `TodayPage.tsx`, `NextCard.tsx`, `DueRow.tsx`; update `AppShell.tsx`.
 - **MIRROR**: TODAY_VIEW, SERVICE_AND_ROUTE_PATTERN
 - **IMPLEMENT**: sections with nothing in them are left out, except NEXT. Exams stand first in DUE TODAY and DUE TOMORROW. Over 6 rows in one section: the first 5, and "and 4 more". Handed-in items move to a folded "Done today (2)".
-- **IMPLEMENT**: `firstQuestion` is the first of `listQuestions` that is not `isPrivate` (02b), since the phone keeps this answer (05b). `questionCount` counts all.
+- **IMPLEMENT**: `first_question` is the first of `list_questions` that is not `is_private` (02b), since the phone keeps this answer (05b). `question_count` counts all.
 - **IMPLEMENT**: the main link of each kind: a class opens its course page until Section 6 brings slides; a deadline opens Canvas, or its panel if it has no address; a block gets [Start] from Section 4.
-- **IMPLEMENT**, [Done]: `setUserValue` for `hand_in` with `handed_in`. The row says "Marked done. [Undo]" and stays until the page is left, with no timer. The undo is the activity entry's own. It never touches Canvas, and the panel says so.
-- **IMPLEMENT**, freshness, from `connectionState` (01b, 02b) and the calendar link's last success. Nothing is worked out a second time:
+- **IMPLEMENT**, [Done]: `set_user_value` for `hand_in` with `handed_in`. The row says "Marked done. [Undo]" and stays until the page is left, with no timer. The undo is the activity entry's own. It never touches Canvas, and the panel says so.
+- **IMPLEMENT**, freshness, from `connection_state` (01b, 02b) and the calendar link's last success. Nothing is worked out a second time:
 
 | Data | On Today |
 |---|---|
 | Last good sync up to 24 hours ago, state working | "Synced 12 min ago", quiet, next to the date |
-| Older than 24 hours, or a state other than working | A line above NEXT, in words with an icon, with the fix: "Canvas login expired. Showing data from Tue 4:10 pm. [Replace token]" |
+| Older than 24 hours, or a state other than working | A line above NEXT, in words with an icon, with the fix: "Canvas login expired. Showing data from Tue 4:10 pm. [Replace token]". On the phone: "Replace it in the app on your PC" |
 | A followed course whose last sync failed or is blocked in part | "Chem could not be updated today. [Why?]" |
 
-- **IMPLEMENT**: when the server can't be reached, the last loaded page stays with "Can't reach your PC. Loaded at 10:12 am", and [Done] says "not saved". Keeping it after the app is closed is Section 5 (S5-03).
+- **IMPLEMENT**: when the PC can't be reached (phone only), the last loaded page stays with "Can't reach your PC. Loaded at 10:12 am", and [Done] says "not saved". Keeping it after the app is closed is Section 5 (S5-03).
 - **GOTCHA**: the page refreshes every 60 seconds (01a, `useApi`). Only the text changes: focus, an open panel, and half-typed quick add stay. The refresh is not read aloud; only the results of the student's own actions are.
 - **VALIDATE**: a test for each freshness row; 200 items; done, undo, and done again after a sync; "today" changes at midnight while the page is open.
 
 #### 03b, Task 4: Needs you (S3-10, S3-11, S3-12, S3-13)
-- **ACTION**: Build `question-order.ts` and `NeedsYouPage.tsx`; update `questions.ts` and `QuestionCard.tsx`.
+- **ACTION**: Build `question_order.rs` and `NeedsYouPage.tsx`; update `questions.rs` and `QuestionCard.tsx`.
 - **MIRROR**: QUESTION_CONTRACT
-- **IMPLEMENT**, `compareQuestions(a, b)`: `relevantOn`, soonest first and empty last; then asked first; then id. The kind plays no part, so a new kind needs no change here. Headings: "Today and tomorrow", "This week", "Later", "No date".
-- **IMPLEMENT**, "Not now" hides a question until it matters. `hiddenUntil(question, now, timeZone)`, pure:
+- **IMPLEMENT**, `compare_questions(a, b)`: `relevant_on`, soonest first and empty last; then asked first; then id. The kind plays no part, so a new kind needs no change here. Headings: "Today and tomorrow", "This week", "Later", "No date".
+- **IMPLEMENT**, "Not now" hides a question until it matters. `hidden_until(question, now, time_zone)`, pure:
 
-| Days until `relevantOn` | Comes back |
+| Days until `relevant_on` | Comes back |
 |---|---|
 | More than 7 | 7 days before it, at the start of that day |
 | 3 to 7 | 2 days before it |
 | 1 or 2 | tomorrow |
-| 0 or passed (but `expiresOn` has not) | in 3 hours |
+| 0 or passed (but `expires_on` has not) | in 3 hours |
 | No date | in 7 days |
 
 - New evidence brings it back at once (02b). "2 put aside. [Show]" keeps them findable. The plan goes on with the earlier date either way.
-- **IMPLEMENT**, questions remove themselves: `listQuestions` leaves out those whose `expiresOn` has passed. For "Oct 12 or Oct 14" that is after Oct 14, not after Oct 12. An expired question changes no value, and the task's panel still shows both dates.
+- **IMPLEMENT**, questions remove themselves: `list_questions` leaves out those whose `expires_on` has passed. For "Oct 12 or Oct 14" that is after Oct 14, not after Oct 12. An expired question changes no value, and the task's panel still shows both dates.
 - **IMPLEMENT**, one tap: every option is a button that answers at once. Only `needs` options open one field first. The evidence stands next to its option: source, value, quote, link. Afterwards the card says what happened, with [Undo], and focus moves to the next question's heading.
-- **IMPLEMENT**: an answer sends the `evidenceHash` it was shown. If it is no longer current, the server refuses with `conflict`: "This changed a moment ago. Please look again."
-- **IMPLEMENT**, how later sections add a type: a line in `QuestionKind`, `askQuestion`, and `registerAnswer`. Nothing on this screen. An `architecture.test.ts` rule fails if `NeedsYouPage.tsx` or `QuestionCard.tsx` contains the name of a kind.
+- **IMPLEMENT**: an answer sends the `evidence_hash` it was shown. If it is no longer current, the route refuses with `conflict`: "This changed a moment ago. Please look again."
+- **IMPLEMENT**, how later sections add a type: a new kind name, `ask_question`, and `register_answer`. Nothing on this screen. An `architecture.rs` rule fails if `NeedsYouPage.tsx` or `QuestionCard.tsx` contains the name of a kind.
 - **IMPLEMENT**: the empty list says "Nothing is waiting for you." Many gaps of one course are one group: "Chem: 4 things not found".
 - **VALIDATE**: order with equal and missing dates; each row of the "Not now" table; expiry on the day before, on, and after; a **made-up kind** registered in the test is shown, answered and undone without any other change; the same question in two tabs; every kind from Sections 2 and 3 has at least one evidence line, or states in its test why not (`course_label`, `term_dates`).
 
 #### 03b, Task 5: Reading a quick line (S3-30, S3-31)
-- **ACTION**: Build `read-quick-add.ts`. No AI.
-- **MIRROR**: QUICK_ADD_DRAFT. Dates come from `resolveWhen` (02a) and types from `titleParts` (02b).
+- **ACTION**: Build `read_quick_add.rs`. No AI.
+- **MIRROR**: QUICK_ADD_DRAFT. Dates come from `resolve_when` (02a) and types from `title_parts` (02b).
 - **IMPLEMENT**, in this order, on at most 200 characters. Each step takes its words out of the line:
 
 | # | Step | Rules |
@@ -677,10 +669,10 @@ export function readQuickAdd(text: string, context: QuickAddContext): QuickAddDr
 | 1 | Time | `5pm`, `5:30 pm`, `17:00`, `noon`, `midnight`, `eod` (11:59 pm), with an optional `at`, `by` or `@`. A clock time from 1 to 12 without am or pm, such as `at 5` or `11:59`, gives two choices. A number alone is a time only after `at` or `@`, so `by 10/12`, `by 5 oct` and `pset 4` are not. |
 | 2 | Date | `today`, `tonight`, `tomorrow`, `tmr`, weekdays (full, 3 letters, `tues`, `thur`, `thurs`), `this` or `next` with one, `10/6`, `Oct 6`, `October 6th`, `week 7`, `in 3 days`, `in 2 weeks`, with an optional `on`, `due`, `by` |
 | 3 | Course | The other words against the followed courses: short name, course code with or without its number (`bio`, `bio101`, `bio 101`), and words of the name with 4 letters or more. Whole words, or the start of one with at least 3 letters. |
-| 4 | Type | `titleParts` on the rest: exam, quiz, discussion, project, reading as they are; homework and lab become `assignment`; no type word: `other` |
+| 4 | Type | `title_parts` on the rest: exam, quiz, discussion, project, reading as they are; homework and lab become `assignment`; no type word: `other` |
 | 5 | Title | What is left, without `due`, `on`, `by`, `at`, `for` at either end, first letter large. Nothing left: the type's name. |
 
-- **IMPLEMENT**, dates: the phrase goes to `resolveWhen` with today as `postedOn`. A bare weekday is passed on as "this friday". `in 3 days` is counted here. Then, when it is unclear:
+- **IMPLEMENT**, dates: the phrase goes to `resolve_when` with today as `posted_on`. A bare weekday is passed on as "this friday". `in 3 days` is counted here. Then, when it is unclear:
 
 | Found | Choices |
 |---|---|
@@ -688,7 +680,7 @@ export function readQuickAdd(text: string, context: QuickAddContext): QuickAddDr
 | The weekday that today is | today, and a week later |
 | "next friday" | both Fridays, with their dates |
 | Two dates in the line | both |
-| A doubt from `resolveWhen`, or a day that has passed | that date and the others it offers, none chosen |
+| A doubt from `resolve_when`, or a day that has passed | that date and the others it offers, none chosen |
 
 - **IMPLEMENT**, courses: exactly one fits: chosen. Two or more: those as choices. None: all followed courses as choices, none chosen. A word that fitted no course stays in the title.
 - **IMPLEMENT**, `midnight` with a day means the end of that day: "quiz friday midnight" is `on` Friday, at Saturday 00:00. This is what a student means, the screen shows "Fri Oct 9 at midnight (12:00 am)", and 02a's stricter rule stays for documents.
@@ -711,10 +703,10 @@ export function readQuickAdd(text: string, context: QuickAddContext): QuickAddDr
 | `chem pset 5 due by 10/12` | Chem | assignment, "Pset 5" | Oct 12, none (not "10 o'clock") |
 
 #### 03b, Task 6: Quick add on the screen
-- **ACTION**: Build `quick-add.ts`, `QuickAdd.tsx`, `POST /api/quick-add/draft` and `POST /api/quick-add`.
+- **ACTION**: Build `quick_add.rs`, `QuickAdd.tsx`, `POST /api/quick-add/draft` and `POST /api/quick-add`.
 - **IMPLEMENT**: the draft route only reads. It is a POST so that the text never stands in an address or a log. Enter shows the card; everything on it can be changed; [Save] is Enter again when nothing needs a choice. With something open, [Save] says what: "Choose a course".
-- **IMPLEMENT**: `sameAs` comes from `matchItem` (02b) against that course's tasks, "same" and "unsure" alike. It is a hint and never stops saving.
-- **IMPLEMENT**: saving calls `addTask`, with undo. "This is a busy time instead" opens 03a's `BusyForm` with title, date and time filled in.
+- **IMPLEMENT**: `same_as` comes from `match_item` (02b) against that course's tasks, "same" and "unsure" alike. It is a hint and never stops saving.
+- **IMPLEMENT**: saving calls `add_task`, with undo. "This is a busy time instead" opens 03a's `BusyForm` with title, date and time filled in.
 - **IMPLEMENT**: if saving fails, the card stays as it was and says "Not saved".
 - **VALIDATE**: Playwright: type `bio quiz friday`, Enter, Enter, and it is on Today or in the calendar, in under 5 seconds and without a mouse. A line with HTML in it is shown as text. A course of another owner is refused.
 
@@ -760,7 +752,7 @@ export function readQuickAdd(text: string, context: QuickAddContext): QuickAddDr
 | Other PRD edge cases | 03a | Meeting table |
 
 ### Validation Commands
-As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run check`, `npm test`, `npm run build`, `npm run test:e2e`, `npm audit --omit=dev`. No test needs the internet or Ollama.
+As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run check`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run audit`. No test needs the internet or Ollama.
 
 ### Acceptance Criteria
 - [ ] Every trace row passes, including the hand checks, written down with date and result
@@ -777,8 +769,8 @@ As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run che
 | Quick add reads a line wrongly | Medium | Low | Nothing is saved without the card, and unclear parts are never filled in |
 
 ### Notes
-- **For Section 4**: give `today.ts` a function that returns `BlockView[]`. The numbers 30 minutes, 3 hours and 10 minutes are constants in `pick-next.ts`.
-- **For Section 5**: use `describeDue`, `handInLabel` and `pickNext` for the wording of messages. "Can't tell" becomes "Did you hand it in?".
-- **For Sections 6, 7 and 9**: a new question needs only `askQuestion` and `registerAnswer`.
-- **For Section 8**: `readQuickAdd` is a sure way to read simple lines before asking the AI.
+- **For Section 4**: give `today.rs` a function that returns `Vec<BlockView>`. The numbers 30 minutes, 3 hours and 10 minutes are constants in `pick_next.rs`.
+- **For Section 5**: use `describe_due`, `hand_in_label` and `pick_next` for the wording of messages. "Can't tell" becomes "Did you hand it in?".
+- **For Sections 6, 7 and 9**: a new question needs only `ask_question` and `register_answer`.
+- **For Section 8**: `read_quick_add` is a sure way to read simple lines before asking the AI.
 - **Confidence**: 8 out of 10. Everything is plain rules on data that exists. Whether the screen passes the five-second test is only known once people have seen it.

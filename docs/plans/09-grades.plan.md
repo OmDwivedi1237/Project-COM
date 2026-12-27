@@ -22,14 +22,14 @@ Inside a part, "this plan" means that part, and "Task 3" means that part's Task 
 ### For part 09b
 | # | Decision | Default until you say otherwise |
 |---|---|---|
-| 1 | Extra time for courses below their target | On. One switch, `gradePush`, on the Grades page. Without a target nothing happens. |
+| 1 | Extra time for courses below their target | On. One switch, `grade_push`, on the Grades page. Without a target nothing happens. |
 | 2 | How much | A quarter of the item's own time, 30 to 60 minutes, for at most 3 courses, never today, and only on days that stay under three quarters of the limit |
 | 3 | A message when a grade arrives | On, without the grade. It can be turned off (05a). |
 | 4 | **Set a target for one real course**, look at the plan, and undo it (Task 7) | Section 9 stays open until it is done |
 
 ## Part 09a: Knowing where you stand
 ### Summary
-One pure function turns scores, weights and rules into a grade, with whole-number fractions instead of decimals, so it gives what a careful hand calculation gives. The same function answers "what do I need?", runs the what-if in the browser, and finds out why Canvas shows something else, by trying Canvas's way one step at a time. If no reason fits, the page says "I don't know why". [09b](#part-09b-grades-that-help) lets grades guide the plan.
+One pure function turns scores, weights and rules into a grade, with whole-number fractions instead of decimals, so it gives what a careful hand calculation gives. The same function answers "what do I need?", runs the what-if, and finds out why Canvas shows something else, by trying Canvas's way one step at a time. If no reason fits, the page says "I don't know why". [09b](#part-09b-grades-that-help) lets grades guide the plan.
 
 ### User Story
 As a student, I see my real grade with the working, and what I need on what is left, so that I worry about the right course.
@@ -67,7 +67,7 @@ GRADES                                          CHEM 101                        
 ```
 | Touchpoint | Behavior |
 |---|---|
-| Way in | "Grades" on the Courses page, and the grade line on each course page. The bottom bar stays as it is (05b). |
+| Way in | "Grades" on the Courses page, and the grade line on each course page. What is one tap away on the phone stays as it is (05b). |
 | Each item in the working | Score, whose it is, [Change the score], [Doesn't count], [Excused], [Other group] |
 | Today, brief, messages, phone copy | No grade, no points, no "below target" |
 
@@ -75,45 +75,46 @@ GRADES                                          CHEM 101                        
 [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link): FACT_MODEL, TASK_VIEW, Tasks 1 to 5. [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection): RECORD_SHAPE, IMPORT_PATTERN. [Part 02c](02-course-knowledge.plan.md#part-02c-syllabus-review-hidden-deadlines-and-coverage): the review of weights. [Part 01a](01-canvas-connection.plan.md#part-01a-foundation): ACTIVITY_PATTERN, SERVICE_AND_ROUTE_PATTERN. [Part 07a](07-attendance-and-catchup.plan.md#part-07a-attendance): how a rule is read from its quote.
 
 ### External Documentation
-No external research needed. `BigInt` is part of the language in Node 26 and in every browser 05b supports. **Canvas facts**: only those in Section 0's table are used as known. All others are marked in Task 1 and are confirmed in 0A.
+Fractions: [`num-rational`](https://docs.rs/num-rational/latest/num_rational/) with `BigInt` from `num-bigint`, checked 2026-12-27. Always reduced, no rounding, no limit on size. **Canvas facts**: only those in Section 0's table are used as known. All others are marked in Task 1 and are confirmed in 0A.
 
 ### Patterns to Mirror
 From the earlier plans, planned and not yet real code: MIGRATION_PATTERN, REPOSITORY_PATTERN, SERVICE_AND_ROUTE_PATTERN, ACTIVITY_PATTERN, TEST_STRUCTURE (01a), RECORD_SHAPE (01b), FACT_MODEL, QUESTION_CONTRACT (02b). This plan adds three, also **planned, not yet real code**.
 
 #### GRADE_INPUT
-```ts
-// src/shared/grades/grade-types.ts - everything the calculation needs. Numbers are text ("8.33"), never floating point.
-export interface GradeInput {
-  scheme: "weighted" | "points";
-  groups: GradeGroup[]; items: GradeItem[];
-  missingIsZero: boolean;
-  finalReplaces: { fromGroupId: string; intoGroupId: string } | null;    // "the final replaces the lowest midterm"
-  cutoffs: { letter: string; from: string }[]; cutoffsAre: "course" | "common" | "yours";
-  notices: Notice[];                         // what makes the result unsure, see Task 2
+```rust
+// crates/rules/src/grades/grade_types.rs - everything the calculation needs. Numbers are text ("8.33"), never floating point.
+pub struct GradeInput {
+    pub scheme: Scheme,                          // Weighted | Points
+    pub groups: Vec<GradeGroup>, pub items: Vec<GradeItem>,
+    pub missing_is_zero: bool,
+    pub final_replaces: Option<FinalReplaces>,   // { from_group_id, into_group_id }: "the final replaces the lowest midterm"
+    pub cutoffs: Vec<Cutoff>, pub cutoffs_are: CutoffsAre,   // { letter, from }; Course | Common | Yours
+    pub notices: Vec<Notice>,                    // what makes the result unsure, see Task 2
 }
-export interface GradeGroup { id: string; name: string; weight: string | null; dropLowest: number;
-  expected: number | null; isExtraCredit: boolean }                      // expected: "10 homeworks" in the syllabus
-export interface GradeItem { taskId: string; title: string; groupId: string; score: string | null; possible: string | null;
-  isMissing: boolean; use: "counts" | "excused" | "left_out"; isExtraCredit: boolean; isNeverDropped: boolean;
-  dueAt: string | null; gradedAt: string | null; from: "you" | "canvas" | null }
+pub struct GradeGroup { pub id: String, pub name: String, pub weight: Option<String>, pub drop_lowest: u32,
+    pub expected: Option<u32>, pub is_extra_credit: bool }                    // expected: "10 homeworks" in the syllabus
+pub struct GradeItem { pub task_id: Id, pub title: String, pub group_id: String, pub score: Option<String>, pub possible: Option<String>,
+    pub is_missing: bool, pub r#use: ScoreUse, pub is_extra_credit: bool, pub is_never_dropped: bool,   // Counts | Excused | LeftOut
+    pub due_at: Option<Timestamp>, pub graded_at: Option<Timestamp>, pub from: Option<ScoreFrom> }      // You | Canvas
 ```
 
 #### CALCULATE_GRADE
-```ts
-// src/shared/grades/calculate-grade.ts - the ONE place that calculates. Pure, runs on the server and in the browser.
-export function calculateGrade(input: GradeInput): GradeResult;                       // from what is graded so far
-export function finalWith(input: GradeInput, share: Fraction): Fraction | null;       // every open item gets this share
-export function whatIsNeeded(input: GradeInput, target: string): Needed;
-export type Needed =
-  | { is: "need"; percent: string; on: OpenItem[] }        // "90.4", rounded up to 0.1, so reaching it is enough
-  | { is: "safe"; least: string }                          // reached even with 0 on all that is left
-  | { is: "not_possible"; best: string }                   // the most that is left to get
-  | { is: "all_in"; total: string } | { is: "cannot_say"; because: string };
-export interface GradeResult { percent: Fraction | null; shown: string | null; letter: string | null; basedOn: string;   // "55"
-  groups: GroupLine[]; dropped: string[]; replaced: string | null }
-// src/shared/grades/fraction.ts
-export interface Fraction { top: bigint; bottom: bigint }  // always reduced, bottom above 0
-export function readDecimal(text: string): Fraction | null; // digits with at most one point, up to 9 digits. "1e-7" or "9/10": null.
+```rust
+// crates/rules/src/grades/calculate_grade.rs - the ONE place that calculates. Pure.
+pub fn calculate_grade(input: &GradeInput) -> GradeResult;                    // from what is graded so far
+pub fn final_with(input: &GradeInput, share: &Fraction) -> Option<Fraction>;  // every open item gets this share
+pub fn what_is_needed(input: &GradeInput, target: &str) -> Needed;
+pub enum Needed {
+    Need { percent: String, on: Vec<OpenItem> },        // "90.4", rounded up to 0.1, so reaching it is enough
+    Safe { least: String },                             // reached even with 0 on all that is left
+    NotPossible { best: String },                       // the most that is left to get
+    AllIn { total: String }, CannotSay { because: String },
+}
+pub struct GradeResult { pub percent: Option<Fraction>, pub shown: Option<String>, pub letter: Option<String>, pub based_on: String,   // "55"
+    pub groups: Vec<GroupLine>, pub dropped: Vec<Id>, pub replaced: Option<Id> }
+// crates/rules/src/grades/fraction.rs
+pub type Fraction = num_rational::BigRational;                               // always reduced
+pub fn read_decimal(text: &str) -> Option<Fraction>;   // digits with at most one point, up to 9 digits. "1e-7" or "9/10": None.
 ```
 
 #### COURSE_GRADING
@@ -129,63 +130,64 @@ CREATE TABLE course_grading (            -- the student's own choices for a cour
   FOREIGN KEY (owner_id, course_id) REFERENCES course(owner_id, id)
 ) STRICT;
 ```
-```ts
-// src/server/grades/course-grades.ts
-export function setCourseGrading(db: OwnerDb, courseId: string, change: Partial<CourseGrading>, now: Date): void;  // activity, undo, announceChange "grades". The activity says "Target changed", never a letter or number: Today shows it as a plan's "Because" (04b)
-export function gradeInputFor(db: OwnerDb, courseId: string): GradeInput;
-export function gradeOf(db: OwnerDb, courseId: string): CourseGrade;           // result, needed, canvas number, reason. 09b and Chat read this.
-// src/server/knowledge/scores.ts - the only code that reads scores from records and facts
-export function listScores(db: OwnerDb, filter: { courseId: string }): ScoreView[];
-export function hasScore(db: OwnerDb, taskId: string): boolean;      // from Canvas. All that messages may ask (09b).
+```rust
+// crates/engine/src/grades/course_grades.rs
+pub fn set_course_grading(db: &OwnerDb, course_id: &Id, change: GradingChange, now: Timestamp) -> Result<()>;   // activity, undo, announce_change "grades".
+    // The activity says "Target changed", never a letter or number: Today shows it as a plan's "Because" (04b)
+pub fn grade_input_for(db: &OwnerDb, course_id: &Id) -> Result<GradeInput>;
+pub fn grade_of(db: &OwnerDb, course_id: &Id) -> Result<CourseGrade>;        // result, needed, canvas number, reason. 09b and Chat read this.
+// crates/engine/src/knowledge/scores.rs - the only code that reads scores from records and facts
+pub fn list_scores(db: &OwnerDb, course_id: &Id) -> Result<Vec<ScoreView>>;
+pub fn has_score(db: &OwnerDb, task_id: &Id) -> Result<bool>;                // from Canvas. All that messages may ask (09b).
 ```
 Scores are **not** in `TaskView`. So Today, messages, the phone's copy and every AI job, which all read `TaskView`, have no way to hold one.
 
 ### Files to Change
 | File | Action | Justification |
 |---|---|---|
-| `src/server/core/migrations/0015-grades.sql` | CREATE | `course_grading` |
-| `src/shared/sources/records.ts`, `src/server/canvas/`: `endpoints.ts`, `map-records.ts`; `tests/support/fake-canvas/` | UPDATE | Optional fields and the kind `course_total` |
-| `src/shared/knowledge/field-schemas.ts`, `src/server/knowledge/`: `scores.ts`, `rebuild-course.ts` | UPDATE, CREATE | Fields `score`, `score_use`, `grade_group`; `listScores` |
-| `src/shared/grades/`: `fraction.ts`, `grade-types.ts`, `calculate-grade.ts`, `best-share.ts`, `what-is-needed.ts`, `show-percent.ts`, `read-cutoffs.ts`, `read-final-replaces.ts`, `explain-difference.ts`, `grade-history.ts` | CREATE | Pure rules |
-| `src/server/grades/`: `course-grades.ts`, `build-input.ts`, `routes.ts`; `src/server/core/changes.ts` | CREATE; UPDATE | From records to input; `Change` area `grades` |
+| `crates/engine/migrations/0015-grades.sql` | CREATE | `course_grading` |
+| `crates/rules/src/sources/records.rs`, `crates/engine/src/canvas/`: `endpoints.rs`, `map_records.rs`; `tests/support/fake_canvas/` | UPDATE | Optional fields and the kind `course_total` |
+| `crates/rules/src/knowledge/field_schemas.rs`, `crates/engine/src/knowledge/`: `scores.rs`, `rebuild_course.rs` | UPDATE, CREATE | Fields `score`, `score_use`, `grade_group`; `list_scores` |
+| `crates/rules/src/grades/`: `fraction.rs`, `grade_types.rs`, `calculate_grade.rs`, `best_share.rs`, `what_is_needed.rs`, `show_percent.rs`, `read_cutoffs.rs`, `read_final_replaces.rs`, `explain_difference.rs`, `grade_history.rs` | CREATE | Pure rules |
+| `crates/engine/src/grades/`: `course_grades.rs`, `build_input.rs`, `routes.rs`; `crates/engine/src/core/changes.rs` | CREATE; UPDATE | From records to input; `Change` area `grades` |
 | `src/web/grades/`: `GradesPage.tsx`, `CourseGradePage.tsx`, `Working.tsx`, `WhatIf.tsx`, `ScoreForm.tsx`, `CutoffForm.tsx`, `GradeHistory.tsx` | CREATE | Screens |
 | `src/web/course/CoursePage.tsx` | UPDATE | Grade line |
-| `tests/fixtures/grades/examples.ts`, `tests/support/random-course.ts` | CREATE | The worked examples, generated courses |
+| `tests/fixtures/grades/examples.rs`, `tests/support/random_grades.rs` | CREATE | The worked examples, generated courses |
 
 ### NOT Building
 - Section 9 has no L items. Predicting grades, comparing with classmates and several years are out (PRD).
 - Guessing a curve, or how the professor rounds. The page says "before any curve".
 - Rules beyond dropped lowest and "the final replaces the lowest midterm": dropped highest, "the lowest exam counts half", bonus for attendance. They are quoted, with "The app can't count this. The number is without it."
-- Working out attendance points from `listMarks` (07a). The page shows the count beside an attendance group. The score comes from Canvas or by hand.
+- Working out attendance points from `list_marks` (07a). The page shows the count beside an attendance group. The score comes from Canvas or by hand.
 - Saving what-if scores. That is what keeps them apart from real ones.
-- A decimal library. The fractions are about 30 lines.
+- Fractions of our own, or a decimal type. Decimals can't hold a third exactly.
 
 ### Step-by-Step Tasks
 
 #### 09a, Task 1: Scores in (S9-01, S9-06)
-- **ACTION**: Write migration `0015`, extend the import, build `scores.ts`.
+- **ACTION**: Write migration `0015`, extend the import, build `scores.rs`.
 - **MIRROR**: MIGRATION_PATTERN, RECORD_SHAPE, FACT_MODEL
-- **IMPLEMENT**, new optional fields, through the existing `importRecords`. **Every Canvas name below is unverified, confirm in 0A.** One that is missing stays null and its row of the table "without it" holds.
+- **IMPLEMENT**, new optional fields, through the existing `import_records`. **Every Canvas name below is unverified, confirm in 0A.** One that is missing stays null and its row of the table "without it" holds.
 
 | Ours | On | Expected Canvas field | Without it |
 |---|---|---|---|
-| `groupExternalId` | assignment | `assignment_group_id` | Group by title |
-| `leftOutOfFinal` | assignment | `omit_from_final_grade` | Counts |
-| `gradingType` | assignment | `grading_type` | Points |
-| `gradedAt` | submission | `graded_at` | The day we first saw the score |
-| `neverDropExternalIds` | `grade_group` | `rules.never_drop` | None |
-| `currentPercent`, `finalPercent`, `weightsApplied` | new kind `course_total` | `computed_current_score`, `computed_final_score` in the enrollment; `apply_assignment_group_weights` on the course | Nothing to compare |
+| `group_external_id` | assignment | `assignment_group_id` | Group by title |
+| `left_out_of_final` | assignment | `omit_from_final_grade` | Counts |
+| `grading_type` | assignment | `grading_type` | Points |
+| `graded_at` | submission | `graded_at` | The day we first saw the score |
+| `never_drop_external_ids` | `grade_group` | `rules.never_drop` | None |
+| `current_percent`, `final_percent`, `weights_applied` | new kind `course_total` | `computed_current_score`, `computed_final_score` in the enrollment; `apply_assignment_group_weights` on the course | Nothing to compare |
 
-- **IMPLEMENT**: `score` arrives as a number and becomes text with `String()`, which gives "8.33" back. `readDecimal` turns it into 833/100. Nothing is ever added as a floating-point number.
-- **IMPLEMENT**, fact fields, written with `setUserValue`, so undo, joined tasks and sync safety work as they do for dates: `score` `{ points, possible }`, `score_use` (`counts`, `excused`, `left_out`), `grade_group` (id of a `weight_group` entry). The student's value wins. If Canvas's score is new or changes after it, the new question kind `score_changed` asks "Canvas now has another score for Quiz 4. Use it?" with `isPrivate: true` and no number in the prompt. It is not 02b's `source_changed`, because 05a tells that one on the phone as "may have moved".
-- **IMPLEMENT**, states: `excused` in Canvas is `use: excused`. "Graded" without a score is hidden: "The professor hasn't shown this score." It counts as open. Pass/fail and "complete" items count only if they have points and a score, else they are `left_out`, and listed as such. `isMissing` is Canvas's flag, or the student's [It's missing]. **Past its date without a score is not missing**: it says "No score yet".
-- **GOTCHA**: `listScores` and its routes answer with `Cache-Control: no-store`, and are not on 05b's list of what the phone keeps. Scores are never logged (01b).
+- **IMPLEMENT**: `score` arrives as a number and is kept as text with `to_string()`, which gives "8.33" back. `read_decimal` turns it into 833/100. Nothing is ever added as a floating-point number.
+- **IMPLEMENT**, fact fields, written with `set_user_value`, so undo, joined tasks and sync safety work as they do for dates: `score` `{ points, possible }`, `score_use` (`counts`, `excused`, `left_out`), `grade_group` (id of a `weight_group` entry). The student's value wins. If Canvas's score is new or changes after it, the new question kind `score_changed` asks "Canvas now has another score for Quiz 4. Use it?" with `is_private: true` and no number in the prompt. It is not 02b's `source_changed`, because 05a tells that one on the phone as "may have moved".
+- **IMPLEMENT**, states: `excused` in Canvas is `use: excused`. "Graded" without a score is hidden: "The professor hasn't shown this score." It counts as open. Pass/fail and "complete" items count only if they have points and a score, else they are `left_out`, and listed as such. `is_missing` is Canvas's flag, or the student's [It's missing]. **Past its date without a score is not missing**: it says "No score yet".
+- **GOTCHA**: `list_scores` and its routes answer with `Cache-Control: no-store`, and are not on 05b's list of what the phone keeps. Scores are never logged (01b).
 - **VALIDATE**: the fake with each field present, absent and null; a corrected score through all sync stories of 02b, Task 5; two tasks joined; 8.33, 0, 10.5 of 10, and "9/10" typed (refused with a sentence).
 
 #### 09a, Task 2: Groups, weights and rules (S9-02, S9-03)
-- **ACTION**: Build `build-input.ts`, `read-cutoffs.ts`, `read-final-replaces.ts`.
+- **ACTION**: Build `build_input.rs`, `read_cutoffs.rs`, `read_final_replaces.rs`.
 - **MIRROR**: REPOSITORY_PATTERN; reading a rule from its quote as in 07a
-- **IMPLEMENT**, the group of an item, first that fits: the student's choice; the entry of its Canvas group; the one `weight_group` with the same `titleParts` group; its own `weightPercent`, which makes it a group of one ("Final 25%"); none: listed under "In no group: [Choose]", and not counted.
+- **IMPLEMENT**, the group of an item, first that fits: the student's choice; the entry of its Canvas group; the one `weight_group` with the same `title_parts` group; its own `weight_percent`, which makes it a group of one ("Final 25%"); none: listed under "In no group: [Choose]", and not counted.
 - **IMPLEMENT**, a group whose items all have their own weights: the own weights are used if they add up to the group's and it drops nothing. Otherwise the group's weight, with a notice.
 - **IMPLEMENT**, what is still to come: `expected` is higher than the items known: the missing ones are added as open, each with the middle number of points of the group ("5 more to come"). A group without any item is one open item. So a final that isn't in Canvas yet still counts as 25% to come.
 - **IMPLEMENT**, notices, each with its button. The calculation goes on, unless the last column says no:
@@ -194,26 +196,26 @@ Scores are **not** in `TaskView`. So Today, messages, the phone's copy and every
 |---|---|---|
 | Weights in conflict (02b) | "Canvas says 20, the syllabus 25." [Answer this] | With 02b's value while unsure |
 | Weights add up to 95 or 105 | "The weights add up to 95%. Worked out as if that were the whole course." [Check the weights] | Each weight divided by the sum |
-| Two groups with the same `titleParts` group | "Homework and HW look like the same group." [Same] [Different] | Yes, and the sum shows it |
+| Two groups with the same `title_parts` group | "Homework and HW look like the same group." [Same] [Different] | Yes, and the sum shows it |
 | Some groups have no weight | "No weight is known for Labs, so it is not counted." [Add] | Yes |
 | No weights at all, or the course goes by points | "Counted by points" | `scheme: "points"` |
 | An open item without points in a points course | "How many points is the final worth?" | The grade yes, "need" no (`cannot_say`) |
 | A rule the app can't count | The quote, and "The number is without it" | Yes |
 
-- **IMPLEMENT**, `readCutoffs(quote)`: letter, then number, at least 3, letters and numbers both falling, none over 100. "A 93-100, A- 90-92" and "A 100-94" give the lower number. Anything else is null, and the common ones are used **and named as such**. Tried on 7 quotes: 4 read right, 3 left alone ("90-100 A").
-- **IMPLEMENT**, `readFinalReplaces(quote)`: only "final (exam) (will/can) replace(s) your/the lowest midterm/exam/test". With may, might, half, average, unless or petition: not read, and quoted. Read ones are used at once, labeled "as the app read it", with [Right] and [Not so], as in 07a.
-- **IMPLEMENT**, extra credit: an item worth 0 points, one the student marked so, or a group with `isExtraCredit`.
+- **IMPLEMENT**, `read_cutoffs(quote)`: letter, then number, at least 3, letters and numbers both falling, none over 100. "A 93-100, A- 90-92" and "A 100-94" give the lower number. Anything else is null, and the common ones are used **and named as such**. Tried on 7 quotes: 4 read right, 3 left alone ("90-100 A").
+- **IMPLEMENT**, `read_final_replaces(quote)`: only "final (exam) (will/can) replace(s) your/the lowest midterm/exam/test". With may, might, half, average, unless or petition: not read, and quoted. Read ones are used at once, labeled "as the app read it", with [Right] and [Not so], as in 07a.
+- **IMPLEMENT**, extra credit: an item worth 0 points, one the student marked so, or a group with `is_extra_credit`.
 - **VALIDATE**: each notice; each way to find a group; `expected` 10 with 6 items; a course with no scores, no weights, no items; the quotes of the trial.
 
 #### 09a, Task 3: The grade (S9-02, S9-03, S9-05)
-- **ACTION**: Build `fraction.ts`, `best-share.ts`, `calculate-grade.ts`, `show-percent.ts`.
+- **ACTION**: Build `fraction.rs`, `best_share.rs`, `calculate_grade.rs`, `show_percent.rs`.
 - **MIRROR**: GRADE_INPUT, CALCULATE_GRADE
 - **IMPLEMENT**, the rules, in this order:
 
 | # | Rule |
 |---|---|
 | 1 | `excused` and `left_out` items are gone, above and below the line |
-| 2 | An item with a score counts. A missing one without a score counts as 0 of its points, if `missingIsZero`. All others are open and don't count yet. |
+| 2 | An item with a score counts. A missing one without a score counts as 0 of its points, if `missing_is_zero`. All others are open and don't count yet. |
 | 3 | An extra credit item adds to what was earned, not to what was possible. A score above the possible points simply counts. |
 | 4 | A group's share is earned divided by possible, over all its counted items. So a 100-point quiz counts more than a 10-point one. |
 | 5 | Dropped lowest: exactly the set whose removal leaves the **highest share**, never "the lowest percentage". Extra credit and never-drop items stay, and one item always stays. |
@@ -223,15 +225,15 @@ Scores are **not** in `TaskView`. So Today, messages, the phone's copy and every
 | 9 | "Final replaces lowest midterm": try each midterm with the final's share in place of its own, and without. The best total counts. No score on the final yet: no effect. |
 | 10 | The letter is the first cutoff that the **unrounded** result reaches |
 
-- **IMPLEMENT**, rule 5, `bestShare`: start with the share of everything. For that share `q`, each item is worth `score - q x possible`; drop the lowest ones; take the new share; repeat until it no longer rises. With exact fractions it always ends, after at most 4 rounds in 5,000 trials, and always gave the same as trying every combination.
+- **IMPLEMENT**, rule 5, `best_share`: start with the share of everything. For that share `q`, each item is worth `score - q x possible`; drop the lowest ones; take the new share; repeat until it no longer rises. With exact fractions it always ends, after at most 4 rounds in 5,000 trials, and always gave the same as trying every combination.
 - **IMPLEMENT**, "based on 55% of the course": for each group weight times counted points divided by all points, open and still to come included. Dropped scores are not taken into account, and the words are "about" when the group drops any.
 - **IMPLEMENT**, shown: one decimal, half up. If that would show a cutoff the result does not reach (86.96 as 87.0), two decimals, cut off, not rounded.
-- **Why not decimals**: `0.1 + 0.2` is 0.30000000000000004. A student at exactly 87 could be told B. `calculate-grade.ts` may not contain `Number(`, `parseFloat`, `Math.` or a decimal point in a number, and `architecture.test.ts` checks it.
+- **Why not decimals**: `0.1 + 0.2` is 0.30000000000000004. A student at exactly 87 could be told B. `crates/rules/src/grades` may not contain `f32`, `f64` or a decimal point in a number, and `architecture.rs` checks it.
 - **GOTCHA**: how Canvas itself chooses dropped scores, treats weights that don't add up to 100, and adds extra credit groups is **unverified, confirm in 0A**. A different way there shows up as a difference in Task 5, not as a wrong number here.
 - **VALIDATE**: the examples of Task 7, and the generated courses below them.
 
 #### 09a, Task 4: What do I need, and what if (S9-10 to S9-13)
-- **ACTION**: Build `what-is-needed.ts`, `WhatIf.tsx`, the target form.
+- **ACTION**: Build `what_is_needed.rs`, `WhatIf.tsx`, the target form.
 - **MIRROR**: CALCULATE_GRADE
 - **IMPLEMENT**, the formula. With nothing left to drop or replace:
 ```
@@ -239,7 +241,7 @@ need = (target - points of the final grade already earned) / weight of what is l
 earned = sum over groups: weight x earned points / all points of the group       CHEM 101: 46.33
 need for 87 = (87 - 46.33) / 0.45 = 90.38..., shown as 90.4
 ```
-- **IMPLEMENT**, but with drops and replacing still open there is no single formula. So the code does not use one: `finalWith(input, share)` gives **every open item the same share** and runs the whole calculation of Task 3. The result never falls when the share rises. `whatIsNeeded` therefore halves the range 0.0% to 100.0% in steps of 0.1 until it has the smallest share that reaches the target. That takes about 12 runs, under 10 ms.
+- **IMPLEMENT**, but with drops and replacing still open there is no single formula. So the code does not use one: `final_with(input, share)` gives **every open item the same share** and runs the whole calculation of Task 3. The result never falls when the share rises. `what_is_needed` therefore halves the range 0.0% to 100.0% in steps of 0.1 until it has the smallest share that reaches the target. That takes about 12 runs, under 10 ms.
 - **IMPLEMENT**, the four answers:
 
 | First that fits | Words |
@@ -251,13 +253,13 @@ need for 87 = (87 - 46.33) / 0.45 = 90.38..., shown as 90.4
 
 - **IMPLEMENT**, splitting between items: the student fixes any of them, and "need" is worked out for the others. The page shows one such line by itself: the next open item with a date, at the average of its group so far, rounded to 5 ("If you get 85% on midterm 3, ..."). No line if only one item is open.
 - **IMPLEMENT**, open extra credit counts as 0 here, since nobody should rely on it. A missing item counts as 0 too, and says "Handing it in would help" if that is still possible (09b).
-- **IMPLEMENT**, what-if: the page already has the `GradeInput`. `WhatIf.tsx` makes a copy with the tried scores and calls the same functions **in the browser**. There is no route that takes a what-if score, so none can be saved by mistake. Leaving the page clears it, the box has a dashed `--control-edge` border and the words "nothing here is saved".
-- **IMPLEMENT**, target: a letter of the course's cutoffs or a percent, through `setCourseGrading`, with undo. A letter moves with the cutoffs. A pass/fail course has "Pass", and asks once for the percent that passes.
+- **IMPLEMENT**, what-if: `POST /api/grades/:course_id/what-if { scores }` puts the tried scores into a copy of the `GradeInput`, calls the same functions and answers with the result. **It writes nothing, not even to the log**, and has no way to: it gets the scores as a value and calls only pure functions after reading. The page asks 300 ms after the last key. Leaving the page clears it, and the box says "nothing here is saved". (The plan for the web app calculated in the browser and had no such route. Now the calculation exists only in Rust.)
+- **IMPLEMENT**, target: a letter of the course's cutoffs or a percent, through `set_course_grading`, with undo. A letter moves with the cutoffs. A pass/fail course has "Pass", and asks once for the percent that passes.
 - **GOTCHA**: "need" speaks about the average of points on what is left, not about each item. The words say "an average of".
-- **VALIDATE**: examples 1, 2, 4, 6, 7; the tried scores equal to "need" give the target; a search of the database and all requests after a what-if finds no tried number.
+- **VALIDATE**: examples 1, 2, 4, 6, 7; the tried scores equal to "need" give the target; the route leaves every table and the log unchanged; a search of the database after a what-if finds no tried number; an old answer that arrives late doesn't replace a newer one; "Can't reach your PC" on the phone.
 
 #### 09a, Task 5: Why Canvas shows something else (S9-04)
-- **ACTION**: Build `explain-difference.ts`.
+- **ACTION**: Build `explain_difference.rs`.
 - **IMPLEMENT**: at most 0.05 apart: "Canvas shows the same." Otherwise each reason below is **tried**: take our input, change this one thing to Canvas's way, calculate again. A reason that changes nothing is left out. One whose result is within 0.05 of Canvas's number explains it.
 
 | # | Reason | What is changed | Words |
@@ -278,15 +280,15 @@ need for 87 = (87 - 46.33) / 0.45 = 90.38..., shown as 90.4
 #### 09a, Task 6: Screens, cutoffs, history (S9-05 to S9-07)
 - **ACTION**: Build the routes and `src/web/grades/`.
 - **MIRROR**: SERVICE_AND_ROUTE_PATTERN
-- **IMPLEMENT**: `GET /api/grades`, `GET /api/grades/:courseId`, `PUT /api/grades/:courseId`. Scores use 02b's route for corrections. The list is sorted by name, never by grade, and no color says "bad".
-- **GOTCHA**: `JSON.stringify` fails on a `bigint`. The routes send the `GradeInput`, Canvas's number and finished words, never a `Fraction`. The browser calculates from the input with the same functions.
+- **IMPLEMENT**: `GET /api/grades`, `GET /api/grades/:course_id`, `PUT /api/grades/:course_id`. Scores use 02b's route for corrections. The list is sorted by name, never by grade, and no color says "bad".
+- **GOTCHA**: a `Fraction` never leaves Rust. The routes send finished numbers as text ("90.4"), words, and Canvas's number. The page calculates nothing.
 - **IMPLEMENT**, the working is a real table: group, weight, earned of possible, share, and what was dropped or replaced with the reason. Each line opens its items.
-- **IMPLEMENT**, history: `gradeHistory(input)` works out the grade for each day a score came in, with today's rules and only the scores up to that day (`gradedAt`, else the due date). Nothing is stored, so a corrected weight corrects the past too. A line chart drawn as SVG with the same numbers in a table under it, from 3 days on.
+- **IMPLEMENT**, history: `grade_history(input)` works out the grade for each day a score came in, with today's rules and only the scores up to that day (`graded_at`, else the due date). Nothing is stored, so a corrected weight corrects the past too. A line chart drawn as SVG with the same numbers in a table under it, from 3 days on.
 - **IMPLEMENT**, a course of kind `none`, or one that is no longer followed: not in the list. Its target and scores stay, and are back when it is followed again.
 - **VALIDATE**: keyboard, phone width and axe as in 03b, Task 7; undo of each setting; pass/fail; no scores; two owners (01b's test).
 
 #### 09a, Task 7: The worked examples and generated courses
-- **ACTION**: Write `examples.ts`, `random-course.ts` and their tests.
+- **ACTION**: Write `examples.rs`, `random_grades.rs` and their tests.
 - All numbers below were computed with a throwaway version of these rules, and again by the formula beside them.
 
 | # | Course | Result |
@@ -337,7 +339,7 @@ need for 87 = (87 - 46.33) / 0.45 = 90.38..., shown as 90.4
 ```bash
 npm run check && npm test && npm run build && npm run test:e2e
 ```
-New rules in `tests/architecture.test.ts`: only `src/server/grades/` names `course_grading` in SQL; only `src/server/knowledge/scores.ts` reads `submission.score`; `calculate-grade.ts` and what it imports have no floating-point arithmetic; `listScores` and `gradeOf` are not imported by `src/server/ai`, `today`, `notify` or `study`.
+New rules in `tests/architecture.rs`: only `crates/engine/src/grades/` names `course_grading` in SQL; only `crates/engine/src/knowledge/scores.rs` reads `submission.score`; `calculate_grade.rs` and what it imports have no floating-point arithmetic; `list_scores` and `grade_of` are not used by `crates/engine/src/ai`, `today`, `notify` or `study`.
 
 ### Acceptance Criteria
 - [ ] Every trace row passes
@@ -353,7 +355,7 @@ New rules in `tests/architecture.test.ts`: only `src/server/grades/` names `cour
 | The professor drops or rounds in another way | Medium | Medium | The rule is written in the working. The user's hand check finds it. |
 
 ### Notes
-- **For 09b**: `gradeOf`, `finalWith`, the column `no_extra_for`, and the `Change` area `grades`.
+- **For 09b**: `grade_of`, `final_with`, the column `no_extra_for`, and the `Change` area `grades`.
 - **For Section 11**: scores and `course_grading` belong in "export" and "delete everything" (S1-36), and are the most private data the app has.
 - **Confidence**: 8 out of 10. The calculation was tried. What Canvas really sends is open until 0A.
 
@@ -403,7 +405,7 @@ NEEDS YOU
 | No room this week | "There is no free time for extra Stats work this week." Nothing else changes, and nothing asks. |
 
 ### Mandatory Reading
-[Part 09a](#part-09a-knowing-where-you-stand), all of it. [Part 04a](04-planner.plan.md#part-04a-making-the-plan): MAKE_PLAN, Tasks 3 to 6. [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan): REPLAN_PATTERN, Tasks 1, 2. [Part 07b](07-attendance-and-catchup.plan.md#part-07b-catch-up): WISHED_PLAN, `work-store.ts`. [Part 05a](05-phone-and-briefs.plan.md#part-05a-messages): MESSAGE_KIND, Tasks 5, 6. [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does): CHAT_REGISTRY, CHAT_ANSWER, Task 8.
+[Part 09a](#part-09a-knowing-where-you-stand), all of it. [Part 04a](04-planner.plan.md#part-04a-making-the-plan): MAKE_PLAN, Tasks 3 to 6. [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan): REPLAN_PATTERN, Tasks 1, 2. [Part 07b](07-attendance-and-catchup.plan.md#part-07b-catch-up): WISHED_PLAN, `work_store.rs`. [Part 05a](05-phone-and-briefs.plan.md#part-05a-messages): MESSAGE_KIND, Tasks 5, 6. [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does): CHAT_REGISTRY, CHAT_ANSWER, Task 8.
 
 ### External Documentation
 No external research needed. Everything here is our own rules on our own data.
@@ -412,29 +414,29 @@ No external research needed. Everything here is our own rules on our own data.
 From the earlier plans, planned and not yet real code: MIGRATION_PATTERN, ACTIVITY_PATTERN, TEST_STRUCTURE (01a), QUESTION_CONTRACT (02b), MAKE_PLAN (04a), REPLAN_PATTERN (04b), MESSAGE_KIND (05a), WISHED_PLAN (07b), CHAT_REGISTRY (08a), CALCULATE_GRADE (09a). This plan adds one, also **planned, not yet real code**.
 
 #### EXTRA_TIME
-```ts
-// src/shared/planner/plan-with-extra.ts - pure. A second pass after planWithWishes (07b), which stays as it is.
-export interface PlanInput { /* 04a */ extras?: WorkItem[] }         // key "extra:<taskId>". Without extras the result is the same.
-export function planWithExtra(input: PlanInput): PlanOutput;         // how the planner is always called from now on
-// src/server/grades/extra-time.ts - the only code that decides who gets extra time
-export function collectExtras(db: OwnerDb, work: WorkItem[], now: Date): WorkItem[];
-// src/shared/grades/at-stake.ts - pure
-export function pointsAtStake(input: GradeInput, taskId: string): Fraction | null;   // of the final grade, in percent points
-// WorkItem (04a) gets one optional field: isAtRisk?: boolean. The last tie-breaker before `key`.
+```rust
+// crates/rules/src/planner/plan_with_extra.rs - pure. A second pass after plan_with_wishes (07b), which stays as it is.
+// PlanInput (04a) gets extras: Vec<WorkItem>, with keys "extra:<task_id>". Empty: the result is the same as without.
+pub fn plan_with_extra(input: &PlanInput) -> PlanOutput;         // how the planner is always called from now on
+// crates/engine/src/grades/extra_time.rs - the only code that decides who gets extra time
+pub fn collect_extras(db: &OwnerDb, work: &[WorkItem], now: Timestamp) -> Result<Vec<WorkItem>>;
+// crates/rules/src/grades/at_stake.rs - pure
+pub fn points_at_stake(input: &GradeInput, task_id: &Id) -> Option<Fraction>;   // of the final grade, in percent points
+// WorkItem (04a) gets one more field: is_at_risk: bool, normally false. The last tie-breaker before `key`.
 ```
 
 ### Files to Change
 | File | Action | Justification |
 |---|---|---|
-| `src/server/core/migrations/0016-grades-in-use.sql` | CREATE | `seen_task.has_score` |
-| `src/shared/planner/`: `plan-with-extra.ts`; `plan-types.ts`, `place-work.ts`, `describe-block.ts`, `find-choices.ts`, `pull-forward.ts` | CREATE; UPDATE | EXTRA_TIME and its callers, the tie-breaker, its words |
-| `src/server/planner/`: `save-plan.ts`, `collect-work.ts`, `replan.ts`, `day-actions.ts`, `work-store.ts` | UPDATE | Call it, late work, the hash, keys `extra:` |
-| `src/shared/grades/`: `at-stake.ts`, `late-rule.ts`, `gpa.ts` | CREATE | Pure rules |
-| `src/server/grades/`: `extra-time.ts`, `missing-work.ts`, `grade-messages.ts`; `src/server/notify/task-changes.ts` | CREATE; UPDATE | Behavior, `has_score` |
-| `src/shared/knowledge/field-schemas.ts`, `src/server/knowledge/tasks.ts` | UPDATE | Field `late_until` |
-| `src/server/chat/questions/grade.ts`; `courses.ts`, `src/server/core/settings.ts`, `src/server/app.ts` | CREATE; UPDATE | The answer in Chat, `gradePush`, wiring |
+| `crates/engine/migrations/0016-grades-in-use.sql` | CREATE | `seen_task.has_score` |
+| `crates/rules/src/planner/`: `plan_with_extra.rs`; `plan_types.rs`, `place_work.rs`, `describe_block.rs`, `find_choices.rs`, `pull_forward.rs` | CREATE; UPDATE | EXTRA_TIME and its callers, the tie-breaker, its words |
+| `crates/engine/src/planner/`: `save_plan.rs`, `collect_work.rs`, `replan.rs`, `day_actions.rs`, `work_store.rs` | UPDATE | Call it, late work, the hash, keys `extra:` |
+| `crates/rules/src/grades/`: `at_stake.rs`, `late_rule.rs`, `gpa.rs` | CREATE | Pure rules |
+| `crates/engine/src/grades/`: `extra_time.rs`, `missing_work.rs`, `grade_messages.rs`; `crates/engine/src/notify/task_changes.rs` | CREATE; UPDATE | Behavior, `has_score` |
+| `crates/rules/src/knowledge/field_schemas.rs`, `crates/engine/src/knowledge/tasks.rs` | UPDATE | Field `late_until` |
+| `crates/engine/src/chat/questions/grade.rs`; `courses.rs`, `crates/engine/src/core/settings.rs`, `crates/engine/src/app.rs` | CREATE; UPDATE | The answer in Chat, `grade_push`, wiring |
 | `src/web/grades/`: `ExtraTime.tsx`, `Payoff.tsx`, `GpaEstimate.tsx` | CREATE | Screens |
-| `tests/fixtures/chat/requests.ts`, `tests/support/chat-world.ts`, `tests/shared/planner/plan-properties.test.ts`, `tests/e2e/section-9.spec.ts` | UPDATE, CREATE | Proofs |
+| `tests/fixtures/chat/requests.rs`, `tests/support/chat_world.rs`, `tests/rules/planner/plan_properties.rs`, `tests/e2e/section-9.spec.ts` | UPDATE, CREATE | Proofs |
 
 ### NOT Building
 - Raising the `weight` of items in a weak course. 04a's note suggested it. But weight decides who goes short in an overfull week, so it could push out exam study of another course.
@@ -446,25 +448,25 @@ export function pointsAtStake(input: GradeInput, taskId: string): Fraction | nul
 ### Step-by-Step Tasks
 
 #### 09b, Task 1: The second pass (S9-20)
-- **ACTION**: Build `plan-with-extra.ts` and the tie-breaker.
+- **ACTION**: Build `plan_with_extra.rs` and the tie-breaker.
 - **MIRROR**: EXTRA_TIME, WISHED_PLAN
 - **IMPLEMENT**:
 ```
 own  = extra blocks that are pinned or have started: the student's, treated like every other block
-main = planWithWishes(input without extras and their blocks, but with an item for each `own` block:
+main = plan_with_wishes(input without extras and their blocks, but with an item for each `own` block:
        its key, need = the minutes of its own blocks)                                the plan as if grades did not exist
 for each extra, in the given order, that has no own block:
     free  = the day's free time minus every block of the plan so far, with 10 minutes on both sides
     limit = three quarters of the day's limit, minus what is studied and planned that day
-    place it with makePlan, alone, its old block kept if it still fits
+    place it with make_plan, alone, its old block kept if it still fits
     not all of it fits -> no block at all
-blocks = main + extras;   short, pinnedProblems = main's, untouched
+blocks = main + extras;   short, pinned_problems = main's, untouched
 ```
 - **IMPLEMENT**, `own`: 04a's step 1 removes every block whose item isn't in `work`, pinned or not, so its item has to be there. If the course no longer wants an extra for it, the block goes, like any block whose work is done.
 - **Why this and not a heavier weight**: `main` sees no extra the student hasn't started or pinned. So an extra can't move, shorten or push out anything, whatever its deadline. An extra block even gives way within the last 3 hours, unless it has started or the student pinned it.
-- **IMPLEMENT**, the tie-breaker, the "fifth" of prd/04: in 04a's order of items, `isAtRisk` stands after "started" and before `key`. It is true for the items of a course below its target, and decides only between items with the same deadline, weight and start. Existing blocks stay where they are.
-- **IMPLEMENT**: `makeAndSavePlan`, `findChoices` and `pullForward` call `planWithExtra` instead of `planWithWishes`. Extras are part of `input_hash` (04b, Task 1). `short` never names an extra, so `does_not_fit` never asks about one.
-- **IMPLEMENT**, saved blocks: `work_key` `extra:<taskId>`, `course_id`, **no `task_id`**, reason `target`. With a `task_id` its minutes would count as time spent on the item, and the normal plan would get shorter by the same amount. Its words and links (`describe-block.ts`, `linksForBlock`) are those of the task named in the key.
+- **IMPLEMENT**, the tie-breaker, the "fifth" of prd/04: in 04a's order of items, `is_at_risk` stands after "started" and before `key`. It is true for the items of a course below its target, and decides only between items with the same deadline, weight and start. Existing blocks stay where they are.
+- **IMPLEMENT**: `make_and_save_plan`, `find_choices` and `pull_forward` call `plan_with_extra` instead of `plan_with_wishes`. Extras are part of `input_hash` (04b, Task 1). `short` never names an extra, so `does_not_fit` never asks about one.
+- **IMPLEMENT**, saved blocks: `work_key` `extra:<task_id>`, `course_id`, **no `task_id`**, reason `target`. With a `task_id` its minutes would count as time spent on the item, and the normal plan would get shorter by the same amount. Its words and links (`describe_block.rs`, `links_for_block`) are those of the task named in the key.
 - **Worked example**, 04a's example 1 with Stats below its target. The midterm needs 360, a quarter is 90, so 60. Range: Mon Oct 5 to Sun Oct 11.
 
 | Day | Planned | Three quarters of the limit | Room for 60? |
@@ -476,7 +478,7 @@ blocks = main + extras;   short, pinnedProblems = main's, untouched
 | Sat, Sun | 75, 60 | 180 | yes |
 
   Result: **Tue Oct 6, 1:10 to 2:10 pm**, after the reading. The other ten blocks are the same to the minute.
-- **IMPLEMENT**, 04a's 13 rules, checked again. `plan-properties.test.ts` gets extras for 1 to 3 items and a random `isAtRisk`, and these rules:
+- **IMPLEMENT**, 04a's 13 rules, checked again. `plan_properties.rs` gets extras for 1 to 3 items and a random `is_at_risk`, and these rules:
 
 | # | Rule | From |
 |---|---|---|
@@ -487,35 +489,35 @@ blocks = main + extras;   short, pinnedProblems = main's, untouched
 | 15 | No extra block today, none on a day over three quarters of its limit | "gentle" |
 | 16 | Taking the target away gives exactly the plan without extras | Done: undo |
 
-- **Tried** with the throwaway planner of 04a and 07b, on 5,000 generated weeks with 6,067 wished extras: rules 1 to 5, 7, 12 and 14 to 16 were never broken, also after one deadline moved (3,302 weeks). 2,829 extras found a place, 1,455 of 1,566 stayed where they were after the change. With a random `isAtRisk`, the failures of the trial planner were the same two weeks as without it (step 8 of 04a, which the trial leaves out in that test).
+- **Tried** with the throwaway planner of 04a and 07b, on 5,000 generated weeks with 6,067 wished extras: rules 1 to 5, 7, 12 and 14 to 16 were never broken, also after one deadline moved (3,302 weeks). 2,829 extras found a place, 1,455 of 1,566 stayed where they were after the change. With a random `is_at_risk`, the failures of the trial planner were the same two weeks as without it (step 8 of 04a, which the trial leaves out in that test).
 - **GOTCHA**: an extra may stand 10 minutes after heavy work, because the 60-minute spacing only looks at the item itself.
 - **VALIDATE**: the example; the rules on 2,000 weeks; let the extra enter `main` in a copy and see rule 14 fail; the times still hold (200 ms without wishes, 500 ms with them).
 
 #### 09b, Task 2: Who gets extra time (S9-20)
-- **ACTION**: Build `at-stake.ts`, `extra-time.ts`, `ExtraTime.tsx`, the setting `gradePush` (`on`, `off`).
-- **IMPLEMENT**, a course counts as below its target when all hold: followed, graded, a target is set, something has a score, `gradeOf` has a result below the target, and `whatIsNeeded` says `need`. Not possible any more: no push, and the page offers the next target. Weights unknown: only if the course goes by points.
-- **IMPLEMENT**, `pointsAtStake`: the final total with full points on this item, minus the total with 0 on it, both by `finalWith`, everything else at the share so far. So a quiz that would be dropped anyway has little at stake, by itself. CHEM 101: midterm 3 has 15, the final 25.
+- **ACTION**: Build `at_stake.rs`, `extra_time.rs`, `ExtraTime.tsx`, the setting `grade_push` (`on`, `off`).
+- **IMPLEMENT**, a course counts as below its target when all hold: followed, graded, a target is set, something has a score, `grade_of` has a result below the target, and `what_is_needed` says `need`. Not possible any more: no push, and the page offers the next target. Weights unknown: only if the course goes by points.
+- **IMPLEMENT**, `points_at_stake`: the final total with full points on this item, minus the total with 0 on it, both by `final_with`, everything else at the share so far. So a quiz that would be dropped anyway has little at stake, by itself. CHEM 101: midterm 3 has 15, the final 25.
 - **IMPLEMENT**, one item for each such course: it is in `work` (so it is open, dated and planned), its `target` is after tomorrow and within 14 days, and it isn't in `no_extra_for`. An item that already has an extra block stays chosen. Otherwise the most at stake, then the earlier deadline, then `key`. At most 3 courses, by points at stake per hour (Task 4).
 - **IMPLEMENT**, the work item:
 
 | Field | Value |
 |---|---|
-| `key`, `weight`, `spread`, `isHeavy` | `extra:<taskId>`, 0, `any`, false |
+| `key`, `weight`, `spread`, `is_heavy` | `extra:<task_id>`, 0, `any`, false |
 | `need` | A quarter of the item's estimate, rounded to 5, at least 30, at most 60, minus extra time already spent |
 | `earliest` | Start of tomorrow, or when the item opens |
-| `calmFrom` | 7 days before `target` |
+| `calm_from` | 7 days before `target` |
 | `target`, `deadline` | Both the item's `target` (04a): the evening before an exam, 24 hours before a hand-in |
 
-- **IMPLEMENT**, answers, one more case in `work-store.ts`: done closes it. "Didn't do it" plans it again. "More time" closes it and adds the minutes to the item's own estimate. [No extra time for this] writes `no_extra_for`, with undo.
+- **IMPLEMENT**, answers, one more case in `work_store.rs`: done closes it. "Didn't do it" plans it again. "More time" closes it and adds the minutes to the item's own estimate. [No extra time for this] writes `no_extra_for`, with undo.
 - **IMPLEMENT**, seeing and undoing: after a target is set, the page shows what the plan did (`PlanChange`), or that there was no room. [Undo] takes the target back, and the block with it. The change area `grades` asks for a plan like any other, so a new score does it too.
-- **GOTCHA**: `purpose` and `reasonText` are in `/api/today`, in messages and in the phone's copy. So they never hold a percentage, a letter, a target, or "below".
+- **GOTCHA**: `purpose` and `reason_text` are in `/api/today`, in messages and in the phone's copy. So they never hold a percentage, a letter, a target, or "below".
 - **VALIDATE**: each condition alone; a target that a new score reaches (block gone); two courses; the item handed in; switch off; undo; "more time".
 
 #### 09b, Task 3: Missing, but not lost (S9-21)
-- **ACTION**: Build `late-rule.ts` (pure), `missing-work.ts`, the field `late_until`.
+- **ACTION**: Build `late_rule.rs` (pure), `missing_work.rs`, the field `late_until`.
 - **MIRROR**: QUESTION_CONTRACT
 - **IMPLEMENT**, flagged: Canvas or the student says missing, or the score is 0 and nothing was handed in. Not excused, not hidden, not marked handed in. A 0 **with** a hand-in asks nothing, and the working says "0, though something was handed in. Worth asking."
-- **IMPLEMENT**, `readLateRule(quote)` on the course's `late_work` policy:
+- **IMPLEMENT**, `read_late_rule(quote)` on the course's `late_work` policy:
 
 | Words | Result |
 |---|---|
@@ -529,46 +531,46 @@ blocks = main + extras;   short, pinnedProblems = main's, untouched
 
 | Situation | Then |
 |---|---|
-| Canvas's `closesAt` is over | No question. The working says "Closed". |
-| An exam, or a quiz without a `closesAt` still to come | No question here. A missed exam is 07b's `missed_exam`. |
+| Canvas's `closes_at` is over | No question. The working says "Closed". |
+| An exam, or a quiz without a `closes_at` still to come | No question here. A missed exam is 07b's `missed_exam`. |
 | Rule `none` | No question. The working shows the quote. |
-| Rule `until` | The earlier of that and `closesAt`. Over: no question. |
+| Rule `until` | The earlier of that and `closes_at`. Over: no question. |
 | Rule unknown, due at most 14 days ago | Ask, with the quote or "The late policy is not known", and "Ask your professor whether it still counts." |
 
-- **IMPLEMENT**: the question `missing_work:<taskId>`, `isPrivate: true`, `relevantOn` and `expiresOn` are the last day. [Plan it] writes `late_until` (unknown: with a date to pick), so `collectWork` plans the item with that deadline, although its due date is over. [I handed it in] writes `hand_in`. [Leave it] ends it. A score or hand-in in Canvas withdraws it.
+- **IMPLEMENT**: the question `missing_work:<task_id>`, `is_private: true`, `relevant_on` and `expires_on` are the last day. [Plan it] writes `late_until` (unknown: with a date to pick), so `collect_work` plans the item with that deadline, although its due date is over. [I handed it in] writes `hand_in`. [Leave it] ends it. A score or hand-in in Canvas withdraws it.
 - **GOTCHA**: `late_until` never changes `due`. The item still says "was due Tue Oct 6".
 - **GOTCHA**: the words are "can still be handed in, by the syllabus". Never how many points it will bring.
 - **VALIDATE**: each row; the 14 quotes; a weekend; a rule of 3 days with Canvas closing after 1; handed in on day 2; undo of [Plan it] (the block goes).
 
 #### 09b, Task 4: What an hour is worth, and the GPA (S9-22, S9-24)
-- **ACTION**: Build `Payoff.tsx`, `gpa.ts`, `GpaEstimate.tsx`.
-- **IMPLEMENT**: for open items due in the next 7 days, or with a block in them: `pointsAtStake` divided by the hours still to plan (`need`, 04a). The best item of each course, highest first. The sentence "An hour on Chem is worth more than an hour on History" appears only if the first has at least 1.5 times as much. Otherwise: "About the same."
+- **ACTION**: Build `Payoff.tsx`, `gpa.rs`, `GpaEstimate.tsx`.
+- **IMPLEMENT**: for open items due in the next 7 days, or with a block in them: `points_at_stake` divided by the hours still to plan (`need`, 04a). The best item of each course, highest first. The sentence "An hour on Chem is worth more than an hour on History" appears only if the first has at least 1.5 times as much. Otherwise: "About the same."
 - **IMPLEMENT**, under it, always: "Points an item can give or cost, for each hour the app expects. Not a forecast."
-- **IMPLEMENT**, `estimateGpa(courses)`: credits times grade points, divided by the credits, in fractions, two decimals. A and A+ 4.0, A- 3.7, B+ 3.3, B 3.0, B- 2.7, C+ 2.3, C 2.0, C- 1.7, D+ 1.3, D 1.0, D- 0.7, F 0, "common scale", and each value can be changed (setting `gradePoints`). Pass/fail courses, and those without a letter or credits, are left out **and named**.
+- **IMPLEMENT**, `estimate_gpa(courses)`: credits times grade points, divided by the credits, in fractions, two decimals. A and A+ 4.0, A- 3.7, B+ 3.3, B 3.0, B- 2.7, C+ 2.3, C 2.0, C- 1.7, D+ 1.3, D 1.0, D- 0.7, F 0, "common scale", and each value can be changed (setting `grade_points`). Pass/fail courses, and those without a letter or credits, are left out **and named**.
 - **Example**: Chem 4 credits B, Stats 3 credits B+, History 3 credits A-: (12 + 9.9 + 11.1) / 10 = **3.30**.
 - **VALIDATE**: the example; no credits; one course; an item without an estimate (not compared); a droppable quiz.
 
 #### 09b, Task 5: "A grade arrived" (S9-23)
-- **ACTION**: Write migration `0016`, extend `task-changes.ts`, build `grade-messages.ts`.
+- **ACTION**: Write migration `0016`, extend `task_changes.rs`, build `grade_messages.rs`.
 - **MIRROR**: MESSAGE_KIND
 - **IMPLEMENT**: `seen_task` gets `has_score`, yes, no or null, **never the score**. Null means not looked at yet: all rows are null after the migration, and the first look fills them in and tells nothing. Otherwise every old score would be "new" on the day of the update. When a Canvas score appears for a task already seen, `task_change` gets the field `score` with no value. The kind `changed` (05a) skips that field. A task seen for the first time writes none, so connecting Canvas in week 8 sends nothing.
-- **IMPLEMENT**, kind `new_grade`: rank 65, 12 words, combines, not urgent. `item` `new_grade:<taskId>`, so it is told once, also if the score is corrected later. `sendAt` 10 minutes after it was seen, valid for 24 hours, `line` null.
+- **IMPLEMENT**, kind `new_grade`: rank 65, 12 words, combines, not urgent. `item` `new_grade:<task_id>`, so it is told once, also if the score is corrected later. `send_at` 10 minutes after it was seen, valid for 24 hours, `line` null.
 
 | Case | Text |
 |---|---|
 | One course | "A grade arrived in Bio. Tap to see it." |
 | Several | "Grades arrived in Bio and Chem. Tap to see them." |
-| `hideNames` | "A grade arrived. Tap to see it." |
+| `hide_names` | "A grade arrived. Tap to see it." |
 
-- **IMPLEMENT**: the link is `/grades/<courseId>`. The item's title is not in the text, since "Midterm 2" and a buzzing phone say enough. A score typed by the student tells nothing.
-- **GOTCHA**: `collect` gets course ids and names only. `grade-messages.ts` may not import `scores.ts` or `course-grades.ts`, and `architecture.test.ts` checks it.
+- **IMPLEMENT**: the link is `/grades/<course_id>`. The item's title is not in the text, since "Midterm 2" and a buzzing phone say enough. A score typed by the student tells nothing.
+- **GOTCHA**: `collect` gets course ids and names only. `grade_messages.rs` may not use `scores.rs` or `course_grades.rs`, and `architecture.rs` checks it.
 - **VALIDATE**: 05a's "nothing private" test with marked scores, letters and targets, over **all** kinds, extra blocks included; 12 grades in one sync (one message); first sync; the first run after migration `0016` with old scores (nothing); joined tasks; a corrected score.
 
 #### 09b, Task 6: Grades in Chat (S8's `grade`)
-- **ACTION**: Build `questions/grade.ts` and register it under the same name.
+- **ACTION**: Build `questions/grade.rs` and register it under the same name.
 - **MIRROR**: CHAT_REGISTRY, CHAT_ANSWER
 - **IMPLEMENT**: lines of kind `own`, from "your Grades page": the grade, its letter, what it is based on, the target and what is needed, and Canvas's number with the reason. A target or score in the message (`amount`, `to`) is used for this one answer and **not stored**. Links: [See the working] [What if].
-- **IMPLEMENT**, new `plain` patterns: "what's my grade in {course}", "how many points do i need", "what do i need on the {item}", "what do i need in {course}". The set changes: `chat-world.ts` gets example 1 of 09a as Chem's scores, with midterm 3 on Nov 12 and the final on Dec 15, so no other row changes. These patterns were not tried yet, unlike those of 08a.
+- **IMPLEMENT**, new `plain` patterns: "what's my grade in {course}", "how many points do i need", "what do i need on the {item}", "what do i need in {course}". The set changes: `chat_world.rs` gets example 1 of 09a as Chem's scores, with midterm 3 on Nov 12 and the final on Dec 15, so no other row changes. These patterns were not tried yet, unlike those of 08a.
 
 | # | Request | By | Expected |
 |---|---|---|---|
@@ -607,9 +609,9 @@ blocks = main + extras;   short, pinnedProblems = main's, untouched
 ### Validation Commands
 ```bash
 npm run check && npm test && npm run build && npm run test:e2e
-PLAN_WEEKS=20000 npm test -- plan-properties     # once, because the planner changed
+PLAN_WEEKS=20000 cargo test --release -p tests --test rules planner   # once, because the planner changed
 ```
-New rules in `tests/architecture.test.ts`: `plan-with-extra.ts` obeys the rules of `make-plan.ts`; no file outside `src/shared/planner` calls `makePlan` or `planWithWishes`; `src/server/notify` and `src/server/ai` import nothing from `src/server/grades` or `scores.ts`, except `hasScore` in `task-changes.ts`, which answers only yes or no.
+New rules in `tests/architecture.rs`: no file outside `crates/rules/src/planner` calls `make_plan` or `plan_with_wishes`; `crates/engine/src/notify` and `crates/engine/src/ai` use nothing from `crates/engine/src/grades` or `scores.rs`, except `has_score` in `task_changes.rs`, which answers only yes or no.
 
 ### Acceptance Criteria
 - [ ] Every trace row passes
@@ -620,10 +622,10 @@ New rules in `tests/architecture.test.ts`: `plan-with-extra.ts` obeys the rules 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | The push does nothing in a full week, and seems broken | High | Low | The page says that there was no room |
-| A late rule is read too generously | Low | High | Doubt means "ask", the quote is always there, `closesAt` wins |
+| A late rule is read too generously | Low | High | Doubt means "ask", the quote is always there, `closes_at` wins |
 | A grade slips into a message later | Low | High | Scores are outside `TaskView`, import rules, marked scores in one test over all kinds |
 
 ### Notes
-- **For Section 10**: call `planWithExtra`, never `planWithWishes` or `makePlan`. Reviews lower the day's `limit` (10a, Task 6), so the "three quarters" of Task 1 count from what is left. Practice results are not scores: they never go into `listScores`.
+- **For Section 10**: call `plan_with_extra`, never `plan_with_wishes` or `make_plan`. Reviews lower the day's `limit` (10a, Task 6), so the "three quarters" of Task 1 count from what is left. Practice results are not scores: they never go into `list_scores`.
 - **For Section 11**: with several students, `course_grading` and `seen_task` have the owner column like all tables.
 - **Confidence**: 8 out of 10. The second pass was tried. How Canvas reports "missing" is open until 0A.

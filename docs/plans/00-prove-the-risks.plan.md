@@ -36,7 +36,7 @@ As the student who will rely on this app, I want its five riskiest guesses teste
 ## Mandatory Reading
 Read `docs/prd/00-prove-the-risks.md` (pass rules) and `docs/plans/SHARED.md` (rules, contracts) first. Then `docs/PRD.md` parts 11, 13 and 15 (privacy, risks, facts). For what reuses the results: `docs/prd/02-course-knowledge.md` and `06-materials-and-lectures.md`.
 
-Do **not** read `src/`, `src-tauri/`, `tests/`, `scripts/`, `package.json` or `README.md`: they are stale.
+The app itself doesn't matter here: this section only measures.
 
 ## External Documentation
 Checked 2026-12-26.
@@ -72,7 +72,7 @@ Checked 2026-12-26.
 
 ## Patterns to Mirror
 No earlier plan exists. The pattern below is **planned, not yet real code**, and applies only to `experiments/`.
-- **Scripts**: plain `.mjs` run by Node 22, with no packages to install. This is a logged exception to the TypeScript rule, because the scripts are deleted after Section 0.
+- **Scripts**: plain `.mjs` run by Node 22, with no packages to install. This is a logged exception to the Tauri shape, because the scripts are deleted after Section 0.
 - **Private folder**: every script gets it from one function, `privateDir()`, which reads `CANVAS_PRIVATE_DIR` or uses `%USERPROFILE%\canvas-private`. It stops with an error if that path is inside the repo.
 - **Errors**: say what failed and on which input, using course aliases. Never print headers, tokens, topic names or response bodies.
 - **Console**: safe to paste in chat. Real names go only to private files.
@@ -112,7 +112,7 @@ Courses are always written as **Course A, Course B** in the repo. No school, pro
 - Any part of the real app: sync, database, screens, login, importers.
 - A script for 0B. Ten lectures are quicker by hand, and matching code belongs to Section 6.
 - Word or PowerPoint reading. You save those as PDF for this test.
-- A cloud server or cloud AI. Both are fallbacks that need your OK.
+- A cloud server, or a cloud AI. The second is a fallback that needs your OK.
 - An MCP server, a browser extension, or an AI agent that calls Canvas.
 - L items: the Section 0 file has none.
 
@@ -356,7 +356,7 @@ A model that flags most items as uncertain passes on paper but is no use, so rep
 | 2 | Run `later 15`, then `cancel`. Then run `later 15`, then `replace`. Wait 30 minutes. | The cancelled one never arrives. Only the new version of the other arrives, once. |
 | 3 | Open the page on **campus wifi**, then with wifi off on **mobile data**. Then turn Tailscale off on the phone and try again. | Opens both times, and does **not** open with Tailscale off |
 | 4 | Run `listen`, then `buttons`. Tap A, which goes straight to the PC. Tap B, which goes through the reply topic. | At least one reaches the PC within 10 seconds. Record both. |
-| 5 | Set up the startup task below. Restart, and **do not sign in** for 10 minutes. Open the page from the phone. Then sign in and check again. | Opens before sign-in, and shows "internet: yes" |
+| 5 | Set up the startup task below. Restart, and **do not sign in** for 10 minutes. Open the page from the phone. Then sign in and check again. After the next Windows update that restarts the PC at night, look in the morning: was the lock screen showing your name with programs already running, or was nobody signed in? | Opens after signing in, and shows "internet: yes". Before signing in is only noted: the app starts when you sign in ([SHARED, A3](SHARED.md#a3-background-work)). |
 
 **Startup task for test 5**, run once in PowerShell as administrator:
 ```powershell
@@ -376,7 +376,7 @@ Register-ScheduledTask -TaskName "canvas-phone-test" -Action $action -Principal 
 |---|---|---|---|---|
 | 1 to 5, one row each, plus the 2 extras | | | | |
 
-**Rule:** all five work. Otherwise the always-on part moves to a small cloud server, and the AI can stay on the PC. That costs money, so ask first. If test 5 works only after sign-in, it is **not** a pass: show the user and let them choose. If campus wifi can't be tried yet, 0D stays "waiting", not "passed".
+**Rule:** all five work. If one fails, plan 05 says what changes. There is no cloud server to move to any more, since the product is one desktop app. If campus wifi can't be tried yet, 0D stays "waiting", not "passed".
 
 **Clean up:** `Unregister-ScheduledTask -TaskName "canvas-phone-test"` and `tailscale serve reset`.
 - **GOTCHA**: a sleeping PC can't show the page. That is expected, and is not a failure of test 3.
@@ -451,7 +451,7 @@ Use one row for each of these: course details and term dates; syllabus page; ass
 | 0E answers | PRD part 9 login table, and Section 11 |
 
 3. Run the private-words check from Task 2.
-4. **You** read the results and say whether to continue. Only then does Section 0 become "done" in PRD part 6, and Section 1 may start.
+4. **You** read the results and say whether to continue. Only then does Section 0 become "done" in PRD part 6. Section 1 doesn't wait for it: the app is built first, against made-up data.
 5. Once agreed, delete `experiments/` in its own commit. Keep `canvas-private\scoring-set` and its backup.
 
 ## Trace table
@@ -490,9 +490,9 @@ Run `node --test "experiments/*.test.mjs"` (expect: all pass), `node experiments
 | School never gives a clear answer | High | High | Two-week limit, then the user decides |
 | Small models miss something, and the rule allows no misses | High | High | "Uncertain" counts as found, larger model, then the user decides |
 | Disk fills up | Medium | Medium | 10 GB floor, third model optional |
-| Startup without sign-in fails | Medium | Medium | Test 5 shows it early, cloud fallback |
+| Startup without sign-in fails | Medium | Medium | Test 5 shows it early. The app then starts when you sign in. |
 
 ## Notes
 - **Unverified**: how much of each model fits this graphics card, `/users/self` and `access_restricted_by_date` in current docs, how long ntfy.sh keeps an unread reply, and whether an S4U task can reach the internet (Microsoft's wording says no network). The tests answer all but the Canvas field names, which 0A shows.
-- **For Section 1**: Microsoft says S4U tasks can't reach encrypted files. Its [plan](01-canvas-connection.plan.md#part-01a-foundation) therefore does not use Windows account encryption for the real app's token.
+- **For Section 1**: the app became one Tauri program on 27 December 2026. It starts after signing in, so it needs no S4U task and keeps the token in Windows' own store. The scripts in `experiments/` stay on Node: they are thrown away after this section.
 - **Confidence**: 7 out of 10. The scripts are simple. The outcomes depend on the school, the courses and the phone.

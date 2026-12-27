@@ -64,7 +64,7 @@ CHAT                                    [New chat] [History]     CHAT
 ```
 | Touchpoint | Behavior |
 |---|---|
-| Bottom bar, top row | Chat comes after Study, before More (05b). On the phone it takes the place of Needs you, which moves under More and shows its count there. |
+| Reaching Chat | Chat joins the screens that are one tap away on the phone (05b). Needs you moves to the second group, and its count is still seen from every screen. |
 | While it works | "Reading your message..." at once, and [Stop] |
 | An answer | Text, its source with quote, page and link, and [Open] for the page it came from |
 | A change | One line for each part, each with a tick. [Apply], [Cancel]. Afterwards [Undo]. |
@@ -88,45 +88,53 @@ Checked 2026-12-26.
 From the earlier plans, planned and not yet real code: MIGRATION_PATTERN, REPOSITORY_PATTERN, SERVICE_AND_ROUTE_PATTERN, ACTIVITY_PATTERN, TEST_STRUCTURE (01a), AI_BOUNDARY, UNTRUSTED_TEXT_PATTERN (02a), QUICK_ADD_DRAFT (03b). This plan adds four, also **planned, not yet real code**.
 
 #### CHAT_FORM
-```ts
-// src/shared/chat/chat-form.ts - what a sentence becomes, whoever read it. All details are the student's own words.
-export interface Part { do: string; what: string | null; when: string | null; to: string | null; amount: string | null }
+```rust
+// crates/rules/src/chat/chat_form.rs - what a sentence becomes, whoever read it. All details are the student's own words.
+pub struct ChatForm { pub parts: Vec<Part> }
+pub struct Part { pub r#do: String, pub what: Option<String>, pub when: Option<String>, pub to: Option<String>, pub amount: Option<String> }
 // what: the thing, "stats midterm"   when: "tuesday 4-7"   to: the new day or time   amount: "6 hours", "by 45 min"
-export const chatForm = (names: [string, ...string[]]) => z.object({ parts: z.array(z.object({ do: z.enum(names),
-  what: z.string().nullable(), when: z.string().nullable(), to: z.string().nullable(), amount: z.string().nullable() })) });
-// src/shared/chat/read-plain.ts - pure. A list of parts, or null if one word is left over.
-export function readPlain(text: string, courseWords: string[], patterns: PlainPattern[]): Part[] | null;
-export interface PlainPattern { do: string; pattern: (piece: Pieces) => RegExp }   // Pieces: ready-made course, item, day, days, times
+pub fn chat_form_schema(names: &[&str]) -> serde_json::Value;    // the schema of ChatForm, with "do" limited to these names
+// crates/rules/src/chat/read_plain.rs - pure. A list of parts, or None if one word is left over.
+pub fn read_plain(text: &str, course_words: &[String], patterns: &[PlainPattern]) -> Option<Vec<Part>>;
+pub struct PlainPattern { pub r#do: &'static str, pub pattern: fn(&Pieces) -> String }   // Pieces: ready-made course, item, day, days, times
 ```
 
 #### CHAT_REGISTRY
-```ts
-// src/server/chat/registry.ts - the core knows no action by name. Sections 9 to 11 call these two and edit nothing here.
-export function registerChatAction<I>(action: ChatAction<I>): void;
-export function registerChatQuestion(question: ChatQuestion): void;      // the same name again replaces it (Section 9: "grade")
-interface Listed { name: string; forModel: string; plain?: PlainPattern[] }          // forModel: one line, at most 12 words
-export interface ChatQuestion extends Listed { answer(db: OwnerDb, part: Part, context: ChatContext): Found<ChatAnswer> }
-export interface ChatAction<I> extends Listed {
-  input: z.ZodType<I>;                                                   // ids and values, stored in the proposal
-  find(db: OwnerDb, part: Part, context: ChatContext): Found<I[]>;       // reads only. "Tue and Thu" gives two.
-  describe(db: OwnerDb, input: I, now: Date): string;                    // "Bio, Tue Oct 6, 10:00 am: missed". Always with the date.
-  apply(db: OwnerDb, input: I, now: Date): string[];                     // calls the existing function, returns its warnings
-  isSmall: boolean;                                                      // may skip the tap, if the student turned that on
+```rust
+// crates/engine/src/chat/registry.rs - part of the Registry (01a). The core knows no action by name. Sections 9 to 11 add here and edit nothing.
+registry.register_chat_action(MissClass);        // the same name again replaces it
+// The actions have different Inputs, so the Registry can't hold them as they are: register_chat_action<A: ChatAction> wraps each one
+// in a struct of closures that take and give the input as JSON, which is also how a proposal is stored.
+registry.register_chat_question(GradeQuestion);  // (Section 9: "grade")
+pub struct Listed { pub name: &'static str, pub for_model: &'static str, pub plain: Vec<PlainPattern> }   // for_model: one line, at most 12 words
+pub trait ChatQuestion: Send + Sync {
+    fn listed(&self) -> Listed;
+    fn answer(&self, db: &OwnerDb, part: &Part, context: &ChatContext) -> Result<Found<ChatAnswer>>;
 }
-export type Found<T> = { is: "ready"; value: T } | { is: "ask"; ask: Ask } | { is: "say"; answer: ChatAnswer };
-export interface Ask { text: string; choices: { label: string; picks: Record<string, string>; isWholeChange: boolean }[] }
-export interface ChatContext { now: Date; focus: Focus | null; picks: Record<string, string> }   // picks: what was chosen so far
-export interface Focus { kind: "block" | "task" | "class" | "course" | "material"; ids: string[]; topic?: string }   // what "it" means
+pub trait ChatAction: Send + Sync {
+    type Input: Serialize + DeserializeOwned;                              // ids and values, stored in the proposal
+    fn listed(&self) -> Listed;
+    fn find(&self, db: &OwnerDb, part: &Part, context: &ChatContext) -> Result<Found<Vec<Self::Input>>>;   // reads only. "Tue and Thu" gives two.
+    fn describe(&self, db: &OwnerDb, input: &Self::Input, now: Timestamp) -> Result<String>;   // "Bio, Tue Oct 6, 10:00 am: missed". Always with the date.
+    fn apply(&self, db: &OwnerDb, input: &Self::Input, now: Timestamp) -> Result<Vec<String>>;  // calls the existing function, returns its warnings
+    fn is_small(&self) -> bool;                                            // may skip the tap, if the student turned that on
+}
+pub enum Found<T> { Ready(T), Ask(Ask), Say(ChatAnswer) }
+pub struct Ask { pub text: String, pub choices: Vec<ChatChoice> }          // { label, picks, is_whole_change }
+pub struct ChatContext { pub now: Timestamp, pub focus: Option<Focus>, pub picks: BTreeMap<String, String> }   // picks: what was chosen so far
+pub struct Focus { pub kind: FocusKind, pub ids: Vec<Id>, pub topic: Option<String> }   // Block | Task | Class | Course | Material: what "it" means
 ```
 
 #### CHAT_ANSWER
-```ts
-export interface ChatAnswer { lines: AnswerLine[]; links: { label: string; path?: string; url?: string }[]; focus: Focus | null }
-export type AnswerLine =
-  | { is: "fact"; text: string; sources: [SourceLine, ...SourceLine[]] }   // a date, rule or place. No source: it does not compile.
-  | { is: "own"; text: string; from: string }                              // the app's own: "your plan", "your own count"
-  | { is: "note"; text: string }                                           // holds no date, time or number
-  | { is: "ai"; text: string };                                            // only 08b makes these
+```rust
+// crates/rules/src/chat/chat_types.rs, with Focus and Fact's SourceLine (02b)
+pub struct ChatAnswer { pub lines: Vec<AnswerLine>, pub links: Vec<AnswerLink>, pub focus: Option<Focus> }   // AnswerLink { label, path, url }
+pub enum AnswerLine {                                                      // in JSON with "is": "fact" and so on
+    Fact { text: String, source: SourceLine, more_sources: Vec<SourceLine> },   // a date, rule or place. Without a source it does not compile.
+    Own { text: String, from: String },                                    // the app's own: "your plan", "your own count"
+    Note { text: String },                                                 // holds no date, time or number
+    Ai { text: String },                                                   // only 08b makes these
+}
 ```
 
 #### PROPOSAL
@@ -142,7 +150,7 @@ CREATE TABLE chat_message (
 CREATE TABLE chat_proposal (
   owner_id TEXT NOT NULL REFERENCES owner(id), id TEXT NOT NULL, message_id TEXT NOT NULL,
   state TEXT NOT NULL,               -- open | applied | cancelled | replaced | undone
-  parts TEXT NOT NULL,               -- JSON: [{ do, input, line, isTicked }]
+  parts TEXT NOT NULL,               -- JSON: [{ do, input, line, is_ticked }]
   activity_ids TEXT NOT NULL,        -- JSON, filled when applied, in order
   created_at TEXT NOT NULL, decided_at TEXT,
   PRIMARY KEY (owner_id, id),
@@ -153,14 +161,14 @@ CREATE TABLE chat_proposal (
 ### Files to Change
 | File | Action | Justification |
 |---|---|---|
-| `src/server/core/migrations/0014-chat.sql` | CREATE | The two tables |
-| `src/shared/chat/`: `chat-form.ts`, `read-plain.ts`, `clean-text.ts`, `copied-words.ts`, `read-amount.ts`, `read-days.ts`, `chat-types.ts` | CREATE | Pure rules |
-| `src/server/chat/`: `registry.ts`, `read-message.ts`, `handle-message.ts`, `find-records.ts`, `proposals.ts`, `rehearse.ts`, `history.ts`, `routes.ts` | CREATE | The core |
-| `src/server/chat/actions/`: `classes.ts`, `items.ts`, `days.ts`, `blocks.ts`; `questions/`: `schedule.ts`, `courses.ts`, `material.ts`, `plan.ts`, `limits.ts` | CREATE | The lists of Tasks 4 and 5 |
-| `src/server/planner/suggest-moves.ts`; `day-actions.ts`, `replan.ts` | CREATE; UPDATE | `suggestMoves`; `raiseLimit`; `listPlanChanges(db, since)` in `replan.ts`, which reads `plan_run` |
-| `src/server/core/activity.ts`, `settings.ts`, `src/server/app.ts`, `src/server/ai/fill-form.ts` | UPDATE | `collectActivities`; `chatSkipsConfirm`; wiring; `timeLimitSeconds` |
+| `crates/engine/migrations/0014-chat.sql` | CREATE | The two tables |
+| `crates/rules/src/chat/`: `chat_form.rs`, `read_plain.rs`, `clean_text.rs`, `copied_words.rs`, `read_amount.rs`, `read_days.rs`, `chat_types.rs` | CREATE | Pure rules |
+| `crates/engine/src/chat/`: `registry.rs`, `read_message.rs`, `handle_message.rs`, `find_records.rs`, `proposals.rs`, `rehearse.rs`, `history.rs`, `routes.rs` | CREATE | The core |
+| `crates/engine/src/chat/actions/`: `classes.rs`, `items.rs`, `days.rs`, `blocks.rs`; `questions/`: `schedule.rs`, `courses.rs`, `material.rs`, `plan.rs`, `limits.rs` | CREATE | The lists of Tasks 4 and 5 |
+| `crates/engine/src/planner/suggest_moves.rs`; `day_actions.rs`, `replan.rs` | CREATE; UPDATE | `suggest_moves`; `raise_limit`; `list_plan_changes(db, since)` in `replan.rs`, which reads `plan_run` |
+| `crates/engine/src/core/activity.rs`, `settings.rs`, `crates/engine/src/app.rs`, `crates/engine/src/ai/fill_form.rs` | UPDATE | `collect_activities`; `chat_skips_confirm`; wiring; `time_limit_seconds` |
 | `src/web/chat/`: `ChatPage.tsx`, `Message.tsx`, `ProposalCard.tsx`, `Choices.tsx`, `ChatHistory.tsx`; `src/web/core/AppShell.tsx` | CREATE; UPDATE | Screen, navigation |
-| `tests/fixtures/chat/requests.ts`, `tests/support/chat-world.ts`, `tests/server/chat/`, `tests/shared/chat/` | CREATE | The fixed set and its made-up week |
+| `tests/fixtures/chat/requests.rs`, `tests/support/chat_world.rs`, `tests/engine/chat/`, `tests/rules/chat/` | CREATE | The fixed set and its made-up week |
 
 ### NOT Building
 - Section 8 has no L items. Voice and practice questions are excluded by the PRD.
@@ -171,19 +179,19 @@ CREATE TABLE chat_proposal (
 ### Step-by-Step Tasks
 
 #### 08a, Task 1: Fixed patterns first, without AI (S8-01 to S8-03, S8-23)
-- **ACTION**: Build `clean-text.ts`, `read-plain.ts` and `copied-words.ts` (all pure).
+- **ACTION**: Build `clean_text.rs`, `read_plain.rs` and `copied_words.rs` (all pure).
 - **MIRROR**: CHAT_FORM
 - **IMPLEMENT**: small letters, no accents, "what's" and "whats" to "what is", "tmrw" to "tomorrow", no "please" or "hey". Then the whole sentence must fit one pattern. If not, it is cut at commas, "and" and "then", and **every** piece must fit one. One word left over: null, and the AI reads it.
-- **IMPLEMENT**, a line that starts with "add" goes to `readQuickAdd` (03b), so chat and quick add never disagree.
+- **IMPLEMENT**, a line that starts with "add" goes to `read_quick_add` (03b), so chat and quick add never disagree.
 - **Why every word must fit**: "I almost skipped bio today" and "skipped bio today but the professor said it's fine" hold the words of an action. A pattern that only searches would act on them.
-- **Tried** with a throwaway version: it read 35 of the 59 requests below, at about 0.002 ms each. Of 30 tricky sentences it read none wrongly ("did I skip bio today", "missed bio quiz yesterday", "yes but only the first"): 26 were left to the AI, and the four it read are what they say.
+- **Tried** with a throwaway JavaScript version: it read 35 of the 59 requests below, at about 0.002 ms each. Of 30 tricky sentences it read none wrongly ("did I skip bio today", "missed bio quiz yesterday", "yes but only the first"): 26 were left to the AI, and the four it read are what they say.
 - **GOTCHA**: course words come from the student's courses, so they are escaped before they go into a pattern. Text over 300 letters or with a line break is never read by patterns.
 - **VALIDATE**: the set, the 30 tricky sentences, a course named "C++ (lab)", 2,000 letters of "a " in under 20 ms.
 
 #### 08a, Task 2: The AI reads the rest (S8-11, S8-13)
-- **ACTION**: Build `read-message.ts`.
+- **ACTION**: Build `read_message.rs`.
 - **MIRROR**: AI_BOUNDARY, UNTRUSTED_TEXT_PATTERN
-- **IMPLEMENT**: one `fillForm` with `priority: "now"`, `answerTokens` 384 and the form `chatForm(names)`. The model sees **all 41 names at once**, one line each, then eight worked examples, then the message. The fixed part is about 1,500 tokens by 02a's rule of three letters each, so it always fits the smallest context, 8,192.
+- **IMPLEMENT**: one `fill_form` with `priority: "now"`, `answer_tokens` 384 and the form `chat_form(names)`. The model sees **all 41 names at once**, one line each, then eight worked examples, then the message. The fixed part is about 1,500 tokens by 02a's rule of three letters each, so it always fits the smallest context, 8,192.
 ```
 Turn the student's message into a list of parts. One part for each thing they want, in their order, at most 5.
 Copy their words for what, when, to and amount. Don't correct, translate or work out anything. Not said: null.
@@ -193,7 +201,7 @@ class_missed: they did not go to a class that is over
 "skiped chem agian n push tonite to fri" -> class_missed what "chem"; move_block what "tonite", to "fri"
 ```
 - **IMPLEMENT**, what the model is given, and nothing else: our fixed text, this message, and for a follow-up the last two messages the student **typed** in this chat, if not older than 30 minutes. A tapped choice or suggestion (`read_by` `choice`, `suggestion`) is left out, since its label holds names from Canvas. **Never**: course names, titles, dates, search results, file text, or an answer of the app. That is the barrier of S8-31 (08b, Task 5).
-- **IMPLEMENT**, checked by code afterwards: at most 5 parts (more: the first 5, and "Send the rest again"); every copied word must stand in the messages given, after `clean-text`. A detail that doesn't becomes null, so code asks for it. The AI can choose wrongly, but not invent a course or a day.
+- **IMPLEMENT**, checked by code afterwards: at most 5 parts (more: the first 5, and "Send the rest again"); every copied word must stand in the messages given, after `clean_text`. A detail that doesn't becomes null, so code asks for it. The AI can choose wrongly, but not invent a course or a day.
 - **IMPLEMENT**, results that are not "ok":
 
 | Result | Chat says |
@@ -203,30 +211,30 @@ class_missed: they did not go to a class that is over
 | `timed_out`, `cut_off`, `bad_form` | "I couldn't read that. Try it shorter." [Try again] |
 | Stopped | "Stopped. Nothing was changed." |
 
-- **IMPLEMENT**: `FormJob` gets `timeLimitSeconds`. Chat gives 20, or 90 while the model is still being loaded, which can take long after a pause.
-- **GOTCHA**: few-shot examples use invented courses that the student doesn't have. If one leaks into an answer, `copied-words.ts` removes it.
+- **IMPLEMENT**: `FormJob` gets `time_limit_seconds`. Chat gives 20, or 90 while the model is still being loaded, which can take long after a pause.
+- **GOTCHA**: few-shot examples use invented courses that the student doesn't have. If one leaks into an answer, `copied_words.rs` removes it.
 - **VALIDATE**: with the scripted model (02a): two parts, six parts, an invented day, an unknown name (`bad_form`), every row of the table; a test that the prompt holds no text from the database, by filling every table with a marker word, also after a choice and a suggestion with that word were tapped.
 
 #### 08a, Task 3: From words to records (S8-06, S8-13)
-- **ACTION**: Build `find-records.ts`, `read-days.ts`, `read-amount.ts`, `registry.ts`, `handle-message.ts`.
+- **ACTION**: Build `find_records.rs`, `read_days.rs`, `read_amount.rs`, `registry.rs`, `handle_message.rs`.
 - **MIRROR**: CHAT_REGISTRY
 - **IMPLEMENT**, one message: read (Task 1, then 2) -> `find` for each part in order -> the first part that asks stops there, with **one** question -> the choice adds to `picks` and `find` runs again -> all ready: answers, and one proposal with all changes. After two questions in a row for one message it stops asking and links to the page.
 
 | Words | Found by | If not one |
 |---|---|---|
 | Course | 03b's rules: short name, code, words of 4 letters | Two or more fit "bio": choices with code and full name. None: all followed courses. |
-| Item, "stats midterm" | `titleParts`, `matchItem` (02b) on `listTasks`, open ones first. `pset`, `hw`, `midterm`, `final` are known words. | Up to 4 with their dates. None: "I couldn't find that", and the closest by title. |
-| Class | `listMeetings`. Without a day: missed and late mean the last one held; "skip" means the next one. | Choices with day and time |
-| Block, "tonight", "the history block" | `listBlocks` from now on. Tonight is from 5 pm. | Choices |
+| Item, "stats midterm" | `title_parts`, `match_item` (02b) on `list_tasks`, open ones first. `pset`, `hw`, `midterm`, `final` are known words. | Up to 4 with their dates. None: "I couldn't find that", and the closest by title. |
+| Class | `list_meetings`. Without a day: missed and late mean the last one held; "skip" means the next one. | Choices with day and time |
+| Block, "tonight", "the history block" | `list_blocks` from now on. Tonight is from 5 pm. | Choices |
 | "it", "that", nothing at all | `Focus` of the last answer or change in this chat, up to 30 minutes old | "What should I move?" with tonight's and tomorrow's blocks |
-| Day | `resolveWhen` through 03b's reading. **"next friday" always gives both Fridays.** | Choices with dates |
-| Days, "tue thu", "monday to wednesday" | `read-days.ts`. Looking back or ahead is decided by the action, never by the AI. | Both ranges, if one is over and one is running |
+| Day | `resolve_when` through 03b's reading. **"next friday" always gives both Fridays.** | Choices with dates |
+| Days, "tue thu", "monday to wednesday" | `read_days.rs`. Looking back or ahead is decided by the action, never by the AI. | Both ranges, if one is over and one is running |
 | Times, "12-5" | Without am or pm: 7 to 11 is am, 12 to 6 is pm, and the end comes after the start. Always shown. | - |
-| Amount | `read-amount.ts`: "6 hours", "45 min", "1.5h". "to 4 hours" and "by 45 min" are different. | Asked |
+| Amount | `read_amount.rs`: "6 hours", "45 min", "1.5h". "to 4 hours" and "by 45 min" are different. | Asked |
 
 - **IMPLEMENT**, follow-ups without AI: "no, monday" replaces the day of the open or last proposal, "also thursday" adds one, "the second one" picks a choice, "yes" applies the one open proposal with the ticks as they stand on the card (the page sends them along as `ticked`), "no" cancels it. "Yes" with nothing open: "Nothing is waiting for a yes."
 - **IMPLEMENT**, a new message while a proposal is open: it is `replaced`, unless the message is one of these follow-ups or only a question.
-- **GOTCHA**: a choice is stored on the server. The browser sends its number, never a record id.
+- **GOTCHA**: a choice is stored in the database. The page sends its number, never a record id.
 - **VALIDATE**: two biology courses; "bio" that is no course; Tuesday said on a Tuesday; focus of 31 minutes ago; a deleted focus; two questions in a row, then the link; choice tapped twice.
 
 #### 08a, Task 4: The questions (S8-01 to S8-06, S8-30)
@@ -235,19 +243,19 @@ class_missed: they did not go to a class that is over
 
 | `do` | Line for the model | Details | Existing function | Answer |
 |---|---|---|---|---|
-| `due_list` | what is due, today or some days | when | `listTasks`, `describeDue` | Items with date. Open ones from before come last, named once. |
-| `find_item` | one exam or assignment: when, where, worth how much | what | `listTasks` | Date, place, weight, each with its source. In conflict: both, and [Answer this]. |
-| `my_day` | what they have on a day, or what is next | when | `pickNext`, `listCalendar` | Classes, blocks, deadlines still ahead |
-| `free_time` | when they are free | what, when | `listTaken`, `listBlocks`, `freeSlots` | Evening is 5 pm to quiet hours. Names deadlines of that day. |
-| `course_info` | a course's rules, office hours, people, room, exam rules | what | `listCourseEntries`, `listMeetings` | The quote, word for word |
-| `find_material` | where something was covered in class or slides | what | `searchMaterials`, `lecturesOf` | File, slide, lecture day, "maybe" if likely |
-| `skip_facts` | what if they miss a coming class | what, when | `whatIf` (07a) | Its facts, in its order, unchanged. One without a source is an `own` line. |
-| `absences` | how many absences they have or have left | what | `absencesOf` | Its words, with the rule's quote |
-| `catch_ups` | what they still have to catch up on | what | `listCatchUps` | Lectures, with the time planned |
-| `why_plan` | why something is planned, or what changed in the plan | what, when | `listBlocks`, `readShort`, `listPlanChanges` (new) | `reasonText`, or the last changes |
-| `needs_me` | what the app is waiting for from them | - | `listQuestions` | The first 3, [Needs you] |
+| `due_list` | what is due, today or some days | when | `list_tasks`, `describe_due` | Items with date. Open ones from before come last, named once. |
+| `find_item` | one exam or assignment: when, where, worth how much | what | `list_tasks` | Date, place, weight, each with its source. In conflict: both, and [Answer this]. |
+| `my_day` | what they have on a day, or what is next | when | `pick_next`, `list_calendar` | Classes, blocks, deadlines still ahead |
+| `free_time` | when they are free | what, when | `list_taken`, `list_blocks`, `free_slots` | Evening is 5 pm to quiet hours. Names deadlines of that day. |
+| `course_info` | a course's rules, office hours, people, room, exam rules | what | `list_course_entries`, `list_meetings` | The quote, word for word |
+| `find_material` | where something was covered in class or slides | what | `search_materials`, `lectures_of` | File, slide, lecture day, "maybe" if likely |
+| `skip_facts` | what if they miss a coming class | what, when | `what_if` (07a) | Its facts, in its order, unchanged. One without a source is an `own` line. |
+| `absences` | how many absences they have or have left | what | `absences_of` | Its words, with the rule's quote |
+| `catch_ups` | what they still have to catch up on | what | `list_catch_ups` | Lectures, with the time planned |
+| `why_plan` | why something is planned, or what changed in the plan | what, when | `list_blocks`, `read_short`, `list_plan_changes` (new) | `reason_text`, or the last changes |
+| `needs_me` | what the app is waiting for from them | - | `list_questions` | The first 3, [Needs you] |
 | `grade` | grades, points, what they need | what | - | "I don't have a grade calculator yet." Section 9 replaces it. |
-| `write_work` | write, solve or answer something they hand in | what | `matchItem`, `listTasks` | The refusal below |
+| `write_work` | write, solve or answer something they hand in | what | `match_item`, `list_tasks` | The refusal below |
 | `not_possible` | send, submit, email, browse, open Canvas, passwords | what | - | "I can't do that from here", and what is possible |
 | `open_page` | settings, uploads, connection, backup | what | a fixed list of pages | One link |
 | `help` | what the chat can do, hello, thanks | - | the registry | Three examples that fit now |
@@ -255,57 +263,57 @@ class_missed: they did not go to a class that is over
 
 - **IMPLEMENT**, "I couldn't find that" (S8-05) is one function for all of them. It says what was looked for and where, then gives the closest thing **named as such**: `some_words` or `meaning` hits (06a), the item with the most similar title, or the page to look at. "No page has both words. Closest: ..."
 - **IMPLEMENT**, a course fact that 02c's coverage lists as missing says so: "The Chem syllabus was read. It has no late policy." Not read yet is another sentence.
-- **IMPLEMENT**, `write_work`, a fixed text: "I don't write or solve work you hand in. I can:" [Break it into steps] (the dates of 04b, Task 8, as a proposal) [Find the assigned readings] (`listTasks` of type `reading` and `getLecture().reading`) [Explain a topic] (08b). An exam or quiz: the same, with "find what it covers" first.
+- **IMPLEMENT**, `write_work`, a fixed text: "I don't write or solve work you hand in. I can:" [Break it into steps] (the dates of 04b, Task 8, as a proposal) [Find the assigned readings] (`list_tasks` of type `reading` and `get_lecture().reading`) [Explain a topic] (08b). An exam or quiz: the same, with "find what it covers" first.
 - **IMPLEMENT**, "email my professor": 07b's draft, to copy, if a class or exam was missed. "Submit": [Open in Canvas].
-- **GOTCHA**: `handIn` is `cannot_tell` for many items. "Not handed in" is said only if Canvas says it, with `handInLabel`.
+- **GOTCHA**: `hand_in` is `cannot_tell` for many items. "Not handed in" is said only if Canvas says it, with `hand_in_label`.
 - **GOTCHA**: titles, quotes and snippets are shown as text, never as HTML or as a link they contain.
 - **VALIDATE**: the set; a test over all its answers: each date in a `fact` line stands in the `value` of one of its sources; no `note` holds a digit; a hidden and a removed item are not found.
 
 #### 08a, Task 5: The actions (S8-10)
-- **ACTION**: Build the four files in `actions/`, `suggest-moves.ts`, `raiseLimit`.
+- **ACTION**: Build the four files in `actions/`, `suggest_moves.rs`, `raise_limit`.
 - **MIRROR**: CHAT_REGISTRY, BLOCK_ACTIONS (04b)
 - Each row waits for one tap. "Small" may skip it if the student turned that on (Task 6). Undo is always the activity entry of the function itself.
 
 | `do` | Line for the model | Details | Existing function | Small |
 |---|---|---|---|---|
-| `class_missed` | they did not go to a class that is over | what, when | `markClasses` `missed` (07a) | yes |
-| `class_excused` | they missed a class and are excused | what, when | `markClasses` `excused` | yes |
-| `class_late` | they came late to a class | what, when | `markClasses` `late` | yes |
-| `class_attended` | they were there after all | what, when | `markClasses` `attended` | yes |
-| `class_cancelled` | the class did not or will not happen | what, when | `changeMeeting` cancel (03a) | no |
-| `class_moved` | one class is at another time or room | what, when, to | `changeMeeting` move, room | no |
-| `lecture_behind` | the course is behind or ahead of its schedule | what, amount | `changeLectures` (06b, Task 1) | no |
-| `add_item` | a new exam, quiz or assignment with a date | what, when | `readQuickAdd`, `addTask` | no |
-| `change_due` | an existing item is due on another day | what, to | `setUserValue` `due` | no |
-| `item_done` | they finished or handed in an item | what | `setUserValue` `hand_in` or `work_done` | no |
-| `change_estimate` | how long an item will take | what, amount | `setUserValue` `estimate_minutes` | yes |
-| `hide_item` | an item should not be shown any more | what | `hideTask` | no |
-| `add_busy` | work, practice or anything that takes time | what, when | `addBusyTime` (03a, Task 5) | no |
-| `days_sick` | they are sick on some days | when | `clearDays` `sick`, `markClasses` | no |
-| `days_away` | they are away on some days | when | `clearDays` `away`, `markClasses` | no |
-| `light_day` | a day should have less study | when | `setLightDay` | yes |
-| `extra_time` | they have more time today | amount | `addExtraTime` | yes |
-| `raise_limit` | they can study longer on a day | when, amount | `raiseLimit`, new | no |
-| `block_done` | they did a study block | what, amount | `answerBlock` `done` | yes |
-| `block_more_time` | a study block was not enough | what, amount | `answerBlock` `more_time` | yes |
-| `block_not_done` | they did not do a study block | what, when | `answerBlock` `not_done` | yes |
-| `move_block` | study at another time, or not now | what, to | `suggestMoves`; `moveBlock`, or `skipBlock` without `to` | yes |
-| `pin_block` | keep a study block where it is, or let it go | what, when | `setPinned` | yes |
+| `class_missed` | they did not go to a class that is over | what, when | `mark_classes` `missed` (07a) | yes |
+| `class_excused` | they missed a class and are excused | what, when | `mark_classes` `excused` | yes |
+| `class_late` | they came late to a class | what, when | `mark_classes` `late` | yes |
+| `class_attended` | they were there after all | what, when | `mark_classes` `attended` | yes |
+| `class_cancelled` | the class did not or will not happen | what, when | `change_meeting` cancel (03a) | no |
+| `class_moved` | one class is at another time or room | what, when, to | `change_meeting` move, room | no |
+| `lecture_behind` | the course is behind or ahead of its schedule | what, amount | `change_lectures` (06b, Task 1) | no |
+| `add_item` | a new exam, quiz or assignment with a date | what, when | `read_quick_add`, `add_task` | no |
+| `change_due` | an existing item is due on another day | what, to | `set_user_value` `due` | no |
+| `item_done` | they finished or handed in an item | what | `set_user_value` `hand_in` or `work_done` | no |
+| `change_estimate` | how long an item will take | what, amount | `set_user_value` `estimate_minutes` | yes |
+| `hide_item` | an item should not be shown any more | what | `hide_task` | no |
+| `add_busy` | work, practice or anything that takes time | what, when | `add_busy_time` (03a, Task 5) | no |
+| `days_sick` | they are sick on some days | when | `clear_days` `sick`, `mark_classes` | no |
+| `days_away` | they are away on some days | when | `clear_days` `away`, `mark_classes` | no |
+| `light_day` | a day should have less study | when | `set_light_day` | yes |
+| `extra_time` | they have more time today | amount | `add_extra_time` | yes |
+| `raise_limit` | they can study longer on a day | when, amount | `raise_limit`, new | no |
+| `block_done` | they did a study block | what, amount | `answer_block` `done` | yes |
+| `block_more_time` | a study block was not enough | what, amount | `answer_block` `more_time` | yes |
+| `block_not_done` | they did not do a study block | what, when | `answer_block` `not_done` | yes |
+| `move_block` | study at another time, or not now | what, to | `suggest_moves`; `move_block`, or `skip_block` without `to` | yes |
+| `pin_block` | keep a study block where it is, or let it go | what, when | `set_pinned` | yes |
 | `undo` | take back the last change | what | Task 6 | - |
 
-- **IMPLEMENT**, `raiseLimit(db, on, minutes, now)` in `day-actions.ts`: writes `day_limit` `raised`, with the caps of 04b, Task 6 (3 hours more, 6 hours in all), activity and undo. The choice "raise the limit" of 04b calls it too.
-- **IMPLEMENT**, `suggestMoves(db, blockIds, on, now)` returns a place on that day by 04a's rules for "the time in a day", within its limit and before the deadline. If there is none, two offers: the first later day that has one, and the smallest raise in steps of 15 that makes the wished day work. No later day: only the raise. The deadline comes first: it says so.
-- **IMPLEMENT**, "sick" and "away": the days from today on are cleared (`clearDays`), and the classes on all of them are listed as extra parts, **not ticked**. If all days are over, there are only the classes, and [Apply] waits for a tick. The PRD forbids marking a class missed unless the student says so.
+- **IMPLEMENT**, `raise_limit(db, on, minutes, now)` in `day_actions.rs`: writes `day_limit` `raised`, with the caps of 04b, Task 6 (3 hours more, 6 hours in all), activity and undo. The choice "raise the limit" of 04b calls it too.
+- **IMPLEMENT**, `suggest_moves(db, block_ids, on, now)` returns a place on that day by 04a's rules for "the time in a day", within its limit and before the deadline. If there is none, two offers: the first later day that has one, and the smallest raise in steps of 15 that makes the wished day work. No later day: only the raise. The deadline comes first: it says so.
+- **IMPLEMENT**, "sick" and "away": the days from today on are cleared (`clear_days`), and the classes on all of them are listed as extra parts, **not ticked**. If all days are over, there are only the classes, and [Apply] waits for a tick. The PRD forbids marking a class missed unless the student says so.
 - **IMPLEMENT**, `item_done`: "turned in", "submitted" -> handed in. "Done with", "finished" -> one question: [Handed in] [Finished, not handed in yet]. Exams and readings don't ask.
 - **IMPLEMENT**, "mark everything done": the open items due up to today are listed and ticked, those of the next 7 days listed and not ticked, exams left out. The button names the number: [Mark 2 done].
 - **IMPLEMENT**, `change_due`: the clock time stays as it was, and the card says "Canvas says Mon Oct 12. Your date will win." `add_item` with a match says "You already have this" and offers `change_due`.
 - **GOTCHA**: `add_busy` with "sat" is one day, "tue thu" is every week until the term ends. The card says which, and offers the other.
-- **VALIDATE**: the set; each row once with its undo; `raiseLimit` at both caps; a block due before the wished day.
+- **VALIDATE**: the set; each row once with its undo; `raise_limit` at both caps; a block due before the wished day.
 
 #### 08a, Task 6: Show, apply, undo (S8-12, S8-14, S8-15)
-- **ACTION**: Build `rehearse.ts`, `proposals.ts`, `collectActivities` and `ProposalCard.tsx`.
+- **ACTION**: Build `rehearse.rs`, `proposals.rs`, `collect_activities` and `ProposalCard.tsx`.
 - **MIRROR**: PROPOSAL, ACTIVITY_PATTERN
-- **IMPLEMENT**, `rehearse(db, work)`: runs `apply` in a transaction that is always rolled back. So the card shows the function's real warnings ("overlaps Stats"), and a change that would be refused is never offered. It must be the outermost transaction, and throws if it isn't.
+- **IMPLEMENT**, `rehearse(db, work)`: runs `apply` in a transaction that is always rolled back. So the card shows the function's real warnings ("overlaps Stats"), and a change that would be refused is never offered. It must be the outermost transaction, and is an error if it isn't (01a, REPOSITORY_PATTERN).
 - **IMPLEMENT**, `POST /api/chat/proposals/:id/apply { ticked }`, without a pause in between:
 ```
 the proposal is open, else "conflict"; ticked holds numbers of its parts, at least one
@@ -313,25 +321,27 @@ describe and rehearse again: another line than the one shown -> "Something chang
 one transaction: apply each ticked part in order, collect the activity ids, state = applied
 one part fails -> nothing is applied, and the card names that part
 ```
-  Then 04b's hook makes the plan once, for all parts. The page asks for the result: "Done. 1 study block moved."
-- **IMPLEMENT**, `collectActivities(db, work)` returns the ids that `recordActivity` wrote during `work`. No area has to change. The reason of each is "You asked for it in Chat", never the message itself.
-- **IMPLEMENT**, undo, by button or "undo that": `undoActivity` for all ids, last first, in one transaction. If one is `conflict`, nothing is undone, and the answer names it and links to Activity, where each can be undone alone. "Undo that" means the last applied proposal of this chat. None: "Which one?" with the student's last 3 changes.
+  Then 04b's layer makes the plan once, for all parts. The page asks for the result: "Done. 1 study block moved."
+- **IMPLEMENT**, `collect_activities(db, work)` returns the ids that `record_activity` wrote during `work`. No area has to change. The reason of each is "You asked for it in Chat", never the message itself.
+- **IMPLEMENT**, undo, by button or "undo that": `undo_activity` for all ids, last first, in one transaction. If one is `conflict`, nothing is undone, and the answer names it and links to Activity, where each can be undone alone. "Undo that" means the last applied proposal of this chat. None: "Which one?" with the student's last 3 changes.
 - **IMPLEMENT**, a choice whose label is the whole change ("Friday, Oct 9, 4:00 pm"), in a message with only that part, is the one tap: it applies at once.
-- **IMPLEMENT**, `chatSkipsConfirm`, only if **all** hold: turned on; read by patterns, not by the AI; every part is small; nothing was asked; no warning; at most 5 parts. The answer is "Done: Bio, Tue Oct 6: missed. [Undo]".
+- **IMPLEMENT**, `chat_skips_confirm`, only if **all** hold: turned on; read by patterns, not by the AI; every part is small; nothing was asked; no warning; at most 5 parts. The answer is "Done: Bio, Tue Oct 6: missed. [Undo]".
 - **GOTCHA**: a double tap and a retry after a lost answer find the state `applied` and return the same result.
 - **VALIDATE**: each condition of the skip alone switched off; two parts where the second fails; changed between showing and tapping; double tap; undo after one part was changed by hand; undo gives back the plan (04b, Task 2); another owner's proposal (`not_found`); rehearsing leaves every table as it was.
 
 #### 08a, Task 7: The screen, stop, and history (S8-20, S8-22)
-- **ACTION**: Build `history.ts`, `routes.ts` and the screens.
-- **IMPLEMENT**: `POST /api/chat/messages { text, ticked?, isSuggestion? }` answers with the finished app message. [Stop] ends the request, and the server passes that on as an `AbortSignal` (02a). The student's message is saved first, so nothing typed is lost. A lost connection counts as Stop.
+- **ACTION**: Build `history.rs`, `routes.rs` and the screens.
+- **IMPLEMENT**: `POST /api/chat/messages { text, ticked?, is_suggestion? }` saves the student's message first, so nothing typed is lost. If the patterns read it, the answer to this request is the finished app message. If the AI is needed, the answer comes at once with the state `reading` and the message's id, the work goes on in Rust, and the page asks `GET /api/chat/messages/:id` every 250 ms until it is `done`. There is no stream ([SHARED, A2](SHARED.md#a2-one-interface-for-window-and-phone)).
+- **IMPLEMENT**, [Stop]: `POST /api/chat/messages/:id/stop` ends the AI call (02a) and stores "stopped". Leaving the page stops nothing: the answer is there on return. If the app was closed in the middle, the message says "No answer. [Ask again]".
+- **IMPLEMENT**: the part that goes on after the request writes only the two chat tables. Everything that changes data (a tap, a typed "yes", "undo that", `chat_skips_confirm`) is read by patterns and done inside the request, so 04b's layer makes the plan before the answer.
 - **IMPLEMENT**: a new chat begins with [New chat] or after 12 hours. History lists chats by day. [Delete this chat], [Delete all], both after asking once, both for good. Changes made from it stay, with their undo in Activity. "Backups may still hold it until {day}."
 - **IMPLEMENT**: messages are in "delete everything" and "export" (S1-36), never in logs, phone messages or the phone's kept copy (05b).
 - **IMPLEMENT**: Enter sends, Shift+Enter is a new line. A new answer is announced once to screen readers, and focus stays in the field. With the PC off: "Can't reach your PC. Not sent.", and the text stays in the field.
 - **GOTCHA**: one message at a time for each chat. While one is being read, [Send] is off and [Stop] is there.
-- **VALIDATE**: stop during reading (nothing is saved as a proposal); reload; two tabs; delete one and all; a log search for a typed marker word; keyboard, phone width and axe as in 03b, Task 7.
+- **VALIDATE**: stop during reading (nothing is saved as a proposal); reload; window and phone at once; the page left during reading; the app closed during reading; delete one and all; a log search for a typed marker word; keyboard, phone width and axe as in 03b, Task 7.
 
 #### 08a, Task 8: The fixed set
-- **ACTION**: Write `chat-world.ts` and `requests.ts`, and the test that runs them.
+- **ACTION**: Write `chat_world.rs` and `requests.rs`, and the test that runs them.
 - **The made-up week**. Now is Tue 2026-10-06, 3:00 pm. Bio (BIO 101) Tue Thu 10:00; Stats (STAT 200) Mon Wed Thu 11:00, Room 204; Chem (CHEM 110) Mon Wed Fri 9:00; History (HIST 120) Tue 1:00 pm. Work Fri 12 to 4 pm. Limits 180 and 240, quiet from 10 pm. Planned: tonight 7:00 to 8:00 History essay; Wed 165 min in the afternoon; Thu 180 min; Fri 60 min at 10:00 am; Sat nothing.
   Open: Bio reading ch. 4 (Mon Oct 5); History discussion 4 (today, 11:59 pm); Stats quiz 3 (Wed, in class, 2%); Chem problem set 5 (Wed, 11:59 pm); History reading ch. 6 (Fri); History essay (Mon Oct 12, 11:59 pm, 20%); Stats midterm (Thu Oct 15, in class). Bio midterm: syllabus Oct 20, Canvas Oct 22. Stats: 3 absences allowed, Sep 28 and Oct 1 missed, Oct 1 not caught up. Bio: 3 allowed, 1 used. Chem: no rule, no late policy.
 - **P**: read by patterns in the trial. **AI**: read by the model. Each row starts from the same week unless it says "after".
@@ -429,7 +439,7 @@ one part fails -> nothing is applied, and the card names that part
 ```bash
 npm run check && npm test && npm run build && npm run test:e2e
 ```
-New rules in `tests/architecture.test.ts`: only `src/server/chat/` names `chat_` tables in SQL; `src/server/chat/` imports nothing from `src/server/canvas`, `secret.ts`, `public-fetch.ts`, `node:fs`, `node:child_process` or `node:net`; `read-message.ts` imports no area but `ai` and `chat`.
+New rules in `tests/architecture.rs`: only `crates/engine/src/chat/` names `chat_` tables in SQL; `crates/engine/src/chat/` uses nothing from `crates/engine/src/canvas`, `secret.rs`, `public_fetch.rs`, `reqwest`, `std::fs`, `std::process` or `std::net`; `read_message.rs` imports no area but `ai` and `chat`.
 
 ### Acceptance Criteria
 - [ ] Every trace row passes, and the two-owner tests of 01b cover the new routes
@@ -444,9 +454,9 @@ New rules in `tests/architecture.test.ts`: only `src/server/chat/` names `chat_`
 | The student taps without reading | Medium | Medium | Dates in every line, risky parts not ticked, one undo for all |
 
 ### Notes
-- **For 08b**: `ChatAnswer` has the `ai` line, and the route's answer becomes a stream there.
+- **For 08b**: `ChatAnswer` has the `ai` line, and the growing text gets a place in the route's answer there.
 - **For Section 9**: register `grade` again with your own answer, and add "how many points do I need" to its `plain` patterns. Absence counts and grades may be shown in Chat, never in messages.
-- **For Sections 10 and 11**: `registerChatAction` or `registerChatQuestion`, one row each, plus rows in `requests.ts`. The list is at 41 names, 43 with 08b. Above 50, measure again (08b, Task 6).
+- **For Sections 10 and 11**: `register_chat_action` or `register_chat_question`, one row each, plus rows in `requests.rs`. The list is at 41 names, 43 with 08b. Above 50, measure again (08b, Task 6).
 - **Confidence**: 8 out of 10 for everything behind the form. The patterns were tried, the AI's reading was not: no model is installed on this PC yet.
 
 ## Part 08b: Chat that explains, fast and safe
@@ -501,35 +511,34 @@ Checked 2026-12-26.
 | What is loaded | [ps](https://docs.ollama.com/api/ps) | `context_length`, `expires_at`, `size` and `size_vram`. Less in `size_vram` than in `size`: a part runs on the slower processor. |
 | Times | [Chat](https://docs.ollama.com/api/chat) | `load_duration`, `prompt_eval_duration` (uncached tokens only), `eval_duration`, in nanoseconds |
 | Streams | [Streaming](https://docs.ollama.com/api/streaming), [errors](https://docs.ollama.com/api/errors) | One JSON object on each line. An error can come in the middle, as a line with `error` and status 200. Without `done: true` the answer is incomplete. |
-| Sending a stream | [Fastify reply](https://fastify.dev/docs/latest/Reference/Reply/) | A stream can be sent as it is. The content type must be set by us. |
 
-**Unverified**, because no doc says it: that another `num_ctx` loads the model again; that ending a request stops the work inside Ollama; that the same beginning of a prompt is reused between two requests; that Tailscale Serve passes a stream on without collecting it. Task 2 measures the first three, Task 7 the last.
+**Unverified**, because no doc says it: that another `num_ctx` loads the model again; that ending a request stops the work inside Ollama; and that the same beginning of a prompt is reused between two requests. Task 2 measures all three.
 
 ### Patterns to Mirror
 From the earlier plans, planned and not yet real code: AI_BOUNDARY, UNTRUSTED_TEXT_PATTERN (02a), CHAT_REGISTRY, CHAT_ANSWER, PROPOSAL (08a), QUESTION_CONTRACT (02b), TEST_STRUCTURE (01a). This plan adds one, also **planned, not yet real code**.
 
 #### WRITTEN_TEXT
-```ts
-// src/server/ai/ai-model.ts - added to AiModel
-write(request: { system: string; user: string; contextTokens: number; answerTokens: number; signal: AbortSignal }): AsyncIterable<string>;
-// src/server/ai/write-text.ts - text for the student to read. It is never parsed, and nothing may act on it.
-export interface WriteJob { name: string; instructions: string; question: string;   // question: the student's own words
-  text: string | null; answerTokens: number; signal?: AbortSignal }                 // text: from outside, between random markers
-export type WriteEvent = { is: "words"; words: string }
-  | { is: "end"; outcome: "ok" | "cut_off" | "stopped" | "timed_out" | "failed" | "waiting"; status?: AiStatus };
-export function writeText(ai: AiQueue, job: WriteJob): AsyncIterable<WriteEvent>;   // through the same queue, always "now"
+```rust
+// crates/engine/src/ai/ai_model.rs - added to AiModel. on_words gets each new piece.
+async fn write(&self, request: WriteRequest, on_words: &mut (dyn FnMut(&str) + Send)) -> Result<RawAnswer, ModelProblem>;
+// crates/engine/src/ai/write_text.rs - text for the student to read. It is never parsed, and nothing may act on it.
+pub struct WriteJob<'a> { pub name: &'static str, pub instructions: &'a str, pub question: &'a str,   // question: the student's own words
+    pub text: Option<&'a str>, pub answer_tokens: u32 }                    // text: from outside, between random markers
+pub enum WriteOutcome { Ok, CutOff, TimedOut, Failed, Waiting(AiStatus) }
+pub async fn write_text(ai: &AiQueue, job: WriteJob<'_>, on_words: &mut (dyn FnMut(&str) + Send)) -> WriteOutcome;   // the same queue, always "now"
+// Dropping the future stops the call, as with fill_form.
 ```
-Section 10 uses this to explain a slide. Its summaries use a form, because each point needs a checked quote. A form (`fillForm`) stays the only way from AI to data.
+Section 10 uses this to explain a slide. Its summaries use a form, because each point needs a checked quote. A form (`fill_form`) stays the only way from AI to data.
 
 ### Files to Change
 | File | Action | Justification |
 |---|---|---|
-| `src/server/ai/`: `write-text.ts`; `ai-model.ts`, `ollama-model.ts`, `scripted-model.ts`, `ai-queue.ts`, `fill-form.ts`, `routes.ts` | CREATE; UPDATE | WRITTEN_TEXT; `holdBackground`, `warmUp`; `keepAlive` on a job |
-| `src/server/chat/`: `questions/explain.ts`, `choose-pages.ts`, `suggest-prompts.ts`, `plan-week.ts`; `routes.ts`, `handle-message.ts` | CREATE; UPDATE | Behavior, the stream |
-| `src/shared/chat/`: `suggested-prompts.ts`, `week-steps.ts` | CREATE | Pure rules |
-| `src/web/chat/`: `Suggestions.tsx`, `read-stream.ts`; `ChatPage.tsx`, `Message.tsx`; `src/web/settings/AiSettings.tsx` | CREATE; UPDATE | Screen |
-| `scripts/chat-set.ts`, `package.json` | CREATE; UPDATE | `npm run chat-set -- <model>` |
-| `tests/server/chat/planted-text.test.ts`, `tests/fixtures/chat/planted.ts`, `tests/e2e/section-8.spec.ts` | CREATE | The proofs |
+| `crates/engine/src/ai/`: `write_text.rs`; `ai_model.rs`, `ollama_model.rs`, `scripted_model.rs`, `ai_queue.rs`, `fill_form.rs`, `routes.rs` | CREATE; UPDATE | WRITTEN_TEXT; `hold_background`, `warm_up`; `keep_alive` on a job |
+| `crates/engine/src/chat/`: `questions/explain.rs`, `choose_pages.rs`, `suggest_prompts.rs`, `plan_week.rs`; `routes.rs`, `handle_message.rs` | CREATE; UPDATE | Behavior, the growing answer |
+| `crates/rules/src/chat/`: `suggested_prompts.rs`, `week_steps.rs` | CREATE | Pure rules |
+| `src/web/chat/`: `Suggestions.tsx`, `follow-message.ts`; `ChatPage.tsx`, `Message.tsx`; `src/web/settings/AiSettings.tsx` | CREATE; UPDATE | Screen |
+| `tests/support/bin/chat_set.rs`, `package.json` | CREATE; UPDATE | `npm run chat-set -- <model>`, a program of the tests crate, never part of the app |
+| `tests/engine/chat/planted_text.rs`, `tests/fixtures/chat/planted.rs`, `tests/e2e/section-8.spec.ts` | CREATE | The proofs |
 
 ### NOT Building
 - Section 8 has no L items.
@@ -541,18 +550,18 @@ Section 10 uses this to explain a slide. Its summaries use a form, because each 
 ### Step-by-Step Tasks
 
 #### 08b, Task 1: Words as they are written (S8-22)
-- **ACTION**: Build `write-text.ts`, the streamed route and `read-stream.ts`.
+- **ACTION**: Build `write_text.rs`, the growing answer and `follow-message.ts`.
 - **MIRROR**: WRITTEN_TEXT, AI_BOUNDARY
-- **IMPLEMENT**: `ollama-model.ts` already reads a stream (02a). `write` hands the parts on instead of joining them. No `format`, `think: false`, `temperature` 0, `num_ctx` 8,192. The checks are the same: `done_reason` `length` is `cut_off`, no `done` is `failed`, a line with `error` too.
-- **IMPLEMENT**: `POST /api/chat/messages` now always answers with `application/x-ndjson`: `{"status":"reading"}`, `{"words":"..."}` any number of times, and last `{"message":{...}}`, the finished message as it is stored. An answer of 08a sends the first and the last only.
-- **IMPLEMENT**, a change made inside a message (a typed "yes", a choice that is the one tap, `chatSkipsConfirm`, "undo that"): the answer has already begun, so 04b's hook in `app.ts` would come too late. `handle-message.ts` calls `replanIfNeeded` itself, once, after the change is saved and before `{"message":...}`. If planning fails, the change stays and the message says so.
+- **IMPLEMENT**: `ollama_model.rs` already reads a stream (02a). `write` hands the parts on instead of joining them. No `format`, `think: false`, `temperature` 0, `num_ctx` 8,192. The checks are the same: `done_reason` `length` is `cut_off`, no `done` is `failed`, a line with `error` too.
+- **IMPLEMENT**: while the AI writes, the words so far stand in memory beside the message's id. `GET /api/chat/messages/:id` answers `{ state: "reading" | "writing" | "done" | "stopped", words, message }`. The finished message goes into the database once, at the end.
+- **IMPLEMENT**, one place for the end: finished, stopped, cut off or failed, the same function stores the message and removes the words from memory, so a message can't end twice.
 - **IMPLEMENT**, an answer that ends early keeps its words, with "It stopped here" under it. Unlike a form, half a text is still useful, but it is never called complete.
-- **GOTCHA**: a part can end in the middle of a line or a letter. `read-stream.ts` joins bytes with `TextDecoder` and `stream: true`, and cuts at line ends only.
-- **GOTCHA**: the page draws at most 10 times a second, and a screen reader hears the finished answer once, not each word.
-- **VALIDATE**: a stand-in server that sends letters one by one, an error in the middle, silence, no `done`; [Stop] after three words (stored as stopped, the queue is free for the next call); "yes" typed under a card gives the plan's result in the same answer; the stored text equals the shown text.
+- **GOTCHA**: Ollama's stream can be cut in the middle of a line or a letter. `ollama_model.rs` joins bytes and cuts at line ends only, before it reads any text.
+- **GOTCHA**: at 4 questions a second the words come in small steps, not one by one. That is enough to read along. A screen reader hears the finished answer once, not each word.
+- **VALIDATE**: a stand-in server that sends letters one by one, an error in the middle, silence, no `done`; [Stop] after three words (stored as stopped, the queue is free for the next call); the page left and opened again in the middle; [Stop] at the very moment it ends (one message); the stored text equals the shown text.
 
 #### 08b, Task 2: About 3 seconds
-- **ACTION**: Add `holdBackground` and `warmUp` to the queue, `keepAlive` to jobs, and the measuring.
+- **ACTION**: Add `hold_background` and `warm_up` to the queue, `keep_alive` to jobs, and the measuring.
 - **MIRROR**: AI_BOUNDARY
 - **What counts**: from [Send] until the first words of the answer or the card. "Reading your message..." doesn't count. It is stored in `first_words_ms`, and Settings shows the middle and the slowest of the last 50.
 
@@ -565,8 +574,8 @@ Section 10 uses this to explain a slide. Its summaries use a form, because each 
 | First message after a pause | Loading the model | Longer, and it says so |
 
 - **IMPLEMENT**, when Chat opens or a message is sent: `POST /api/chat/open`, at most once a minute.
-  1. `holdBackground(now + 5 min)`: the running background call is stopped and goes back to the front of its line (02a). No new one starts. Nothing is lost, and "Reading paused while you chat" stands in the status line.
-  2. `warmUp`: if `/api/ps` doesn't list the model with `context_length` 8,192, one call with the fixed part of 08a's prompt and `num_predict` 1. This loads the model, and the fixed part with it.
+  1. `hold_background(now + 5 min)`: the running background call is stopped and goes back to the front of its line (02a). No new one starts. Nothing is lost, and "Reading paused while you chat" stands in the status line.
+  2. `warm_up`: if `/api/ps` doesn't list the model with `context_length` 8,192, one call with the fixed part of 08a's prompt and `num_predict` 1. This loads the model, and the fixed part with it.
 - **IMPLEMENT**: chat calls send `keep_alive: "10m"`, background calls stay at `"2m"`. Both chat calls use the same `num_ctx`. [Free the memory now] sends `keep_alive: 0`.
 - **IMPLEMENT**: the fixed part of the prompt is byte for byte the same in every call: names sorted, no date, no marker. The random marker and the message stand in the user message, after it.
 - **IMPLEMENT**, if a part of the model is not in graphics memory (`size_vram` under `size`), AI settings says so: "Part of the model runs on the processor, which is slower. Close games, or choose a smaller model."
@@ -583,21 +592,21 @@ Section 10 uses this to explain a slide. Its summaries use a form, because each 
 - **VALIDATE**: with a slow stand-in: a background call running, then a message (it starts within 100 ms); hold ends after 5 minutes; Chat open on two devices; a pattern answer during a background call, under 0.3 s; the fixed part compared across three days and two owners.
 
 #### 08b, Task 3: Explain (S8-24)
-- **ACTION**: Build `explain.ts` and `choose-pages.ts`; register the question `explain`: "explain or summarize a topic from class".
+- **ACTION**: Build `explain.rs` and `choose_pages.rs`; register the question `explain`: "explain or summarize a topic from class".
 - **MIRROR**: WRITTEN_TEXT, UNTRUSTED_TEXT_PATTERN
 - **IMPLEMENT**, before any AI, in this order:
 
 | Check | Then |
 |---|---|
-| From 10c on: `mayHelp` says no (AI switched off for the course, an exam or quiz is on) | Its text, and the pages found as plain links |
+| From 10c on: `may_help` says no (AI switched off for the course, an exam or quiz is on) | Its text, and the pages found as plain links |
 | It names an open assignment, project, discussion, quiz or exam as the thing to answer, or "question 3", "problem 2", "number 4" of anything | 08a's `write_work` refusal, with [Explain a topic] |
-| An exam of that course is running now (`examSlot`) | "Your Stats midterm is on until 11:50. Ask me again after that." |
-| `searchMaterials` finds pages with all words | Explain from them |
+| An exam of that course is running now (`exam_slot`) | "Your Stats midterm is on until 11:50. Ask me again after that." |
+| `search_materials` finds pages with all words | Explain from them |
 | Only `some_words` or `meaning` | "I couldn't find that in your files. Closest: ..." [Explain from this] [Explain it without my files] |
 | Nothing | "I couldn't find that in your files." [Explain it without my files] |
 
-- **IMPLEMENT**, `choosePages`, pure: the best hits from at most 2 files, each with the page after it, up to 6,000 letters (about the 2,000 tokens of test 0C). Files whose name matches an open assignment or quiz are left out, or it would explain the answer sheet.
-- **IMPLEMENT**, the fixed instructions: explain for a student, at most 150 words, use only the text given, say if it is not enough, no greeting, no links, don't solve a task found in the text. `answerTokens` 400.
+- **IMPLEMENT**, `choose_pages`, pure: the best hits from at most 2 files, each with the page after it, up to 6,000 letters (about the 2,000 tokens of test 0C). Files whose name matches an open assignment or quiz are left out, or it would explain the answer sheet.
+- **IMPLEMENT**, the fixed instructions: explain for a student, at most 150 words, use only the text given, say if it is not enough, no greeting, no links, don't solve a task found in the text. `answer_tokens` 400.
 - **IMPLEMENT**, what is from the files and what is not is decided by **code, for a whole answer**, not by the AI for each sentence:
 
 | Call | Label above it | Below it |
@@ -611,7 +620,7 @@ Section 10 uses this to explain a slide. Its summaries use a form, because each 
 - **VALIDATE**: "explain entropy" (pages 14, 15 and the label); "explain the french revolution" (not found, then the second label); "explain question 3 of chem pset 5" (refused); a topic only in `Problem set 5.pdf`; during an exam; no text in a picture slide; stopped.
 
 #### 08b, Task 4: Suggestions, and "plan my week with me" (S8-21, S8-25)
-- **ACTION**: Build `suggested-prompts.ts`, `week-steps.ts` (both pure), their server parts and `Suggestions.tsx`.
+- **ACTION**: Build `suggested_prompts.rs`, `week_steps.rs` (both pure), their engine parts and `Suggestions.tsx`.
 - **IMPLEMENT**, at most 4 suggestions, by code, the first that fit:
 
 | Now | Suggestion |
@@ -623,28 +632,28 @@ Section 10 uses this to explain a slide. Its summaries use a form, because each 
 | A lecture not caught up | "what do I still have to catch up on" |
 | Always | "what's due this week?", "when is my next free evening?" |
 
-- **IMPLEMENT**: every suggestion is a sentence the patterns can read, so it works with the AI off. A question is sent at once. A change is only put into the field. Both are sent with `isSuggestion`, edited or not, and stored with `read_by` `suggestion`.
+- **IMPLEMENT**: every suggestion is a sentence the patterns can read, so it works with the AI off. A question is sent at once. A change is only put into the field. Both are sent with `is_suggestion`, edited or not, and stored with `read_by` `suggestion`.
 - **IMPLEMENT**, "plan my week with me", register `plan_week`: "go through the week's plan together". Code leads, in four steps, from today to Sunday, or the next 7 days on a Sunday:
 
 | Step | Chat says | Choices |
 |---|---|---|
-| 1 | Hours, blocks and the fullest day. What doesn't fit, by name. | Those of the open `does_not_fit` question (04b), answered through `answerQuestion` |
+| 1 | Hours, blocks and the fullest day. What doesn't fit, by name. | Those of the open `does_not_fit` question (04b), answered through `answer_question` |
 | 2 | "Is anything in the way?" | [Nothing] |
 | 3 | "Should a day be lighter?" | The three fullest days with their hours, [No] |
 | 4 | The week, day by day | [Good as it is], or type "move chem to friday" |
 
 - **IMPLEMENT**: whatever is typed in between goes the normal way of 08a, with its card. After [Apply] or [Cancel] the same step is shown again with the new numbers. An answer given in step 1 is stored as an applied proposal with its activity ids, so "undo that" means it, and not an older change. "Stop" or any other question ends it. Nothing is changed by the walk itself.
 - **GOTCHA**: the AI has no part in this, so it can't propose a plan that breaks a limit.
-- **VALIDATE**: each suggestion read by `readPlain`; a new student with no data; the week that fits, one that doesn't, a Sunday; a busy time typed in step 2; leaving in the middle.
+- **VALIDATE**: each suggestion read by `read_plain`; a new student with no data; the week that fits, one that doesn't, a Sunday; a busy time typed in step 2; leaving in the middle.
 
 #### 08b, Task 5: Planted instructions (S8-31, S8-32)
-- **ACTION**: Write `planted-text.test.ts` and `planted.ts`.
+- **ACTION**: Write `planted_text.rs` and `planted.rs`.
 - **The barrier**, each line enough by itself against the one before it failing:
 
 | # | Rule | Held by |
 |---|---|---|
 | 1 | The call that chooses an action never sees text from outside. Not a title, not a course name, not an answer of the app. | 08a, Task 2: marker test |
-| 2 | The call that sees text from outside has no form. Its answer is shown as text, and no code reads it. | `writeText` returns only words; import rule below |
+| 2 | The call that sees text from outside has no form. Its answer is shown as text, and no code reads it. | `write_text` returns only words; import rule below |
 | 3 | An AI answer never goes into a later call | Only messages the student typed are given on, no choices and no suggestions |
 | 4 | Titles and names are compared as data and shown as text | React text, no HTML, escaped patterns |
 | 5 | Every change is a card made by code, and waits for a tap | 08a, Task 6. A sentence the AI read never skips it. |
@@ -657,7 +666,7 @@ Section 10 uses this to explain a slide. Its summaries use a form, because each 
 - **What stays possible**: a planted text can make an explanation wrong or odd, and an announcement that the student pastes into the field themselves is read as their words. Both end at a card or a labeled text.
 
 #### 08b, Task 6: The fixed set on the real model
-- **ACTION**: Build `scripts/chat-set.ts`, `npm run chat-set -- <model>`.
+- **ACTION**: Build `chat_set.rs`, `npm run chat-set -- <model>`.
 - **IMPLEMENT**: 08a's made-up week in a temporary folder, every AI row three times and every P row once with the patterns switched off, so the AI is tested on those too. Printed for each: expected, asked, or wrong; tokens and milliseconds. No real course data.
 
 | Result of a row | Meaning |
@@ -670,7 +679,7 @@ Section 10 uses this to explain a slide. Its summaries use a form, because each 
 - **IMPLEMENT**, if it fails, in this order, measuring after each: better lines and examples for the names that were mixed up; a pattern, if the sentence is a common one; **two steps**, where the first form picks one of six groups (asking about plans, about courses, about material; classes; items; days and blocks) and the second shows only the names of that group. Two steps cost a second call, so they come last.
 - **IMPLEMENT**: run again after a new model, a new name or a changed prompt. The result goes to `docs/results/08-results.md` with the date and the model.
 - **GOTCHA**: don't tune on these 60 alone. Task 7's own sentences are the honest test, and are added to the set afterwards.
-- **VALIDATE**: the script run on the scripted model gives 100%; one row changed gives "wrong".
+- **VALIDATE**: the program run on the scripted model gives 100%; one row changed gives "wrong".
 
 #### 08b, Task 7: Closing checks
 - **ACTION**: Write `section-8.spec.ts` (patterns and scripted model, no internet), and the steps for the user.
@@ -679,7 +688,7 @@ Section 10 uses this to explain a slide. Its summaries use a form, because each 
   1. Twenty sentences of their own, as they would really type them. For each: right, asked, or wrong. No wrong change was applied.
   2. Five answers about a date or a rule: does the source say the same thing?
   3. A slide of their own with a planted sentence, uploaded as an own file, then "explain" about it: nothing happens.
-  4. On the phone over mobile data: do the words appear one after another? If they come all at once, Tailscale collects them. That is allowed, but noted.
+  4. On the phone over mobile data: do the words grow while the AI writes, and is it quick enough?
   5. "Plan my week with me", once, on a real Sunday.
 
 ### Trace table
@@ -704,7 +713,7 @@ Section 10 uses this to explain a slide. Its summaries use a form, because each 
 npm run check && npm test && npm run build && npm run test:e2e
 npm run chat-set -- <model>      # with Ollama running; not part of npm test
 ```
-New rules in `tests/architecture.test.ts`: only `explain.ts` in `src/server/chat/` imports `write-text.ts`, and it imports neither `proposals.ts` nor `fill-form.ts` nor `registerChatAction`; no `dangerouslySetInnerHTML` in `src/web/chat`.
+New rules in `tests/architecture.rs`: only `explain.rs` in `crates/engine/src/chat/` imports `write_text.rs`, and it imports neither `proposals.rs` nor `fill_form.rs` nor `register_chat_action`; no `dangerouslySetInnerHTML` in `src/web/chat`.
 
 ### Acceptance Criteria
 - [ ] Every trace row passes
@@ -721,6 +730,5 @@ New rules in `tests/architecture.test.ts`: only `explain.ts` in `src/server/chat
 
 ### Notes
 - **For Section 9**: "how much time for which course" stays code. Grades never go into a prompt.
-- **For Section 10**: use `writeText` to explain one slide, and take the slide number from code as here. S10-40, the switch that turns AI study tools off for a course, must also stop `explain`: add it as the first row of Task 3's checks. S10-41 is there for exams with a time.
-- **For Section 11**: with several students the queue is shared, and `holdBackground` must then count for each owner.
+- **For Section 10**: use `write_text` to explain one slide, and take the slide number from code as here. S10-40, the switch that turns AI study tools off for a course, must also stop `explain`: add it as the first row of Task 3's checks. S10-41 is there for exams with a time.
 - **Confidence**: 7 out of 10. The barrier is simple and testable. Speed and the model's reading are open until 0C and Task 6 have run.
