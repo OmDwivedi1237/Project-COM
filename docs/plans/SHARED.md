@@ -11,6 +11,7 @@ Every plan in this folder follows this file. If a plan needs something different
 | Runtime | Node 26, for the app (Section 1 on). Section 0's scripts run on the installed 22.17. | Node 22 ends 2027-04-30. Node 26 is supported until 2029-04-30, and runs TypeScript directly. |
 | Shape | One package, one server process that serves both the API and the built web app | Smallest thing that also moves to a cloud server |
 | Web | React with Vite | Simple, no server framework needed |
+| Look | [DESIGN.md](../../DESIGN.md) and `src/web/core/styles.css`, shown in `docs/design/today.html` and `states.html`. Every screen uses and extends them. | One look for all sections, chosen and checked once |
 | Data | One SQLite database file plus one files folder, both under a single data folder set by configuration | Backup and moving are a copy |
 | AI | Ollama on the PC, behind one internal boundary | PRD part 9 |
 | Notifications / phone access | ntfy / Tailscale Serve, each behind one boundary, pending test 0D | PRD part 9 |
@@ -27,6 +28,7 @@ tests/             mirrors src, plus support/ (test app, fake Canvas), fixtures/
 ops/windows/       the only Windows-only code
 ops/server/        Section 11 only: the rented server
 experiments/       Section 0 only, throwaway
+docs/design/       the look, as two pages to open in a browser
 ```
 
 ## Rules for every plan
@@ -39,6 +41,7 @@ experiments/       Section 0 only, throwaway
 6. Each code file stays under 500 lines.
 7. No unneeded abstraction. The five boundaries in PRD part 9 are the only planned ones.
 8. Each task names its test. A section is finished only when its PRD "Done when" list is.
+9. Sketches in the plans show what is on a screen and in which order. DESIGN.md decides how it looks. New parts are added to `styles.css` and `states.html`, not to a style of their own.
 
 ## Plan format
 
@@ -294,6 +297,8 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 11 | Sessions in a `__Host-` cookie with `SameSite=Lax`, and a leave code for students whose school ended the login | Message links must open signed in. Export and deletion must work without Canvas. |
 | 11 | ntfy is replaced by web push on the server. `web-push` and `yazl` are added. | ntfy's limit is for one internet address, so for all students together. Encrypting and ZIP are no place for own code. |
 | 11 | Outside answers (school, Instructure, law, costs) are questions with an owner and evidence | Nothing is guessed, and an open one blocks its task |
+| All | The look was designed before Section 1, as real CSS with no framework: a transit timetable with one flat color for each course, and no gradients | The user wants it clean and modern, and not like a generated template |
+| All | Until the user installs Node 26, the project brings its own as the dev dependency `node@26` | Nothing is installed on the PC, and `npm run` uses it. Tried on 27 December 2026: 26.15.1, with `node:sqlite`. |
 | All | One plan file for each section. The former files 01a, 01b and so on are now parts inside it, with the same labels. | The user asked for it. Labels such as "05a, Task 8" still work. |
 
 ## Discrepancy log

@@ -14,7 +14,7 @@ Inside a part, "this plan" means that part, and "Task 3" means that part's Task 
 ### For part 01a
 | # | Decision | Default until you say otherwise |
 |---|---|---|
-| 1 | Install **Node 26** (the current long-term version). Node 22 stops getting security fixes on 30 April 2027, in the middle of this project. | The plan is written for Node 26. Nothing is installed without you: `winget install OpenJS.NodeJS.LTS`, then check `node -v`. |
+| 1 | Install **Node 26** (the current long-term version). Not needed to start: the project brings its own through `node@26`. The app that starts with your PC should use an installed one. Node 22 stops getting security fixes on 30 April 2027, in the middle of this project. | The plan is written for Node 26. Nothing is installed without you: `winget install OpenJS.NodeJS.LTS`, then check `node -v`. |
 | 2 | The old code must be gone first (Section 0, Task 3). | Task 1 waits for your OK. |
 | 3 | Turn on Windows **device encryption** (Settings, Privacy & security, Device encryption). The app's key file sits on this disk, so this is what protects it if the PC is stolen. | The app works without it, and Settings recommends it. |
 | 4 | Start before sign-in, using a startup task that stores no Windows password. | Yes, if test 0D-5 passed. See "What Section 0 decides". |
@@ -281,7 +281,8 @@ Settings from the environment, checked once in `config.ts`: `STUDY_HOME`, `STUDY
 | `src/server/main.ts`, `src/server/app.ts` | CREATE | Start, and build the app from parts |
 | `src/server/core/`: `config`, `secret`, `log`, `database`, `owner-db`, `migrations/0001-foundation.sql`, `secret-store`, `settings`, `activity`, `jobs`, `file-store`, `http`, `access-guard`, `routes` | CREATE | Foundation |
 | `src/server/backup/`: `backup.ts`, `restore.ts`, `export.ts`, `delete-all.ts`, `routes.ts`, `cli.ts` | CREATE | S1-32, S1-35, S1-36 |
-| `src/web/main.tsx`, `src/web/core/` (`AppShell.tsx`, `StatusLine.tsx`, `api.ts`, `use-api.ts`, `styles.css`), `src/web/settings/` | CREATE | Shell and Settings |
+| `src/web/main.tsx`, `src/web/core/` (`AppShell.tsx`, `StatusLine.tsx`, `api.ts`, `use-api.ts`), `src/web/settings/` | CREATE | Shell and Settings |
+| `src/web/core/styles.css`, `src/web/core/fonts/` | EXISTS, extend | The look, see [DESIGN.md](../../DESIGN.md) |
 | `ops/windows/install.ps1`, `ops/windows/uninstall.ps1` | CREATE | **The only Windows-only code in the project** |
 | `tests/` mirroring `src/`, `tests/support/make-test-app.ts`, `tests/architecture.test.ts`, `tests/e2e/` | CREATE | Tests |
 
@@ -353,7 +354,8 @@ Settings from the environment, checked once in `config.ts`: `STUDY_HOME`, `STUDY
 - **ACTION**: Build the shell, status line and Settings page.
 - **IMPLEMENT**: `useApi(path, schema)` loads, checks the answer, and returns `loading`, `data` or `error`. It refreshes when the page is shown again and every 60 seconds. `StatusLine` lists problems in words, with an icon and color as extras, in an `aria-live` area.
 - **IMPLEMENT**: `src/shared/time.ts` shows a moment in a given time zone, using `Intl`. Exactly midnight reads "Mon Oct 5, 12:00 am (midnight tonight)", dated to the evening it ends, never as the next morning.
-- **IMPLEMENT**: plain CSS with variables for color and spacing, light and dark. A "skip to content" link, visible focus, real buttons and labels, usable at 360 px wide.
+- **IMPLEMENT**: the look is `src/web/core/styles.css`, which already exists: plain CSS with variables for color and spacing, light and dark. The shell, status line (`.problem`), buttons and fields are in `docs/design/today.html` and `states.html`; build the React parts with the same markup and class names. Add only what Settings needs. A "skip to content" link, visible focus, real buttons and labels, usable at 320 px wide.
+- **GOTCHA**: the security policy of Task 6 blocks `style="..."` in HTML. React sets styles through the page's own script, which is allowed. Course colors use the `data-course` attribute.
 - **GOTCHA**: Node can't run `.tsx`, so tests of screens go through Playwright, and logic lives in `.ts` files.
 - **VALIDATE**: Playwright opens Settings with the keyboard only, at phone and desktop width. Unit tests for 11:59 pm, midnight, and a clock change.
 
@@ -676,7 +678,7 @@ stop at maxBytes while reading. Errors name the host only, never the path or que
 - **ACTION**: Build `suggest-courses.ts`, `courses.ts`, `ChooseCourses.tsx`.
 - **IMPLEMENT**: tick a course when the user is a student in it and today is inside its term, or the term starts within 60 days. Untick the rest, and show the reason in words: "ended in May", "no term dates, probably not a class", "you are not a student here". The user's choice always wins.
 - **IMPLEMENT**: active courses are listed first. Older ones load only when asked.
-- **IMPLEMENT**: the short name defaults to the course code. Eight colors with readable contrast, always next to the name.
+- **IMPLEMENT**: the short name defaults to the course code. The eight colors are the `data-course` values in `styles.css`, always next to the name.
 - **IMPLEMENT**: following, unfollowing and renaming go in the activity log with undo. Unfollowing stops the sync and keeps the data.
 - **GOTCHA**: Canvas does not say which courses give no credit. This is a guess from term dates, so the reason must be visible.
 - **VALIDATE**: unit tests for each reason, 200 old courses, an unpublished course, and undo.

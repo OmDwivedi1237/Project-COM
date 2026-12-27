@@ -1,4 +1,4 @@
-# PRD: Canvas Study Assistant (working title)
+# PRD: Project COM (name for now)
 
 Status: draft 2 for review, 2026-12-26. Requirements only, no code decisions beyond what keeps the product possible.
 
@@ -161,7 +161,7 @@ A bigger feature list makes the order more important, not less. Nothing from a l
 | **Activity** | What did the app do, and why? | 2 |
 | **Settings** | Connection, limits, quiet hours, how much it does alone, AI, backup | 1 |
 
-On the phone, Today, Calendar, Study and Chat are one tap away. All screens work with a keyboard and a screen reader, use readable contrast, and never rely on color alone.
+On the phone, Today, Calendar, Study and Chat are one tap away. All screens work with a keyboard and a screen reader, use readable contrast, and never rely on color alone. How they look is in [DESIGN.md](../DESIGN.md), and two pages in [docs/design](design/today.html) show it.
 
 ## 8. Defaults
 
@@ -282,7 +282,7 @@ We believe an assistant that finds everything, plans the week and handles missed
 - [ ] How many study hours a day is realistic, and what are the real quiet hours?
 - [ ] Which calendar does the user already use, if any? (Section 3)
 - [ ] Do any professors restrict AI study tools? (Section 10)
-- [ ] What should the app be called?
+- [ ] What should the app be called? "Project COM" for now.
 
 ## 15. Facts this relies on
 
