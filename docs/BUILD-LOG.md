@@ -4,6 +4,46 @@ What was built, how it was checked, and how to undo it. Newest first. The rules 
 
 To undo a whole entry, on a new branch from `develop`: `git revert -m 1 <merge commit>`.
 
+## Plans for one Tauri app, 27 December 2026
+
+**Branch** `docs/tauri-plans`, tag `tauri-plans`. Plans only, no app code. The owner decided that the app is one Tauri desktop app with everything inside it, and rejected the first look.
+
+> **Before Section 1 starts:** `.claude/build-rules.md` and `CLAUDE.md` still describe the web app (Node 26, "the look is settled"). Changing them needs the owner's yes. Until then they contradict the plans.
+
+**What changed**
+
+| Area | Files |
+|---|---|
+| Architecture | `docs/plans/SHARED.md`: decisions A1 to A12 with links, rules, folder layout, contracts, both logs. `docs/PRD.md`, mostly part 9. |
+| Plans | `docs/plans/01` to `11` rewritten for Rust and Tauri, `00` and `README.md` adjusted |
+| Requirements | `docs/prd/11-other-students.md`: S11-10, 11, 12, 22, 23 and 26, since each student now has the app on their own PC. `docs/prd/00-prove-the-risks.md`: the startup test. |
+
+Nothing was created or deleted except this entry. `experiments/`, `DESIGN.md`, `PRODUCT.md`, `docs/design/` and `src/web/core/` are untouched.
+
+**Checked**
+- Task numbers stay unique after the build rules' `sed`, each part is under 500 lines, no link or anchor is broken, no reference points to a task that doesn't exist, every M and S requirement has a trace row, every shared name exists in the plan that creates it. By script, all clean.
+- First review, of the architecture alone, before the plans were built on it: 2 blockers, 12 serious and 8 small findings. All fixed, except the one about the two rule files above.
+- Second review, of the whole set: 3 blockers, 6 serious and 16 small findings. The same reviewer checked the fixes: no blocker left, 3 serious and 6 small points, fixed as proposed and checked by script and by reading, not by a third review.
+- Both reviews ran on Opus. The strongest model asked for paid credits, and spending was not allowed.
+
+**Not checked**
+- Nothing was compiled. Part 01a, Task 1 is there to prove the shape first, and can still prove a choice wrong.
+- How virus scanners react to an unsigned program, how the installer closes an app that only lives in the tray, how well `ocrs` reads, whether Windows signs in by itself after an update, Playwright on the real window while the installed app runs.
+- Canvas documentation was not opened (Canvas policy, section 3(j)).
+
+**Decided for the owner**
+- All logic in Rust, TypeScript only draws. No helper program, no port for the window.
+- Data and backups in `%LOCALAPPDATA%\study-app-data`. Secrets in the Windows Credential Manager.
+- The phone uses the same screens through Tailscale. No separate phone app.
+- The app starts after signing in to Windows, not before.
+- While the look isn't approved, sections are built without their screens (SHARED, rule 12).
+- `jiff` 0.2 and not 1, because two other libraries don't know version 1 yet.
+- No server in Section 11. It depends on whether a school's Canvas can log in a program without a secret inside it.
+
+**Open for the owner**
+- Approve the changes to the two rule files, and the new look. The new `DESIGN.md` should say near its top "Approved by the owner", with the date.
+- Run `rustup update stable` once. Later, for the phone: Tailscale and ntfy. For the AI: Ollama.
+
 ## Design and build rules, 27 December 2026
 
 **Branch** `docs/design-system`, tag `design-system`. It also brings the PRD, the plans, the Section 0 scripts and the removal of the old app into `develop`: they were finished before, but only on this PC.

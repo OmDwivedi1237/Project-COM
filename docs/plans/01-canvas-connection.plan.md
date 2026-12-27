@@ -14,7 +14,7 @@ Inside a part, "this plan" means that part, and "Task 3" means that part's Task 
 ### For part 01a
 | # | Decision | Default until you say otherwise |
 |---|---|---|
-| 1 | **Before this section starts**: update Rust once with `rustup update stable`. The PC has 1.92, and Tauri's own plugins ask for 1.94. | None. Task 1 checks it and stops if it is older. Everything else that is needed was there on 27 December 2026 ([list](SHARED.md#what-the-pc-needs-to-build-it)). |
+| 1 | **Before this section starts**: update Rust once with `rustup update stable`. The PC has 1.92, and the libraries ask for 1.96. | None. Task 1 checks it and stops if it is older. Everything else that is needed was there on 27 December 2026 ([list](SHARED.md#what-the-pc-needs-to-build-it)). |
 | 2 | **The new look.** No screen is built until `DESIGN.md` is replaced and says that you approved it. | Tasks 1 to 7 and 9 to 11 are built without screens. Task 8 and the pages of the others wait ([rule 12](SHARED.md#rules-for-every-plan)). |
 | 3 | Install the finished app with its `-setup.exe`. It isn't signed, so Windows may warn you ([what you will see](SHARED.md#a10-installer-versions-and-updates)). | A chat builds the installer and never runs it. |
 | 4 | Start with Windows, after you sign in, hidden in the tray. | On in the installed app, with a switch in Settings. |
@@ -98,7 +98,7 @@ Checked 27 December 2026. The pages behind the decisions are linked in SHARED's 
 | `tauri` 2, `tauri-build`, plugins `single-instance`, `autostart`, `opener` | Window, tray, installer, one copy, start with Windows, the student's browser | The owner's choice, and the official plugins |
 | `axum`, `tower-http`, `tokio` | Routes, for window and phone | Can be called without a port. `tokio` is Tauri's runtime already. |
 | `rusqlite` with `bundled`; `serde_rusqlite` | Database; a row to a struct by column names | SQLite inside the program, full-text search included. The second one also turns [0 and 1 into `bool`](https://docs.rs/serde_rusqlite/latest/serde_rusqlite/). |
-| `serde`, `serde_json`, `ts-rs` with `jiff-impl` and `uuid-impl` | Data in and out, types for the web side | One struct gives the check, the JSON and the TypeScript type |
+| `serde`, `serde_json`, `ts-rs` with `jiff-impl` | Data in and out, types for the web side | One struct gives the check, the JSON and the TypeScript type |
 | `jiff`, **version 0.2, not 1** | Days, moments, time zones | Brings the zone list along on Windows. [`ts-rs` 12](https://crates.io/crates/ts-rs/12.0.1/dependencies) and [`schemars` 1](https://crates.io/crates/schemars/1.2.3/dependencies) know only 0.2. `rusqlite`'s own `jiff` feature wants 1.0 and stays off: moments are stored as text. |
 | `keyring-core`, `windows-native-keyring-store` | Secrets | Windows' own store. The second one only in `src-tauri`. |
 | `tracing`, `tracing-subscriber` | Logs | Takes our own output, which scrubs |
@@ -112,7 +112,7 @@ Not chosen: an ORM (plain SQL is short and visible), a data-fetching library, a 
 All of these are **planned, not yet real code**. Later plans cite them by heading.
 
 #### NAMING_CONVENTION
-Rust files, functions, fields, tables and columns are `snake_case`, tables singular, types `PascalCase`. React files are `PascalCase.tsx`, other web files `kebab-case.ts`. Functions start with a verb. JSON and generated types keep the Rust names ([Names in two languages](SHARED.md#names-in-two-languages)). Moments end in `_at` (`Timestamp`, UTC text `2026-10-06T03:59:00Z`), plain dates in `_on` (`Date`, `2026-10-06`), amounts carry a unit (`size_bytes`). `Id` is a type around a UUID text.
+Rust files, functions, fields, tables and columns are `snake_case`, tables singular, types `PascalCase`. React files are `PascalCase.tsx`, other web files `kebab-case.ts`. Functions start with a verb. JSON and generated types keep the Rust names ([Names in two languages](SHARED.md#names-in-two-languages)). Moments end in `_at` (`Timestamp`, UTC text `2026-10-06T03:59:00Z`), plain dates in `_on` (`Date`, `2026-10-06`), amounts carry a unit (`size_bytes`). `Id(String)` holds a UUID as text. New ones are made in the engine.
 
 #### ERROR_HANDLING
 ```rust
@@ -320,7 +320,7 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 
 | Command | Expected | If not, the owner runs |
 |---|---|---|
-| `rustc --version` | 1.94 or newer, `x86_64-pc-windows-msvc` in `rustup show` | `rustup update stable` |
+| `rustc --version` | 1.96 or newer, `x86_64-pc-windows-msvc` in `rustup show` | `rustup update stable` |
 | `"${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property displayName` | One line | `winget install Microsoft.VisualStudio.2022.BuildTools`, then tick "Desktop development with C++" |
 | `node --version` | 22.12 or newer | `winget install OpenJS.NodeJS.LTS` |
 | Free space on the disk of the repo | 15 GB | Make room |
@@ -785,7 +785,7 @@ finish: ok | partial (names what failed) | failed; then one activity entry per c
 | working | Otherwise |
 
 - Always with the last successful sync. Old data stays visible in every state.
-- **IMPLEMENT**: reminders at 7, 3 and 1 days. After a gap, only the nearest one is shown. Each is recorded in the activity log once and shown in the status line, with a link to the Canvas token page and to Replace token. **Until Section 5 exists, reminders appear only inside the app**, and the page says so.
+- **IMPLEMENT**: reminders at 7, 3 and 1 days. After a gap, only the nearest one is shown. Each is recorded in the activity log once and shown in the status line, with a link to the Canvas token page and, in the window only, to Replace token. **Until Section 5 exists, reminders appear only inside the app**, and the page says so.
 - **GOTCHA**: count days in the school's time zone, not in UTC.
 - **VALIDATE**: a table test of every state, each reminder day, a 5-day gap, and an official login (never "expiring").
 

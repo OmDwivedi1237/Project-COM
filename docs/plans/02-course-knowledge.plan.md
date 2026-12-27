@@ -554,7 +554,7 @@ pub struct QuestionInput {
                                          // path: opens this page of the app instead of answering. The page answers or withdraws it.
     pub relevant_on: Option<Date>,       // the soonest day it affects; used for order
     pub expires_on: Option<Date>,        // the last day an answer still matters. For Oct 12 or Oct 14 this is Oct 14.
-    pub evidence_hash: String,           // changes only when the facts behind the question change
+    pub evidence_hash: String,           // changes only when the facts behind the question change. SHA-256, made by the engine from a text of those facts
     pub is_private: bool,                // its words may not leave the PC in a kept copy: never `first_question` of /api/today (03b)
 }
 pub struct Question { pub input: QuestionInput, pub id: Id, pub asked_at: Timestamp, pub hidden_until: Option<Timestamp> }  // flat in JSON
@@ -885,7 +885,7 @@ pub struct CoverageLine {
     pub text: String, pub from: Vec<SourceLine>,
     pub fixes: Vec<Fix>,                  // Upload | AddDate | AddItems | RemindLater | DoesNotExist
     pub relevant_on: Option<Date>, pub expires_on: Option<Date>,
-    pub evidence_hash: String,            // from what the source says, not from what was found so far
+    pub evidence_text: String,            // from what the source says, not from what was found so far. The engine makes the question's evidence_hash from it
 }
 pub fn check_coverage(input: &CoverageInput) -> Vec<CoverageLine>;
 ```

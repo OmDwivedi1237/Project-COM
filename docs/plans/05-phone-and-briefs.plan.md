@@ -255,7 +255,7 @@ pub enum SendResult { Accepted, Refused, NotReached, Unknown }   // Unknown: it 
 - **IMPLEMENT**, when a text is replaced: when its facts changed; when its "as of" time is more than 6 hours older than it could be; and once in the last 15 minutes before it is due. Not after every sync, since each call counts against 250 a day.
 - **IMPLEMENT**, after waking or starting: do step 1, then wait until the first sync has finished, at most 10 minutes. **First look, then speak.** Then only things that are still valid are sent. Five days asleep: everything old is past `valid_until`, so nothing old goes out.
 - **IMPLEMENT**, failures: after `not_reached` the row is `unknown` too, since an older version may still wait at ntfy. It is tried again after 1, 2, 5 and then every 10 minutes while valid. `refused` (another 4xx) is a bug: shown in Settings, not repeated.
-- **IMPLEMENT**: after a start, waiting messages in our topic that no row knows are cancelled. **After a restore** the topic is still in Windows' store, but the outbox is as old as the backup. So everything with a `send_at` before `restored_at` (01a, Task 10) is written down as told and not sent. What waits at ntfy without a row is cancelled as above, and only things from then on are planned. After making a new topic, only things from then on are sent.
+- **IMPLEMENT**: after a start, waiting messages in our topic that no row knows are cancelled. **After a restore** the topic is still in Windows' store, but the outbox is as old as the backup. So everything with a `send_at` before `restored_at` (01a, Task 10) is written down as told and not sent. Every live row becomes `unknown`, so step 1 looks it up at ntfy and puts it again if it is gone. What the first sync after the restore finds new counts as told: `seen_task` is only filled (later also `has_score`, 09b), and candidates made from that sync are written down without sending. A missing message is better than a double one, and the app shows the thing anyway. After making a new topic, only things from then on are sent.
 
 **What is promised, and what is not:**
 
@@ -267,7 +267,7 @@ pub enum SendResult { Accepted, Refused, NotReached, Unknown }   // Unknown: it 
 | A message is withdrawn when it is no longer true | Only while the PC is on and ntfy can be reached, until 2 minutes before its time. So the wording must stay true by itself (Task 5). |
 | If it is not clear whether an old one arrived | It is not sent again. A missing message is better than a double one, and the app shows the thing anyway. |
 
-- **VALIDATE**: every row of the states table with the fake; the app is stopped before and after each call; the answer is lost; ntfy is away for an hour; a block moves, moves back, is done early (its message is cancelled); 5 days asleep; and the simulation from the promises table as a test: 300 runs in each setting but the last. The real ntfy also needs a moment to store a message, which the made-up one of the throwaway version did not copy. The fake of Task 4 does. A restore on the same PC, with a message told after the backup and one still waiting: nothing is told twice.
+- **VALIDATE**: every row of the states table with the fake; the app is stopped before and after each call; the answer is lost; ntfy is away for an hour; a block moves, moves back, is done early (its message is cancelled); 5 days asleep; and the simulation from the promises table as a test: 300 runs in each setting but the last. The real ntfy also needs a moment to store a message, which the made-up one of the throwaway version did not copy. The fake of Task 4 does. A restore on the same PC, with a reminder and a moved date told after the backup, one message still waiting, and one cancelled at ntfy since: nothing is told twice, and the cancelled one is put again if it is still valid.
 
 #### 05a, Task 4: The ntfy sender (S5-40, S5-42)
 - **ACTION**: Build `sender.rs`, `ntfy_sender.rs` and the fake.
@@ -309,9 +309,10 @@ pub enum SendResult { Accepted, Refused, NotReached, Unknown }   // Unknown: it 
 
 | Case | Text | Urgent |
 |---|---|---|
-| `expired`, `blocked` | "Canvas no longer accepts the login. Dates may be old. Make a new token in the app on your PC." Once for each time it stops. | `canvas_stopped` |
+| `expired` | "Canvas no longer accepts the login. Dates may be old. Make a new token in the app on your PC." Once for each time it stops. | `canvas_stopped` |
+| `blocked` | "Your school blocks the app's access to Canvas. Dates may be old. Tap to see what still works." Once for each time it stops. | `canvas_stopped` |
 | No good sync for 24 hours | "Canvas was last checked {Tue 6:10 pm}. Is your PC on?" `send_at` is the last good sync plus 24 hours, rounded up to the next full 6 hours. It always waits at ntfy, and every sync pushes it on. **So it also arrives when the PC is off**, which no program on the PC could do. | `canvas_stopped` |
-| `due_reminder`: 7, 3, 1 days | "Your Canvas token ends {Fri Oct 9}. Making a new one takes 2 minutes." | no |
+| `due_reminder`: 7, 3, 1 days | "Your Canvas token ends {Fri Oct 9}. Making a new one in the app on your PC takes 2 minutes." | no |
 
 - **IMPLEMENT**, `not_connected` by choice: only the 24-hour case, with the calendar link's last success.
 - **GOTCHA**: no text may contain a grade, points, a percentage, an absence count, a room, a professor's name, or a title of a personal event or busy time (03a). `write` gets only what `collect` put in `data`.

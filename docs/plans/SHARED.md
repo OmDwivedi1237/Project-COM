@@ -44,7 +44,7 @@ one program (Project COM)
 What this costs the owner: rules can't be changed without knowing a little Rust, or asking an AI to. To soften that, `crates/rules` uses plain functions and plain data, no traits, macros or lifetimes of its own unless the compiler demands one, and each rule stands beside a table of examples in words.
 
 - **Types** for the web side are generated from the Rust structs with [`ts-rs`](https://docs.rs/ts-rs/latest/ts_rs/), written by a test. So a changed field breaks the web build, and nobody writes a type twice.
-- **Purity is held by three checks, not by the compiler alone.** `crates/rules/Cargo.toml` lists only `serde`, `serde_json`, `ts-rs`, `jiff`, and later `schemars` and `unicode-normalization` (02a), `num-rational`, `num-bigint` and `num-traits` (09a). A plan that needs another one adds it here with a reason. `tests/architecture.rs` checks that list and refuses `std::fs`, `std::net`, `std::env` and `std::time`. And since `jiff` itself can read the clock, `crates/rules/clippy.toml` forbids `Timestamp::now`, `Zoned::now` and `TimeZone::system` (`disallowed-methods`), and `HashMap` and `HashSet` (`disallowed-types`), whose order differs from run to run: `BTreeMap` or a sorted list instead.
+- **Purity is held by three checks, not by the compiler alone.** `crates/rules/Cargo.toml` lists only `serde`, `serde_json`, `ts-rs`, `jiff`, and later `schemars` and `unicode-normalization` (02a), `num-rational`, `num-bigint` and `num-traits` (09a). A plan that needs another one adds it here with a reason. Hashes, new ids and the host of an address are made in the engine and passed in. `tests/architecture.rs` checks that list and refuses `std::fs`, `std::net`, `std::env` and `std::time`. And since `jiff` itself can read the clock, `crates/rules/clippy.toml` forbids `Timestamp::now`, `Zoned::now` and `TimeZone::system` (`disallowed-methods`), and `HashMap` and `HashSet` (`disallowed-types`), whose order differs from run to run: `BTreeMap` or a sorted list instead.
 - Whole numbers of 64 bits would become `bigint` in TypeScript, while `JSON.parse` gives numbers. So `.cargo/config.toml` sets [`TS_RS_LARGE_INT`](https://github.com/Aleph-Alpha/ts-rs) to `number`. None of our numbers comes near 2^53.
 
 ### A2. One interface for window and phone
@@ -56,7 +56,7 @@ The engine has one [`axum`](https://docs.rs/axum/latest/axum/) `Router` with the
 | Way in | The one Tauri command `api`, with the envelope below | HTTP to `127.0.0.1:8787`, through Tailscale Serve |
 | Who is it | `Caller::Window`, set by the command | `Caller::Phone`, set by the listener after the access guard |
 | Screens | The same React app. `callApi()` picks the way in with `isTauri()`, and gives back the same thing both ways. | The same files, sent by the listener |
-| Not allowed | - | Routes marked `pc_only`: Canvas token and [Disconnect], calendar links, choosing the second backup folder, restore, export, delete everything, [Save a copy], switching phone access, approving a login, start with Windows, opening addresses or folders on the PC. A plan that marks another route adds it here. |
+| Not allowed | - | Routes marked `pc_only`: Canvas token, [Disconnect] and official login (11a), calendar links, choosing the second backup folder, restore, export, delete everything, [Save a copy], switching phone access, approving a login, start with Windows, opening addresses or folders on the PC. A plan that marks another route adds it here. |
 
 - **The envelope.** A Tauri answer carries [only a body](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri/src/ipc/mod.rs), no status. So: *in*, the raw body, with method, path, `Content-Type` and `X-File-Name` as headers of the call, and no other header is passed on. *Out*, 4 bytes with the length of a small JSON head `{ status, content_type }`, that head, then the body as it is. `callApi()` unpacks it. It is defined once, in `src-tauri/src/api.rs` and `src/web/core/call-api.ts`, and tested with an error, a picture and an upload.
 - **Body limits**: 1 MB, and 25 MB for the routes named as uploads (02c, 06a). They are set in the router, because `axum` stops at [2 MB](https://github.com/tokio-rs/axum/blob/main/axum-core/src/extract/default_body_limit.rs) by itself. They hold for both ways in.
@@ -180,7 +180,7 @@ If one fails, the plan is corrected here first.
 |---|---|
 | Microsoft C++ Build Tools with "Desktop development with C++" | There: Build Tools 2022 with MSVC 14.44 and Windows SDK 10.0.22621 |
 | WebView2 runtime | There: 159 |
-| Rust, MSVC version | There: 1.92. The official Tauri plugins now ask for [1.94](https://github.com/tauri-apps/plugins-workspace). **The owner runs `rustup update stable` once, before Section 1 starts.** |
+| Rust, MSVC version | There: 1.92. Tauri's plugins ask for [1.94](https://github.com/tauri-apps/plugins-workspace), and `serde_rusqlite` for [1.96](https://crates.io/crates/serde_rusqlite/0.46.0). **The owner runs `rustup update stable` once, before Section 1 starts.** |
 | Node as a build tool | There: 22.17 |
 | Free disk | 29 GB. A Rust build folder can take 5 to 10 GB (estimate). `cargo clean` gives it back. |
 

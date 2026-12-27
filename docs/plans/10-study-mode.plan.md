@@ -198,7 +198,7 @@ pub fn pick_reviews(items: &[ReviewItem], today: Date, exams: &[ExamItems], max:
 - **ACTION**: Build `notes.rs` and `NoteBox.tsx`.
 - **IMPLEMENT**: `study_note`: `id` (made by the page), `course_id`, `meeting_id`, `task_id`, `block_id`, `text` (up to 20,000 letters), `created_at`, `updated_at`, `removed_at`. The block's lecture is filled in. Several lectures: the first, with a choice. No lecture: it belongs to the task.
 - **IMPLEMENT**: saved 1 second after the last key and when the page is left. "Saved" or "Not saved. Your PC can't be reached. [Try again]". The text stays in the field. Each save sends the `updated_at` it knows. If another device saved since: "This note was changed on another device. [Use mine] [Use the other]", with both shown.
-- **IMPLEMENT**: the lecture page (06b) shows its notes, and `LectureView` gets `typed_notes { id, text, updated_at }[]`. [Remove] has undo.
+- **IMPLEMENT**: the lecture page (06b) shows its notes, and `LectureView` gets `typed_notes: Vec<{ id, text, updated_at }>`. [Remove] has undo.
 - **GOTCHA**: a note is private text. It goes to no message, no AI prompt and not into `/api/today`.
 - **VALIDATE**: typing for 10 seconds gives few saves and the last text; two devices; PC not reachable; a cancelled class keeps its notes; the text `<script>` is shown as text.
 

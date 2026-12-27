@@ -120,7 +120,7 @@ pub trait ChatAction: Send + Sync {
     fn is_small(&self) -> bool;                                            // may skip the tap, if the student turned that on
 }
 pub enum Found<T> { Ready(T), Ask(Ask), Say(ChatAnswer) }
-pub struct Ask { pub text: String, pub choices: Vec<Choice> }              // { label, picks, is_whole_change }
+pub struct Ask { pub text: String, pub choices: Vec<ChatChoice> }          // { label, picks, is_whole_change }
 pub struct ChatContext { pub now: Timestamp, pub focus: Option<Focus>, pub picks: BTreeMap<String, String> }   // picks: what was chosen so far
 pub struct Focus { pub kind: FocusKind, pub ids: Vec<Id>, pub topic: Option<String> }   // Block | Task | Class | Course | Material: what "it" means
 ```

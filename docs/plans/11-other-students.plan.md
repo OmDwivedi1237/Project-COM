@@ -157,7 +157,7 @@ SETTINGS
 | Touchpoint | Behavior |
 |---|---|
 | The school ended it | "Your school no longer allows this app to read Canvas, since Oct 5. Nothing new arrives. Your data is on this PC. [Take my data] [Delete everything]" |
-| Canvas ended this login | "Canvas needs you to log in again. [Log in with Canvas]". All data stays. |
+| Canvas ended this login | "Canvas needs you to log in again. [Log in with Canvas]". On the phone: "Log in again in the app on your PC." All data stays. |
 | An update is ready | It is installed when the window is closed and nothing runs. Afterwards one line: "Updated to 1.4.1. What changed: ..." |
 | No contact for 14 days | "This version may be old. The app couldn't look for updates since Oct 5." |
 
@@ -248,6 +248,7 @@ app to Canvas                             code + verifier -> access and renewal 
 | The app itself is refused (client unknown or switched off) | blocked | "Your school's Canvas doesn't accept this app at the moment. [Known problems]" |
 | `schools.json` of a newer version says `Ended` | blocked | The sentence for "The school ended it" |
 
+- **IMPLEMENT**: the message for `expired` (05a, Task 5) then says "Log in to Canvas again in the app on your PC." The messages about a token's end date never apply here.
 - **IMPLEMENT**, when a school has ended: no more calls to it. Everything stays readable, with [Take my data] and [Delete everything] (01a). Calendar link and uploads are offered only if Q10 says yes.
 - **IMPLEMENT**, timing: `sync_timing.rs` adds a fixed number of minutes from 0 to 59, made once by chance for each installation, so that many PCs don't ask at the same moment. Q7 may ask for a longer pause than an hour; then `sync_minutes` can't go below it.
 - **GOTCHA**: a school's own maintenance can look like the end. That is why only a new version says "ended".
