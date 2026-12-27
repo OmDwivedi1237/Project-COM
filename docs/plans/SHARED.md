@@ -190,7 +190,8 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 0 | The GitHub repo is public, so real course data stays outside it, and docs use course aliases only | Ignore rules alone can be bypassed by mistake |
 | 0 | `experiments/` uses plain `.mjs` with no packages, an exception to "TypeScript everywhere" | Throwaway, nothing to install, deleted after Section 0 |
 | 0 | The test token is encrypted for the Windows account, and only the user runs scripts that touch Canvas, never an AI agent | PRD part 11, and Canvas policy section 3(j) |
-| 0 | 0A runs now with the user's own token, before the school replies | The user's decision, 26 December 2026. A "no" from the school still stops it. |
+| 0, 1 | The app is built first, against a fake Canvas. Test 0A runs with the user's own token once 01b is ready for it, without waiting for the school. | The user's decision, 26 December 2026. A "no" from the school still stops the real connection. |
+| 1 | Until the user installs Node 26, the code must run on the installed 22.17 too: `--experimental-strip-types`, no `Temporal` | Nothing is installed without the user, and building need not wait for it |
 | 0 | 0B and 0C come after 0A, and course files come through the token instead of being saved by hand | The user's decision. By hand stays the fallback for blocked files. |
 | 0 | First models to test: `qwen3.5:9b`, `qwen3.5:4b`, `gemma4:e4b`. No model is chosen until 0C has results. | Sizes suit the PC and its 33 GB of free disk |
 | 0 | Every Ollama call sets `num_ctx`, and treats a cut-off answer as an error | The default is 4k tokens on this PC, which cuts long syllabi |

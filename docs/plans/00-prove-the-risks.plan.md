@@ -24,7 +24,7 @@ As the student who will rely on this app, I want its five riskiest guesses teste
 | When | You | Scripts | Waits for the school? |
 |---|---|---|---|
 | First, 10 minutes | **0E**: send the message (Task 1) | - | Starts the wait |
-| Now | **0A** (Tasks 11, 12) | Canvas probe | No, you decided to go ahead |
+| Once part 01b is built | **0A** (Tasks 11, 12) | Canvas probe, ready | No, you decided to build first, then use your token |
 | After 0A | **0B** by hand, in Canvas (Task 5) | - | No |
 | Same week | **0D** at home (Tasks 9, 10) | Phone scripts | No |
 | After 0A | **0C**: course files through the token (Task 4), answer lists, then model runs (Tasks 6 to 8) | AI scripts | No |
@@ -382,7 +382,7 @@ Register-ScheduledTask -TaskName "canvas-phone-test" -Action $action -Principal 
 - **GOTCHA**: a sleeping PC can't show the page. That is expected, and is not a failure of test 3.
 
 ### Task 11: Make and store the token (0A)
-**May start now:** the user decided on 26 December 2026 to test with their own token. A "no" from the school (0E) still stops it.
+**Starts when part 01b is built:** the user decided on 26 December 2026 to build the app first, then test with their own token. A "no" from the school (0E) still stops it.
 
 **You do:**
 1. Run `powershell -ExecutionPolicy Bypass -File experiments\0a-save-token.ps1`. It asks for your Canvas address first, then waits for the token.
@@ -485,7 +485,7 @@ Run `node --test "experiments/*.test.mjs"` (expect: all pass), `node experiments
 ## Risks
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| Last semester's courses close before their files are read | High | Medium | Run 0A soon. Closed courses show as "closed", and the new semester is used instead. |
+| Last semester's courses close before their files are read | High | Medium | Closed courses show as "closed", and the new semester is used instead. |
 | Private data reaches the public repo | Medium | High | Data lives outside it, ignore rules, word check |
 | School never gives a clear answer | High | High | Two-week limit, then the user decides |
 | Small models miss something, and the rule allows no misses | High | High | "Uncertain" counts as found, larger model, then the user decides |
