@@ -144,7 +144,7 @@ pub fn search_materials(db: &OwnerDb, query: &str, course_id: Option<&Id>, limit
 | `crates/rules/src/materials/`: `material_kind.rs`, `recording_hosts.rs`, `search_words.rs`, `index_text.rs`, `download_order.rs` | CREATE | Pure rules |
 | `crates/engine/src/materials/`: `rebuild_materials.rs`, `library.rs`, `read_job.rs`, `disk_space.rs`, `search.rs`, `uploads.rs`, `routes.rs` | CREATE | Behavior |
 | `crates/engine/src/materials/meaning.rs`; `crates/engine/src/ai/embed_texts.rs` | CREATE | Task 8 only |
-| `crates/engine/src/app.rs`, `crates/engine/src/core/access_guard.rs`, `settings.rs` | UPDATE | Call after an import; the second upload route; `material_space_mb`, `search_by_meaning` |
+| `crates/engine/src/app.rs`, `crates/engine/src/core/`: `access_guard.rs`, `settings.rs`, `platform.rs`; `src-tauri/src/platform.rs` | UPDATE | Call after an import; the second upload route; `material_space_mb`, `search_by_meaning`; `free_bytes` |
 | `src/web/materials/`: `LibraryPage.tsx`, `CourseLibrary.tsx`, `SearchResults.tsx`, `MaterialPage.tsx`, `PdfPage.tsx`, `AddFile.tsx`; `src/web/settings/Storage.tsx` | CREATE | Screens |
 | `tests/fixtures/slides/`, `tests/engine/materials/`, `tests/rules/materials/` | CREATE | Made-up files, built by a script in the test |
 

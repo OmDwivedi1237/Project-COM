@@ -103,6 +103,8 @@ pub struct PlainPattern { pub r#do: &'static str, pub pattern: fn(&Pieces) -> St
 ```rust
 // crates/engine/src/chat/registry.rs - part of the Registry (01a). The core knows no action by name. Sections 9 to 11 add here and edit nothing.
 registry.register_chat_action(MissClass);        // the same name again replaces it
+// The actions have different Inputs, so the Registry can't hold them as they are: register_chat_action<A: ChatAction> wraps each one
+// in a struct of closures that take and give the input as JSON, which is also how a proposal is stored.
 registry.register_chat_question(GradeQuestion);  // (Section 9: "grade")
 pub struct Listed { pub name: &'static str, pub for_model: &'static str, pub plain: Vec<PlainPattern> }   // for_model: one line, at most 12 words
 pub trait ChatQuestion: Send + Sync {
@@ -125,6 +127,7 @@ pub struct Focus { pub kind: FocusKind, pub ids: Vec<Id>, pub topic: Option<Stri
 
 #### CHAT_ANSWER
 ```rust
+// crates/rules/src/chat/chat_types.rs, with Focus and Fact's SourceLine (02b)
 pub struct ChatAnswer { pub lines: Vec<AnswerLine>, pub links: Vec<AnswerLink>, pub focus: Option<Focus> }   // AnswerLink { label, path, url }
 pub enum AnswerLine {                                                      // in JSON with "is": "fact" and so on
     Fact { text: String, source: SourceLine, more_sources: Vec<SourceLine> },   // a date, rule or place. Without a source it does not compile.

@@ -101,7 +101,7 @@ Checked 2026-12-26. "Tried" means a throwaway call to ntfy.sh with a random topi
 | Delays on Android | [ntfy, phone](https://docs.ntfy.sh/subscribe/phone/) | Without "instant delivery" messages can come minutes or hours late |
 | iPhone | [Issue 1945](https://github.com/binwiederhier/ntfy/issues/1945), [issue 2379](https://github.com/binwiederhier/ntfy/issues/2379) | The iPhone app can't remove a delivered message. Cancelling may leave an empty row inside the ntfy app. **Confirm in 0D-2.** |
 
-No new library: `reqwest` is there since 01a.
+No new library: `reqwest` is there since 01b.
 
 ### Patterns to Mirror
 From the earlier plans, planned and not yet real code: REPOSITORY_PATTERN, JOB_PATTERN, LOGGING_PATTERN, SERVICE_AND_ROUTE_PATTERN, TEST_STRUCTURE (01a), QUESTION_CONTRACT (02b). This plan adds three, also **planned, not yet real code**.
@@ -255,7 +255,7 @@ pub enum SendResult { Accepted, Refused, NotReached, Unknown }   // Unknown: it 
 - **IMPLEMENT**, when a text is replaced: when its facts changed; when its "as of" time is more than 6 hours older than it could be; and once in the last 15 minutes before it is due. Not after every sync, since each call counts against 250 a day.
 - **IMPLEMENT**, after waking or starting: do step 1, then wait until the first sync has finished, at most 10 minutes. **First look, then speak.** Then only things that are still valid are sent. Five days asleep: everything old is past `valid_until`, so nothing old goes out.
 - **IMPLEMENT**, failures: after `not_reached` the row is `unknown` too, since an older version may still wait at ntfy. It is tried again after 1, 2, 5 and then every 10 minutes while valid. `refused` (another 4xx) is a bug: shown in Settings, not repeated.
-- **IMPLEMENT**: after a start, waiting messages in our topic that no row knows are cancelled. A restored backup has no topic (secrets are not in it), so a copy of the app can never send. After making a new topic, only things from then on are sent.
+- **IMPLEMENT**: after a start, waiting messages in our topic that no row knows are cancelled. **After a restore** the topic is still in Windows' store, but the outbox is as old as the backup. So everything with a `send_at` before `restored_at` (01a, Task 10) is written down as told and not sent. What waits at ntfy without a row is cancelled as above, and only things from then on are planned. After making a new topic, only things from then on are sent.
 
 **What is promised, and what is not:**
 
@@ -267,12 +267,12 @@ pub enum SendResult { Accepted, Refused, NotReached, Unknown }   // Unknown: it 
 | A message is withdrawn when it is no longer true | Only while the PC is on and ntfy can be reached, until 2 minutes before its time. So the wording must stay true by itself (Task 5). |
 | If it is not clear whether an old one arrived | It is not sent again. A missing message is better than a double one, and the app shows the thing anyway. |
 
-- **VALIDATE**: every row of the states table with the fake; the app is stopped before and after each call; the answer is lost; ntfy is away for an hour; a block moves, moves back, is done early (its message is cancelled); 5 days asleep; and the simulation from the promises table as a test: 300 runs in each setting but the last. The real ntfy also needs a moment to store a message, which the made-up one of the throwaway version did not copy. The fake of Task 4 does.
+- **VALIDATE**: every row of the states table with the fake; the app is stopped before and after each call; the answer is lost; ntfy is away for an hour; a block moves, moves back, is done early (its message is cancelled); 5 days asleep; and the simulation from the promises table as a test: 300 runs in each setting but the last. The real ntfy also needs a moment to store a message, which the made-up one of the throwaway version did not copy. The fake of Task 4 does. A restore on the same PC, with a message told after the backup and one still waiting: nothing is told twice.
 
 #### 05a, Task 4: The ntfy sender (S5-40, S5-42)
 - **ACTION**: Build `sender.rs`, `ntfy_sender.rs` and the fake.
 - **MIRROR**: SENDER, LOGGING_PATTERN
-- **IMPLEMENT**: the topic is 32 random hex characters (16 bytes from `getrandom`), kept with `save_secret`. Publishing is a JSON `POST` to the server's root, so the topic and text are in the body, not in the address: `topic`, `title`, `message`, `delay` (seconds since 1970; left out for "now"), `sequence_id`, `click`, `actions` (only `view`), `priority` 4 if urgent, else 3. Timeout 10 seconds.
+- **IMPLEMENT**: the topic is 32 random hex characters (`Uuid::new_v4().simple()`, 122 random bits), kept with `save_secret`. Publishing is a JSON `POST` to the server's root, so the topic and text are in the body, not in the address: `topic`, `title`, `message`, `delay` (seconds since 1970; left out for "now"), `sequence_id`, `click`, `actions` (only `view`), `priority` 4 if urgent, else 3. Timeout 10 seconds.
 - **IMPLEMENT**, results: 2xx is `accepted`; no connection could be made, or 429, is `not_reached`; another 4xx is `refused`; a timeout, a broken connection or 5xx is `unknown`.
 - **GOTCHA**: the topic is a password. The log gets the step and the status only. Errors from `reqwest` can contain the address, so they are scrubbed (01a).
 - **GOTCHA**: count our own calls. Over 150 in a day: only new messages and cancels, no refreshed texts. Settings shows the number.
@@ -309,7 +309,7 @@ pub enum SendResult { Accepted, Refused, NotReached, Unknown }   // Unknown: it 
 
 | Case | Text | Urgent |
 |---|---|---|
-| `expired`, `blocked` | "Canvas no longer accepts the login. Dates may be old. Tap to fix it." Once for each time it stops. | `canvas_stopped` |
+| `expired`, `blocked` | "Canvas no longer accepts the login. Dates may be old. Make a new token in the app on your PC." Once for each time it stops. | `canvas_stopped` |
 | No good sync for 24 hours | "Canvas was last checked {Tue 6:10 pm}. Is your PC on?" `send_at` is the last good sync plus 24 hours, rounded up to the next full 6 hours. It always waits at ntfy, and every sync pushes it on. **So it also arrives when the PC is off**, which no program on the PC could do. | `canvas_stopped` |
 | `due_reminder`: 7, 3, 1 days | "Your Canvas token ends {Fri Oct 9}. Making a new one takes 2 minutes." | no |
 
@@ -521,7 +521,7 @@ anything that changes data     network only, NEVER kept or queued   error "offli
 | `src/web/service-worker.ts`, `src/web/core/offline-rule.ts`, `vite.config.ts` | CREATE, UPDATE | OFFLINE_COPY, as a pure function and its thin user, on the web side because it runs on the phone without the PC. Registered only when the page was opened over HTTP, never in the PC window. Built to `/sw.js`, with the file list at `asset-list.json`. |
 | `crates/engine/src/core/http.rs`, `crates/engine/src/core/phone_listener.rs` | UPDATE | `Cache-Control`: `no-cache` for `/`, `/sw.js` and the manifest, one year for `/assets/*`, `no-store` for `/api/*`. The listener serves the web files that are built into the program. |
 | `crates/rules/src/study/`: `study_view.rs`, `later_times.rs`, `suggest_minutes.rs`; `crates/engine/src/study/`: `study_view.rs`, `routes.rs` | CREATE | The study screen. Section 10 builds on this area. |
-| `src/web/study/`: `StudyPage.tsx`, `StudyTimer.tsx`, `LaterMenu.tsx`; `src/web/core/`: `AppShell.tsx`, `api.ts`; `src/web/calendar/TodayPage.tsx`; `src/web/settings/PhoneSetup.tsx` | CREATE, UPDATE | Screens |
+| `src/web/study/`: `StudyPage.tsx`, `StudyTimer.tsx`, `LaterMenu.tsx`; `src/web/core/`: `AppShell.tsx`, `call-api.ts`; `src/web/calendar/TodayPage.tsx`; `src/web/settings/PhoneSetup.tsx` | CREATE, UPDATE | Screens |
 | `crates/engine/src/notify/kinds/block_start.rs`, `crates/engine/src/notify/routes.rs` | UPDATE | Links; `POST /api/messages/:id/opened` |
 | `tests/e2e/section-5.spec.ts` | CREATE | The week with a moving clock |
 
@@ -545,7 +545,7 @@ anything that changes data     network only, NEVER kept or queued   error "offli
 - **VALIDATE**: a Playwright check that the manifest and icons are complete; phone width; the guard tests of 01a with the phone address. By hand: installed on the user's phone, opened on wifi and mobile data.
 
 #### 05b, Task 2: When the PC can't be reached (S5-03, S5-04, S5-31)
-- **ACTION**: Build `offline-rule.ts`, the service worker, and the messages in `api.ts` and `TodayPage.tsx`.
+- **ACTION**: Build `offline-rule.ts`, the service worker, and the messages in `call-api.ts` and `TodayPage.tsx`.
 - **MIRROR**: OFFLINE_COPY, ERROR_HANDLING
 - **IMPLEMENT**: when it installs, it keeps `/` and every file named in `asset-list.json`. A new version takes over at the next opening, never in the middle of a page, and removes the older copies then.
 - **IMPLEMENT**: Today from the copy says "Can't reach your PC. Today as of 10:12 am." With a copy from an earlier day: "This is Monday's page", and no NEXT card, because "next" would be wrong. The page tries again every 60 seconds and when it is looked at again.
@@ -614,7 +614,7 @@ anything that changes data     network only, NEVER kept or queued   error "offli
 ### Trace table
 | PRD line | Task | Test |
 |---|---|---|
-| S5-01 any network, not public | 1, 6; 01a, 6 | Guard tests, access checks by hand |
+| S5-01 any network, not public | 1, 6; 01a, 7 | Guard tests, access checks by hand |
 | S5-02 home screen | 1 | Manifest check, by hand |
 | S5-03 PC off: say so, last Today with its age | 2 | Listener stopped |
 | S5-04 links straight to Canvas | 2, 3 | Offline links |

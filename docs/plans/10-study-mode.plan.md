@@ -185,7 +185,7 @@ pub fn pick_reviews(items: &[ReviewItem], today: Date, exams: &[ExamItems], max:
 #### 10a, Task 2: Everything on one screen (S10-01, "tap to studying in under 10 seconds")
 - **ACTION**: Build `StudyMaterial.tsx`. Extend `StudyView`.
 - **MIRROR**: STUDY_VIEW, LECTURE_VIEW
-- **IMPLEMENT**: `StudyView` gets `goal`, `timer { studied_seconds, paused_at, phase, next_phase_in_seconds }`, `material { material_id, from, to } | null`, `lectures { meeting_id, label }[]` and `notes`.
+- **IMPLEMENT**: `StudyView` gets `goal`, `timer { studied_seconds, paused_at, phase, next_phase_in_seconds }`, `material: Option<{ material_id, from, to }>`, `lectures: Vec<{ meeting_id, label }>` and `notes`.
 - The page only counts on from `studied_seconds`, and asks again when the phase ends, after a pause and when it is looked at again. It works out no phase by itself.
 - **IMPLEMENT**, `goal`: the block's `purpose`. With a slide range: "Go through slides 14 to 31".
 - **IMPLEMENT**, `material`, the first that fits: a confirmed file of the block's lecture that the app has read, its first slide in the range; the student's own notes file; else null. It is drawn by `MaterialPage` of 06a, not by a second viewer. A likely file stays a link with "Maybe".
@@ -249,7 +249,7 @@ pub fn pick_reviews(items: &[ReviewItem], today: Date, exams: &[ExamItems], max:
 - **Why not a work item**, as 04a's note suggested: ten minutes would need a shortest length of their own in every rule, and a fixed clock time that nobody needs. Reviews fit into any gap.
 - **GOTCHA**: numbers taken from the plan are then `review_minutes` too low. Whatever writes `day_limit` from them (04b: raise the limit, extra time; 08a: `raise_limit` from an offer) adds the minutes again, and the student only ever sees and types the whole limit. Otherwise "study 4 h 30 on Wed" would give 4 h 20, and the work still would not fit.
 - **GOTCHA**: lower `limit`, don't raise `used`. In the trial a raised `used` made every empty day look partly full, weekdays more than weekends, and moved homework to Saturday for no reason.
-- **IMPLEMENT**, Today: `reviews: { count, minutes } | null`, one line under the blocks. Not on a day with a limit of 0 (sick, away), and gone when today's are done. It is never NEXT, and there is no message for it. The words of the cards are not in `/api/today`.
+- **IMPLEMENT**, Today: `reviews: Option<{ count, minutes }>`, one line under the blocks. Not on a day with a limit of 0 (sick, away), and gone when today's are done. It is never NEXT, and there is no message for it. The words of the cards are not in `/api/today`.
 - **IMPLEMENT**, offline: `GET /api/study/reviews` becomes the second answer the phone keeps, by the rule for `/api/today`: from the network if there is one, else the kept one, marked with its time. The page asks for it whenever Today is loaded. Without the PC: "Can't reach your PC. You can read today's cards. Answers aren't saved." The two answer buttons are gone, only [Next] is there. The same cards are still due when the PC is back.
 - **GOTCHA**: 403 and [Forget this phone] delete this copy too. Notes and slides are never kept.
 - **GOTCHA**: with the PC off, the kept cards would still be open during an exam. The answer carries the times of today's exams for each course, and the page hides that course's cards then.
@@ -268,7 +268,7 @@ pub fn pick_reviews(items: &[ReviewItem], today: Date, exams: &[ExamItems], max:
 | S10-02 pause, extend, stop early | 1 | Timer numbers, extension |
 | S10-03 how did it go, what is left; planner uses it | 1 | Story: "more time" gives a new plan |
 | S10-04 note on the lecture | 3 | Lecture page shows it |
-| S10-05 (S) rhythms | 1 | `rhythmPhase` |
+| S10-05 (S) rhythms | 1 | `rhythm_phase` |
 | S10-21 cards by hand, editable | 4 | Form, edit. From terms: 10c. |
 | S10-22 missed sooner, known later | 5 | Both tables |
 | S10-23 about 10 minutes, inside the limit | 5, 6 | 20 cards, rule 2 of 04a |

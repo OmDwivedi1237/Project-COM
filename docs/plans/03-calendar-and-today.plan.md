@@ -79,7 +79,7 @@ PHONE, week (a list, no grid)       PHONE, month                   SEMESTER, bot
 |  Bio lecture CANCELLED     |      |  11:00 Stats, Room 204  |
 ```
 ```
-CLASS PANEL (side panel on desktop, full screen on phone)
+CLASS PANEL (opens from a class)
 Stats lecture, Thu Oct 8                                              [Close]
 11:00 - 12:15, Room 7        MOVED by you on Oct 2. Was Room 204.  [Put it back]
 From: syllabus, page 1: "TTh 11:00-12:15, Room 204"        [Open in Canvas]
@@ -113,7 +113,7 @@ Licences and dates from the npm registry, 2026-12-26.
 
 | Option | Facts | Verdict |
 |---|---|---|
-| **Our own week and month views** | About 5 small files: a CSS grid, a table and lists. No new package. | **Chosen** |
+| **Our own week and month views** | About 5 small files: a week, a month table and lists. No new package. | **Chosen** |
 | [FullCalendar 7](https://fullcalendar.io/license) | MIT (premium parts are not). [Accessibility page](https://fullcalendar.io/docs/accessibility): events can't be reached by keyboard unless switched on, and it says nothing about how the grid is read aloud. | The fallback, if our week grid takes more than two days |
 | `react-big-calendar` 1.20 | MIT, brings 15 packages, among them three for dates | No |
 | `@schedule-x/react` 4 | MIT, needs Preact, signals and a date polyfill | No |
@@ -148,7 +148,7 @@ CREATE TABLE meeting_change (         -- written only by the student's own actio
 ) STRICT;
 ```
 ```rust
-// crates/engine/src/calendar/meetings.rs - how every later section reads classes
+// functions: crates/engine/src/calendar/meetings.rs - how every later section reads classes. Types: crates/rules/src/calendar/class_meeting.rs
 pub struct ClassMeeting {
     pub id: Id, pub course_id: Id, pub entry_id: Option<Id>, pub occurrence_on: Date,
     pub kind: MeetingKind,                                             // Lecture | Lab | Discussion
@@ -181,7 +181,7 @@ Who announces what, their undo handlers included:
 | `school_days` | `school_days.rs` |
 | `settings` | the settings route, after saving `quiet_hours` or a setting of a later section that a plan depends on |
 
-The calendar answers `course` and `school_days` with `regenerate_meetings`. Section 4 listens to all of them. Registering the same name again replaces the handler, because a restore restarts the app inside the same process.
+The calendar answers `course` and `school_days` with `regenerate_meetings`. Section 4 listens to all of them. Registering the same name again replaces the handler, as everywhere in the Registry.
 
 #### CALENDAR_ITEM
 ```rust
@@ -201,7 +201,7 @@ pub fn list_calendar(db: &OwnerDb, days: &DayRange, now: Timestamp) -> Result<Ve
 
 #### TAKEN_TIME
 ```rust
-// crates/engine/src/calendar/taken_time.rs and crates/rules/src/calendar/free_slots.rs - the planner's view of a week
+// the planner's view of a week. list_taken: crates/engine/src/calendar/taken_time.rs. The types and free_slots: crates/rules/src/calendar/free_slots.rs
 pub struct Slot { pub starts_at: Timestamp, pub ends_at: Timestamp }                       // the end is not included
 pub struct TakenTime { pub slot: Slot, pub kind: TakenKind, pub title: String, pub r#ref: String }  // Class | Exam | Busy | Personal
 pub fn list_taken(db: &OwnerDb, range: &TimeRange) -> Result<Vec<TakenTime>>;
@@ -214,7 +214,7 @@ pub fn free_slots(range: &TimeRange, taken: &[Slot], quiet: &ClockRange, min_min
 |---|---|---|
 | `crates/engine/migrations/0006-calendar.sql` | CREATE | `class_meeting`, `meeting_change`, `school_day`, `busy_time`, `busy_skip`, `hidden_record` |
 | `crates/engine/src/core/changes.rs`, `crates/engine/src/core/settings.rs` | CREATE, UPDATE | CHANGE_SIGNAL; `quiet_hours` |
-| `crates/rules/src/calendar/`: `weekly_days.rs`, `plan_meetings.rs`, `exam_slot.rs`, `free_slots.rs`, `calendar_item.rs`, `layout_day.rs`, `semester_map.rs` | CREATE | Pure rules |
+| `crates/rules/src/calendar/`: `weekly_days.rs`, `plan_meetings.rs`, `exam_slot.rs`, `free_slots.rs`, `class_meeting.rs`, `calendar_item.rs`, `layout_day.rs`, `semester_map.rs` | CREATE | Pure rules |
 | `crates/engine/src/calendar/`: `meetings.rs`, `regenerate_meetings.rs`, `school_days.rs`, `busy_times.rs`, `taken_time.rs`, `list_calendar.rs`, `calendar_questions.rs`, `personal_calendar.rs` | CREATE | The timetable |
 | `crates/engine/src/calendar/`: `parse_calendar.rs`, `calendar_link.rs`, `routes.rs` | UPDATE | A range to expand, a second purpose |
 | `crates/engine/src/canvas/courses.rs`, `crates/engine/src/core/routes.rs` | UPDATE | Announce `course` and `settings` |
@@ -319,7 +319,7 @@ a dropped row the student had moved, with its real start in the future -> ask "m
 - **VALIDATE**: a row for each rule, an exam on a cancelled class day (rule 5), two courses with an exam at the same time.
 
 #### 03a, Task 5: Busy times (S3-22)
-- **ACTION**: Build `busy_times.rs` (`add_busy_time(db, input, now): string`, and change, skip, delete) and `BusyForm.tsx`.
+- **ACTION**: Build `busy_times.rs` (`add_busy_time(db, input, now) -> Result<Id>`, and change, skip, delete) and `BusyForm.tsx`.
 - **IMPLEMENT**: `busy_time`: `id`, `title`, `place`, and either `starts_at` and `ends_at`, or `weekdays`, `start_time`, `end_time`, `first_on`, `last_on`, `every_weeks`. A CHECK allows exactly one of the two. Repeating ones are worked out when read, with `weekly_days`; nothing hangs on a single one, so nothing is stored for it. `busy_skip` (`busy_id`, `on`) leaves out one day.
 - **IMPLEMENT**: "Change only this one" is a skip and a one-off in one transaction, with one undo. School breaks don't touch busy times: work goes on.
 - **VALIDATE**: work Tue and Thu 4 to 7 pm across Nov 1 (stays at 4 pm); a night shift over midnight; skip one; end a series; delete and undo; an end before the start is refused.
@@ -346,7 +346,7 @@ a dropped row the student had moved, with its real start in the future -> ask "m
 - **MIRROR**: CALENDAR_ITEM
 - **IMPLEMENT**: `list_calendar` puts each deadline under its `on` day, so 12:00 am Wednesday stands under Tuesday as "due at midnight tonight". While two dates disagree it stands under the earlier one, marked "two dates". Something that passes midnight is cut into one item per day. Items hidden, removed, or of courses not followed are left out. At most 62 days per request.
 - **IMPLEMENT**: `layout_day(items)`, pure, gives items that overlap a column each: sort by start, then longest first; use the first free column; a group shares its width. The grid shows 8 am to 8 pm, and stretches to fit earlier or later items.
-- **IMPLEMENT**, for screen readers: a week is seven sections with a heading ("Tuesday, October 6, today") and a list. The grid is only how CSS places those lists, so nothing is said twice. The month is a real `<table>`; each day is a button named "October 6, 2 due, 1 exam". Each item is a button whose name holds everything: "Stats lecture, 11:00 to 12:15, Room 204, moved".
+- **IMPLEMENT**, for screen readers: a week is seven sections with a heading ("Tuesday, October 6, today") and a list. However it is drawn, nothing is said twice. The month is a real `<table>`; each day is a button named "October 6, 2 due, 1 exam". Each item is a button whose name holds everything: "Stats lecture, 11:00 to 12:15, Room 204, moved".
 - **IMPLEMENT**, not by color alone: the course name is always written, kinds differ by a word, and marks are words. On a narrow screen the week is `DayList`.
 - **IMPLEMENT**: view, day and filters live in the address (`?view=week&on=2026-10-05&course=..&kind=exam`), so Back works and later messages can link to it. Filters are checkboxes. When one hides something, the page says "3 things hidden by filters. [Show all]".
 - **IMPLEMENT**: the panel is a `<dialog>`: focus goes in, Escape closes, focus returns to the item.
@@ -426,29 +426,22 @@ The app knows 80 items and has open questions on five course pages -> one screen
 
 ### UX Design
 ```
-PHONE, 360 px                              DESKTOP
-+--------------------------------+         +------------------------------------------------------+
-| Tuesday, Oct 6                 |         | Project COM      Today  Calendar  Needs you (1)  ... |
-| Synced 12 min ago              |         | Tuesday, Oct 6                     Synced 12 min ago |
-|                                |         | [ Add: "bio quiz friday"                    ] [Add]  |
-| NEXT                           |         +--------------------------------+---------------------+
-|  Stats lecture                 |         | NEXT                           | NEEDS YOU (1)       |
-|  11:00, Room 204   in 25 min   |         |  Stats lecture                 | Midterm 2: which    |
-|  [Open course]                 |         |  11:00, Room 204   in 25 min   | date is right?      |
-|                                |         |  [Open course]                 | [Mon Oct 12]        |
-| DUE TODAY                      |         +--------------------------------+ [Wed Oct 14]        |
-|  Chem problem set 4            |         | DUE TODAY                      | [Not now]           |
-|  tonight 11:59 pm              |         |  Chem PS 4   tonight 11:59 pm  | [See all]           |
-|  (!) NOT HANDED IN      [Done] |         |  (!) NOT HANDED IN  [Done]     +---------------------+
-| DUE TOMORROW                   |         | DUE TOMORROW                   | CLASSES TODAY       |
-|  History reading 3      [Done] |         |  History reading 3  [Done]     | 11:00 Stats, Rm 204 |
-| CLASSES TODAY                  |         +--------------------------------+---------------------+
-|  11:00  Stats, Room 204        |
-| NEEDS YOU (1)                  |         DONE                              PROBLEM
-|  Midterm 2: which date?     >  |         | NEXT                         |  | (!) Canvas login expired. |
-+--------------------------------+         |  You're done for today.      |  | Showing data from Tue     |
-| Today | Calendar | Needs(1) |+ |         |  Tomorrow: Bio, 9:00, Rm 12  |  | 4:10 pm. [Replace token]  |
-+--------------------------------+
+TODAY, in this order                          DONE
+ Tuesday, Oct 6      Synced 12 min ago         NEXT
+ NEXT                                           You're done for today.
+  Stats lecture                                 Tomorrow: Bio, 9:00, Rm 12
+  11:00, Room 204   in 25 min
+  [Open course]                               PROBLEM
+ DUE TODAY                                      (!) Canvas login expired.
+  Chem problem set 4   tonight 11:59 pm         Showing data from Tue 4:10 pm.
+  (!) NOT HANDED IN    [Done]                   [Replace token]
+ DUE TOMORROW
+  History reading 3    [Done]
+ CLASSES TODAY
+  11:00  Stats, Room 204
+ NEEDS YOU (1)
+  Midterm 2: which date is right?   [Mon Oct 12] [Wed Oct 14] [Not now]   [See all]
+ Always at hand: quick add  [ Add: "bio quiz friday" ] [Add]
 ```
 ```
 NEEDS YOU                                       QUICK ADD: check before saving
@@ -465,7 +458,7 @@ NEEDS YOU                                       QUICK ADD: check before saving
 |---|---|
 | Start page | `/` is Today. With nothing connected it is 02b's "three ways in". |
 | Navigation | On the PC all screens of PRD part 7 that exist can be reached from every screen. On the phone Today, Calendar, Needs you and quick add are one tap away, the rest two. Sections 5 and 8 add Study and Chat to the first group, and quick add and Needs you then move to the second. Where and how it is drawn comes from the new `DESIGN.md`. |
-| Order on a phone | As drawn. NEXT comes right after the date, and never needs scrolling. |
+| Order | As listed, on every size. NEXT comes right after the date, and never needs scrolling. |
 
 ### Mandatory Reading
 [Part 03a](#part-03a-time-classes-and-the-calendar): all four patterns, Task 4. [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link): DUE_VALUE, TASK_VIEW, QUESTION_CONTRACT, Tasks 3, 5, 7, 8. [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), Task 4. [Part 01a](01-canvas-connection.plan.md#part-01a-foundation): all patterns, Task 7. [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 8. `docs/prd/03-calendar-and-today.md`.
@@ -605,7 +598,7 @@ pub fn read_quick_add(text: &str, context: &QuickAddContext) -> QuickAddDraft;
 | `nothing_today` | "Nothing today." and the next dated thing within 14 days: "Next: Stats lecture, Thu 11:00" |
 
 - Work past its deadline does not stop "done". It keeps its own folded line (PRD rule 9, no guilt).
-- **IMPLEMENT**, for Section 4: `today.rs` passes `blocks: []`. Section 4 replaces that one line with its own function that returns `BlockView[]`. `pick_next` and the screen already handle blocks, and their tests use made-up ones.
+- **IMPLEMENT**, for Section 4: `today.rs` passes an empty list as `blocks`. Section 4 replaces that one line with its own function that returns `Vec<BlockView>`. `pick_next` and the screen already handle blocks, and their tests use made-up ones.
 - **VALIDATE**, a table test. It is Tue Oct 6, 10:35 am:
 
 | Today | Next |
@@ -637,7 +630,7 @@ pub fn read_quick_add(text: &str, context: &QuickAddContext) -> QuickAddDraft;
 | Data | On Today |
 |---|---|
 | Last good sync up to 24 hours ago, state working | "Synced 12 min ago", quiet, next to the date |
-| Older than 24 hours, or a state other than working | A line above NEXT, in words with an icon, with the fix: "Canvas login expired. Showing data from Tue 4:10 pm. [Replace token]" |
+| Older than 24 hours, or a state other than working | A line above NEXT, in words with an icon, with the fix: "Canvas login expired. Showing data from Tue 4:10 pm. [Replace token]". On the phone: "Replace it in the app on your PC" |
 | A followed course whose last sync failed or is blocked in part | "Chem could not be updated today. [Why?]" |
 
 - **IMPLEMENT**: when the PC can't be reached (phone only), the last loaded page stays with "Can't reach your PC. Loaded at 10:12 am", and [Done] says "not saved". Keeping it after the app is closed is Section 5 (S5-03).
@@ -776,7 +769,7 @@ As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run che
 | Quick add reads a line wrongly | Medium | Low | Nothing is saved without the card, and unclear parts are never filled in |
 
 ### Notes
-- **For Section 4**: give `today.rs` a function that returns `BlockView[]`. The numbers 30 minutes, 3 hours and 10 minutes are constants in `pick_next.rs`.
+- **For Section 4**: give `today.rs` a function that returns `Vec<BlockView>`. The numbers 30 minutes, 3 hours and 10 minutes are constants in `pick_next.rs`.
 - **For Section 5**: use `describe_due`, `hand_in_label` and `pick_next` for the wording of messages. "Can't tell" becomes "Did you hand it in?".
 - **For Sections 6, 7 and 9**: a new question needs only `ask_question` and `register_answer`.
 - **For Section 8**: `read_quick_add` is a sure way to read simple lines before asking the AI.

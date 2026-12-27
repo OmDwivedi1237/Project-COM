@@ -190,7 +190,7 @@ A block that moves keeps its `id`, so Section 5 can replace its message. Removed
 - **VALIDATE**: a row for each line; 19 pages (57, so 60); 1,000 words (240); a child with and without its own value; the student's value beats all.
 
 #### 04a, Task 3: From tasks to work items (S4-03, S4-04)
-- **ACTION**: Build `work_item.rs` (pure) and `collect_work.rs` with `collect_work(db, now): WorkItem[]`.
+- **ACTION**: Build `work_item.rs` (pure) and `collect_work.rs` with `collect_work(db, now) -> Result<Vec<WorkItem>>`.
 - **IMPLEMENT**: a task becomes a work item when it is in a followed course, is not hidden, removed, handed in, excused, done or participation, has a planning date that has not passed, and that date is within 21 days or it already has a future block. A task without a date can't be planned. Coverage (02c) already asks for the date.
 - **IMPLEMENT**, `need` = estimate, minus time already spent, minus time waiting for an answer (04b, Task 4). Above zero but under 25 it becomes 25. Time spent is `actual_minutes` of answered blocks, tasks joined into this one included (`joined_task_ids`).
 - **IMPLEMENT**, the four moments. "Start of" is midnight on the school's clock:
@@ -214,7 +214,7 @@ A block that moves keeps its `id`, so Section 5 can replace its message. Removed
   - **First moment**: `now` rounded up to 5, plus 15 minutes. New blocks never start before it, nor before the item's `earliest`.
   - **Opening**: a stretch of free time that keeps the break to every block already placed.
   - **Room** of a day for a range: the smallest of: limit minus used minus planned; the longest opening inside the range; 90. Rounded down to 5.
-- **IMPLEMENT**, the order of items: `deadline`, then higher `weight`, then started before not started, then `key`. Compare text with `<`, never with `locale_compare`, which depends on the PC's language.
+- **IMPLEMENT**, the order of items: `deadline`, then higher `weight`, then started before not started, then `key`. Compare text with `<`, never by the rules of a language.
 - **IMPLEMENT**, a piece. `left` is what the item still needs, `wish` is the length we want:
 ```
 left under 50: all of it, or no piece here       (two parts of 25 are not possible)

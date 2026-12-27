@@ -36,7 +36,7 @@ As the student who will rely on this app, I want its five riskiest guesses teste
 ## Mandatory Reading
 Read `docs/prd/00-prove-the-risks.md` (pass rules) and `docs/plans/SHARED.md` (rules, contracts) first. Then `docs/PRD.md` parts 11, 13 and 15 (privacy, risks, facts). For what reuses the results: `docs/prd/02-course-knowledge.md` and `06-materials-and-lectures.md`.
 
-Do **not** read `src/`, `src-tauri/`, `tests/`, `scripts/`, `package.json` or `README.md`: they are stale.
+The app itself doesn't matter here: this section only measures.
 
 ## External Documentation
 Checked 2026-12-26.
@@ -451,7 +451,7 @@ Use one row for each of these: course details and term dates; syllabus page; ass
 | 0E answers | PRD part 9 login table, and Section 11 |
 
 3. Run the private-words check from Task 2.
-4. **You** read the results and say whether to continue. Only then does Section 0 become "done" in PRD part 6, and Section 1 may start.
+4. **You** read the results and say whether to continue. Only then does Section 0 become "done" in PRD part 6. Section 1 doesn't wait for it: the app is built first, against made-up data.
 5. Once agreed, delete `experiments/` in its own commit. Keep `canvas-private\scoring-set` and its backup.
 
 ## Trace table
@@ -490,7 +490,7 @@ Run `node --test "experiments/*.test.mjs"` (expect: all pass), `node experiments
 | School never gives a clear answer | High | High | Two-week limit, then the user decides |
 | Small models miss something, and the rule allows no misses | High | High | "Uncertain" counts as found, larger model, then the user decides |
 | Disk fills up | Medium | Medium | 10 GB floor, third model optional |
-| Startup without sign-in fails | Medium | Medium | Test 5 shows it early, cloud fallback |
+| Startup without sign-in fails | Medium | Medium | Test 5 shows it early. The app then starts when you sign in. |
 
 ## Notes
 - **Unverified**: how much of each model fits this graphics card, `/users/self` and `access_restricted_by_date` in current docs, how long ntfy.sh keeps an unread reply, and whether an S4U task can reach the internet (Microsoft's wording says no network). The tests answer all but the Canvas field names, which 0A shows.

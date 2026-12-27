@@ -172,7 +172,7 @@ A web page or Word file has one page. Table cells are separated by a tab, rows b
 | `crates/rules/src/knowledge/score_answers.rs`, `tests/support/bin/score.rs` | CREATE | The scoring command |
 | `src-tauri/resources/versions.json`, `scripts/setup.mjs`, `src-tauri/tauri.conf.json`, `src-tauri/src/main.rs`, `src-tauri/src/reader.rs`, `crates/engine/src/core/platform.rs` | CREATE, UPDATE | The pinned DLL, shipped as a resource; the `--read-file` branch; the child with its limits |
 | `crates/engine/src/documents/read_picture.rs` | CREATE | Task 9 |
-| `crates/engine/src/core/settings.rs`, `crates/rules/src/errors.rs`, `src/web/core/StatusLine.tsx`, `src/web/settings/AiSettings.tsx` | UPDATE, CREATE | `ai_model`, `is_background_reading_on`, `is_day_first`; `unreadable_file`, `unsupported_file` |
+| `crates/engine/src/core/settings.rs`, `crates/engine/src/core/errors.rs`, `src/web/core/StatusLine.tsx`, `src/web/settings/AiSettings.tsx` | UPDATE, CREATE | `ai_model`, `is_background_reading_on`, `is_day_first`; `unreadable_file`, `unsupported_file` |
 | `tests/support/scripted_model.rs`, `tests/fixtures/documents/`, `tests/fixtures/scoring-set/` | CREATE | A model that answers from a list, and made-up files |
 
 ### NOT Building
@@ -471,7 +471,7 @@ From [part 01a](01-canvas-connection.plan.md#part-01a-foundation) and [01b](01-c
 
 #### FACT_MODEL
 ```sql
--- One row per source and value. Nothing is ever "the" value here; choose-value.ts decides when asked.
+-- One row per source and value. Nothing is ever "the" value here; choose_value.rs decides when asked.
 CREATE TABLE fact (
   owner_id TEXT NOT NULL REFERENCES owner(id), id TEXT NOT NULL,
   subject_kind TEXT NOT NULL,        -- task | course_entry | course
@@ -517,7 +517,8 @@ Exactly 12:00 am belongs to the evening before, so `on` is that earlier day (01a
 
 #### TASK_VIEW
 ```rust
-// crates/engine/src/knowledge/tasks.rs - how every later section reads deadlines. Nobody else queries fact or task.
+// functions: crates/engine/src/knowledge/tasks.rs - how every later section reads deadlines. Nobody else queries fact or task.
+// types: crates/rules/src/knowledge/task_view.rs
 pub fn list_tasks(db: &OwnerDb, filter: &TaskFilter) -> Result<Vec<TaskView>>;
 pub struct TaskFilter { pub course_id: Option<Id>, pub due_from: Option<Date>, pub due_to: Option<Date>,
     pub include_hidden: bool }                               // both days included, compared with the planning date
@@ -541,10 +542,10 @@ Points and weights are kept as the exact text the source gave beside the number,
 
 #### QUESTION_CONTRACT
 ```rust
-// crates/engine/src/knowledge/questions.rs. Section 3 builds the full "Needs you" list on exactly this.
+// functions and AnswerHandler: crates/engine/src/knowledge/questions.rs. The other types: crates/rules/src/knowledge/question.rs. Section 3 builds the full "Needs you" list on exactly this.
 pub struct QuestionInput {
     pub key: String,                     // stable, such as "conflict:<task_id>:due". One row per key.
-    pub kind: &'static str,              // conflict | source_changed | source_removed | same_item | accept_item | accept_change
+    pub kind: String,                    // conflict | source_changed | source_removed | same_item | accept_item | accept_change
                                          // | review_syllabus | gap | outside_site | course_label. Sections may add.
     pub course_id: Option<Id>, pub subject: Option<Subject>,          // { kind, id }
     pub prompt: String,                  // one sentence for the student
@@ -572,10 +573,10 @@ Asking again with the same key updates an open question, and never makes a secon
 | File | Action | Justification |
 |---|---|---|
 | `crates/engine/migrations/0004-facts.sql` | CREATE | `task`, `task_source`, `course_entry`, `fact`, `question`, `match_decision`, `course_label`, and `source_record.due_on` |
-| `crates/rules/src/knowledge/`: `due_value.rs`, `choose_value.rs`, `match_items.rs`, `title_parts.rs`, `hand_in.rs`, `field_schemas.rs` | CREATE | Pure rules |
+| `crates/rules/src/knowledge/`: `due_value.rs`, `task_view.rs`, `question.rs`, `choose_value.rs`, `match_items.rs`, `title_parts.rs`, `hand_in.rs`, `field_schemas.rs` | CREATE | Pure rules |
 | `crates/engine/src/knowledge/`: `rebuild_course.rs`, `tasks.rs`, `corrections.rs`, `questions.rs`, `term.rs`, `routes.rs` | CREATE | Facts in and out |
 | `crates/rules/src/sources/records.rs`, `crates/engine/src/sources/import_records.rs` | UPDATE | New kinds `quiz` and `grade_group`, optional `due_on`, optional `removals_from` |
-| `crates/engine/src/canvas/`: `endpoints.rs`, `map_records.rs`, `sync.rs`, `connect.rs`; `tests/support/fake-canvas/` | UPDATE | Two more reads, a call after each course, Disconnect |
+| `crates/engine/src/canvas/`: `endpoints.rs`, `map_records.rs`, `sync.rs`, `connect.rs`; `tests/support/fake_canvas/` | UPDATE | Two more reads, a call after each course, Disconnect |
 | `crates/engine/src/calendar/`: `calendar_link.rs`, `parse_calendar.rs`, `routes.rs` | CREATE | S2-20. Section 3 reuses `parse_calendar.rs`. |
 | `crates/engine/src/backup/restore.rs`, `crates/rules/src/canvas/connection_state.rs` | UPDATE | Keep the link after a restore; a state for "no Canvas login" |
 | `src/web/course/`: `CoursePage.tsx`, `TaskPanel.tsx`, `AddItem.tsx`, `QuestionCard.tsx`; `src/web/settings/CalendarLink.tsx`, `Autonomy.tsx` | CREATE | Screens |
@@ -739,7 +740,7 @@ update hand_in_state; write one activity entry per course, with undo
 - **ACTION**: Build `questions.rs`, `QuestionCard.tsx`, `CoursePage.tsx`, `Autonomy.tsx`; update `connect.rs` and `connection_state.rs`.
 - **MIRROR**: QUESTION_CONTRACT
 - **IMPLEMENT**, the small way to answer until Section 3: each course page shows its open questions on top, soonest first, and the course list shows their number. `QuestionCard` draws any question from its contract alone, so Section 3 reuses it as it is.
-- **IMPLEMENT**: "Disconnect Canvas" deletes the token, keeps all data, and reminds the student to delete it in Canvas too. `connection_state` answers `not_connected` when there is no Canvas login by choice, and the status line then speaks about the calendar link: "Using your calendar link, updated 20 min ago". It is not a problem state.
+- **IMPLEMENT**: "Disconnect Canvas" (`pc_only`) deletes the token, keeps all data, and reminds the student to delete it in Canvas too. `connection_state` answers `not_connected` when there is no Canvas login by choice, and the status line then speaks about the calendar link: "Using your calendar link, updated 20 min ago". It is not a problem state.
 - **IMPLEMENT**: the first page offers three ways in: connect Canvas, paste a calendar link, or restore a backup.
 - **GOTCHA**: titles, quotes and labels are other people's text. React shows them as text; never as HTML. Links are shown only if they are `http` or `https`, with `rel="noreferrer"`.
 - **VALIDATE**: unit tests for the same key twice, an answered question with old and new evidence, hidden until, past dates, undo of an answer. Playwright at phone width and by keyboard: answer a conflict, correct a date, undo it. **First half of the part 9 proof**: with Canvas disconnected, and again in an app that never had it, the link fills the course page, conflicts and corrections work, and the fake Canvas counts zero requests.
@@ -810,17 +811,16 @@ Checked items sit in memory and nobody knows what is absent -> one review per sy
 ### UX Design
 ```
 Review: BIO 101 syllabus            23 items, 4 need a look       [Accept all] [Later]
-+-----------------------------------+------------------------------------------+
-| Page 2 of 6        [Open original]| NEEDS A LOOK (4)                         |
-|                                   |  Midterm 2   [Wed Oct 14 v]  25%         |
-|  ...                              |   The weekday and the date don't match.  |
-|  Midterm 1 (25%) Tue, Oct 6       |   "Midterm 2: Tuesday, Oct 14"  p. 2     |
-|  >Midterm 2: Tuesday, Oct 14<     |   [Accept] [Edit] [Leave out]            |
-|  Final exam: see registrar        | LOOKS FINE (19)                          |
-|                                   |  Exams (1)  Homework (10)  Readings (6)  |
-|                                   |  Policies (2)                     [Show] |
-| (AI read this. Check the dates.)  | NOT USED: 1 thing had no real quote      |
-+-----------------------------------+------------------------------------------+
+NEEDS A LOOK (4)
+  Midterm 2   [Wed Oct 14 v]  25%
+   The weekday and the date don't match.   "Midterm 2: Tuesday, Oct 14"  p. 2
+   [Accept] [Edit] [Leave out] [Show in the text]
+LOOKS FINE (19)     Exams (1)  Homework (10)  Readings (6)  Policies (2)     [Show]
+NOT USED            1 thing had no real quote
+THE TEXT            Page 2 of 6      [Open in Canvas] [Save a copy]
+  Midterm 1 (25%) Tue, Oct 6
+  >Midterm 2: Tuesday, Oct 14<       the quote of the chosen item is marked
+  (AI read this. Check the dates.)
 ```
 ```
 CHEM 101                                            Synced 20 minutes ago
@@ -914,8 +914,8 @@ pub fn check_coverage(input: &CoverageInput) -> Vec<CoverageLine>;
 - **MIRROR**: IMPORT_PATTERN, SERVICE_AND_ROUTE_PATTERN
 - **IMPLEMENT**: `pick_syllabus(records)` is pure, first match wins: the student's own choice or upload; the Canvas syllabus text, if it has over 400 letters; a file or page whose name contains "syllabus"; one with "course outline", "course information", "course schedule" or "class schedule"; a file linked from a short syllabus text. Two that fit equally: ask which one. A syllabus and a separate schedule file are both read. The choice is stored as `document.slot` (`syllabus:1`, `schedule:1`), the key of its facts in 02b.
 - **IMPLEMENT**: only outside links in a short syllabus text: "This syllabus is a website. Open it, save it as PDF, and upload it here."
-- **IMPLEMENT**, upload: `POST /api/courses/:id/documents` takes the raw file as `application/octet-stream`, with the name in an `X-File-Name` header (URL-encoded), at most 25 MB, set for this one route and checked for both ways in. It is held in memory, then `detect_file_kind`, `file-store`, and `import_records` with the `upload` source. The `external_id` is a slot, `syllabus:<n>`, so [Replace] gives a new version of the same thing and not a second syllabus.
-- **GOTCHA**: this is the exception to "the body is JSON" in the access guard (01a, Task 7). The `Origin` check stays, and only this one route accepts the type.
+- **IMPLEMENT**, upload: `POST /api/courses/:id/documents` takes the raw file as `application/octet-stream`, with the name in an `X-File-Name` header (URL-encoded), at most 25 MB, set for upload routes only and checked for both ways in. It is held in memory, then `detect_file_kind`, `file-store`, and `import_records` with the `upload` source. The `external_id` is a slot, `syllabus:<n>`, so [Replace] gives a new version of the same thing and not a second syllabus.
+- **GOTCHA**: this is the exception to "the body is JSON" in the access guard (01a, Task 7). The `Origin` check stays, and only routes named as uploads accept the type: this one, and 06a's later.
 - **VALIDATE**: a test for each line above, a file that is too large, a connection that breaks from the phone (nothing kept), a bad `Origin`, a name like `..\..\x`, and a PDF and a Word file from a course that has no Canvas.
 
 #### 02c, Task 2: What gets read, and when
@@ -937,7 +937,7 @@ pub fn check_coverage(input: &CoverageInput) -> Vec<CoverageLine>;
 
 #### 02c, Task 4: The review screen (S2-05)
 - **ACTION**: Build `review.rs`, `ReviewPage.tsx`, `DocumentText.tsx`.
-- **IMPLEMENT**: the left side shows our extracted text by page, with the quote marked, using the places from `locate_quote`. It is plain text, never the original HTML. [Open original] opens the file with the PC's own program for it, or Canvas in the normal browser. On the phone it downloads the file. A photo is shown as a picture.
+- **IMPLEMENT**: the text of the document can be read next to each item without losing one's place: our extracted text by page, with the quote marked, using the places from `locate_quote`. It is plain text, never the original HTML. For the original there is [Open in Canvas] if it came from there, and [Save a copy] (01b, Task 9, only in the window). A photo is shown as a picture.
 - **IMPLEMENT**: uncertain items first, each with its reason in plain words and the other possible dates as choices. The rest are grouped by type and folded, with their number. Weights show their sum.
 - **IMPLEMENT**: [Accept all] takes everything as shown, uncertain ones too, after saying "4 items you haven't looked at are included". Uncertain ones stay marked "please check" on the course page. This is the one question for the whole syllabus (PRD part 4).
 - **IMPLEMENT**, accepting, in one transaction:

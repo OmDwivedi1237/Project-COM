@@ -15,7 +15,7 @@ Inside a part, "this plan" means that part, and "Task 3" means that part's Task 
 | # | Decision | Default until you say otherwise |
 |---|---|---|
 | 1 | **Before this section starts**: update Rust once with `rustup update stable`. The PC has 1.92, and Tauri's own plugins ask for 1.94. | None. Task 1 checks it and stops if it is older. Everything else that is needed was there on 27 December 2026 ([list](SHARED.md#what-the-pc-needs-to-build-it)). |
-| 2 | **The new look.** No screen is built until `DESIGN.md` is replaced and says that you approved it. | Tasks 1 to 7 and 9 to 11 are built without screens. Task 8 and the pages of the others wait. |
+| 2 | **The new look.** No screen is built until `DESIGN.md` is replaced and says that you approved it. | Tasks 1 to 7 and 9 to 11 are built without screens. Task 8 and the pages of the others wait ([rule 12](SHARED.md#rules-for-every-plan)). |
 | 3 | Install the finished app with its `-setup.exe`. It isn't signed, so Windows may warn you ([what you will see](SHARED.md#a10-installer-versions-and-updates)). | A chat builds the installer and never runs it. |
 | 4 | Start with Windows, after you sign in, hidden in the tray. | On in the installed app, with a switch in Settings. |
 | 5 | Turn on Windows **device encryption** (Settings, Privacy & security, Device encryption). It is what protects your data if the PC is stolen. | The app works without it, and Settings recommends it. |
@@ -97,9 +97,9 @@ Checked 27 December 2026. The pages behind the decisions are linked in SHARED's 
 |---|---|---|
 | `tauri` 2, `tauri-build`, plugins `single-instance`, `autostart`, `opener` | Window, tray, installer, one copy, start with Windows, the student's browser | The owner's choice, and the official plugins |
 | `axum`, `tower-http`, `tokio` | Routes, for window and phone | Can be called without a port. `tokio` is Tauri's runtime already. |
-| `rusqlite` with `bundled` | Database | SQLite inside the program, full-text search included |
-| `serde`, `serde_json`, `ts-rs` | Data in and out, types for the web side | One struct gives the check, the JSON and the TypeScript type |
-| `jiff` | Days, moments, time zones | Brings the zone list along on Windows |
+| `rusqlite` with `bundled`; `serde_rusqlite` | Database; a row to a struct by column names | SQLite inside the program, full-text search included. The second one also turns [0 and 1 into `bool`](https://docs.rs/serde_rusqlite/latest/serde_rusqlite/). |
+| `serde`, `serde_json`, `ts-rs` with `jiff-impl` and `uuid-impl` | Data in and out, types for the web side | One struct gives the check, the JSON and the TypeScript type |
+| `jiff`, **version 0.2, not 1** | Days, moments, time zones | Brings the zone list along on Windows. [`ts-rs` 12](https://crates.io/crates/ts-rs/12.0.1/dependencies) and [`schemars` 1](https://crates.io/crates/schemars/1.2.3/dependencies) know only 0.2. `rusqlite`'s own `jiff` feature wants 1.0 and stays off: moments are stored as text. |
 | `keyring-core`, `windows-native-keyring-store` | Secrets | Windows' own store. The second one only in `src-tauri`. |
 | `tracing`, `tracing-subscriber` | Logs | Takes our own output, which scrubs |
 | `uuid`, `sha2`, `async-trait` | Ids, file hashes, traits with async functions | Small and common |
@@ -116,7 +116,7 @@ Rust files, functions, fields, tables and columns are `snake_case`, tables singu
 
 #### ERROR_HANDLING
 ```rust
-// crates/rules/src/errors.rs
+// crates/engine/src/core/errors.rs - in the engine, because Rust lets only the crate that owns AppError write IntoResponse and From for it
 #[derive(Serialize, TS)] #[serde(rename_all = "snake_case")]
 pub enum ErrorCode { BadRequest, NotFound, Forbidden, Conflict, Offline, LoginRefused, Internal }   // each area adds its own here
 pub struct AppError {
@@ -126,9 +126,10 @@ pub struct AppError {
     pub source: Option<Box<dyn Error + Send + Sync>>,
 }
 pub type Result<T> = std::result::Result<T, AppError>;
+impl IntoResponse for AppError { .. }                   // the answer below. From<rusqlite::Error> and the like: Internal, with the cause in `source`
 // Every failed request answers: { "error": { "code": "offline", "message": "words for the student" } }
 ```
-An error that isn't an `AppError` becomes `Internal` with a general message, and the details go to the log only. A panic is a bug, never a way to report something.
+`crates/rules` doesn't know `AppError`. A rule that can say no answers with a small enum of its own, and the engine turns it into words. An error that isn't an `AppError` becomes `Internal` with a general message, and the details go to the log only. A panic is a bug, never a way to report something.
 
 #### LOGGING_PATTERN
 ```rust
@@ -150,7 +151,7 @@ impl Engine {
 }
 impl OwnerDb<'_> {                                      // borrows the held connection. Never locks again.
     // Always binds :owner_id. SQL that forgets it fails with InvalidParameterName. A parameter without a value fails too.
-    pub fn all<T: DeserializeOwned>(&self, sql: &str, params: Params) -> Result<Vec<T>>;     // a row becomes a struct by column names
+    pub fn all<T: DeserializeOwned>(&self, sql: &str, params: Params) -> Result<Vec<T>>;     // a row becomes a struct by column names (serde_rusqlite)
     pub fn get<T: DeserializeOwned>(&self, sql: &str, params: Params) -> Result<Option<T>>;
     pub fn run(&self, sql: &str, params: Params) -> Result<usize>;                           // rows changed
     pub fn transaction<T>(&self, work: impl FnOnce() -> Result<T>) -> Result<T>;             // an inner one joins, any error rolls back all
@@ -170,7 +171,7 @@ CREATE TABLE example (
   FOREIGN KEY (owner_id, parent_id) REFERENCES parent(owner_id, id)
 ) STRICT;
 ```
-Joins always match on `owner_id` as well as the id. An inner transaction that failed can't be ignored: the outermost one then rolls back even if its own work returned `Ok`.
+A column with JSON text is a field of our own type `Json<T>` (in `owner_db.rs`), which reads and writes that text. Joins always match on `owner_id` as well as the id. An inner transaction that failed can't be ignored: the outermost one then rolls back even if its own work returned `Ok`.
 
 #### MIGRATION_PATTERN
 `crates/engine/migrations/0001-core.sql`, `0002-canvas.sql`, and so on, built in with `include_str!`. At start the runner compares the highest number with `PRAGMA user_version`, makes a backup if data exists (once Task 9 is built), then runs each new file in one transaction. A file that has been merged is never edited. A database newer than the app is refused, with a clear message in a window.
@@ -225,7 +226,7 @@ One ticker in the engine checks all jobs for each owner each minute. More than 3
 // crates/engine/src/core/platform.rs - the few things that only src-tauri can do, as functions it hands in at start
 pub struct Platform { pub read_asset: .., pub open_url: .., pub open_folder: .., pub restart: .., pub set_autostart: .., pub is_autostart_on: .. }
 ```
-It is not a layer for other operating systems. It exists so that the engine compiles and is tested without Tauri. `test-app` gives functions that write down what was asked. 02a adds `start_reader`, 06a `free_bytes`.
+It is not a layer for other operating systems. It exists so that the engine compiles and is tested without Tauri. `test-app` gives functions that write down what was asked. 01b adds `mark_from_internet`, 02a `start_reader`, 06a `free_bytes`: each in both `platform.rs` files.
 
 #### TEST_STRUCTURE
 ```rust
@@ -293,11 +294,11 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 | File | Action | Justification |
 |---|---|---|
 | `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`, `rust-toolchain.toml`, `clippy.toml`, `deny.toml`, `package.json`, `tsconfig.json`, `biome.json`, `vite.config.ts`, `playwright.config.ts`, `index.html` | CREATE | Setup |
-| `.gitignore` | UPDATE | Rust and tool folders, made-up test files, `src-tauri/resources/` downloads |
+| `.gitignore` | UPDATE | Rust and tool folders, made-up test files, the files that `npm run setup` puts into `src-tauri/resources/`, each by its own name. `versions.json` is committed. |
 | `src-tauri/`: `Cargo.toml`, `build.rs`, `tauri.conf.json`, `tauri.dev.conf.json`, `capabilities/main.json`, `icons/`, `src/main.rs`, `window.rs`, `tray.rs`, `api.rs`, `platform.rs` | CREATE | The Tauri program. **The only Windows-only code.** |
-| `crates/rules/`: `Cargo.toml`, `clippy.toml`, `src/lib.rs`, `src/errors.rs`, `src/ids.rs` | CREATE | Pure rules, error shape |
+| `crates/rules/`: `Cargo.toml`, `clippy.toml`, `src/lib.rs`, `src/ids.rs` | CREATE | Pure rules, the type `Id` |
 | `crates/engine/`: `Cargo.toml`, `src/lib.rs`, `src/app.rs`, `migrations/0001-core.sql` | CREATE | Build the engine from parts |
-| `crates/engine/src/core/`: `config`, `secret`, `log`, `database`, `owner_db`, `secret_store`, `settings`, `activity`, `jobs`, `registry`, `platform`, `file_store`, `http`, `caller`, `phone_listener`, `access_guard`, `routes` | CREATE | Foundation |
+| `crates/engine/src/core/`: `config`, `errors`, `secret`, `log`, `database`, `owner_db`, `secret_store`, `settings`, `activity`, `jobs`, `registry`, `platform`, `file_store`, `http`, `caller`, `phone_listener`, `access_guard`, `routes` | CREATE | Foundation |
 | `crates/engine/src/backup/`: `backup.rs`, `restore.rs`, `export.rs`, `delete_all.rs`, `pending.rs`, `routes.rs` | CREATE | S1-32, S1-35, S1-36 |
 | `src/web/main.tsx`, `src/web/core/` (`AppShell.tsx`, `StatusLine.tsx`, `call-api.ts`, `use-api.ts`, `show-time.ts`), `src/web/settings/`, `src/web/api-types/` (generated) | CREATE | Shell and Settings |
 | `src/web/core/styles.css`, `src/web/core/fonts/` | EXISTS | Belongs to the rejected look. Replaced together with `DESIGN.md`, not by this plan. |
@@ -348,11 +349,12 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 | `tauri dev`, `tauri build` | The development build, with `--no-dev-server`; the installer |
 
 - **IMPLEMENT**: lints for the workspace: `unsafe_code` denied (allowed in `src-tauri`), `unwrap_used` and `expect_used` denied outside tests, `await_holding_lock` denied. `panic = "abort"` is not set. The clippy rules for `crates/rules` are in [A1](SHARED.md#a1-what-lives-where).
-- **IMPLEMENT**: `tests/architecture.rs` reads the source files and fails if: a file passes 500 lines; `crates/` names `tauri`, `windows` or `winapi`; `crates/rules` lists a crate outside its short list or names `std::fs`, `std::net`, `std::env` or `std::time`; `rusqlite` is named outside `crates/engine/src/core` and `crates/engine/src/backup`; `reveal()` is called outside the files on a list; `src/web` names `invoke`, `fetch` or `localStorage` outside `call-api.ts` (05b adds the service worker); or `Cargo.toml` sets `panic`.
+- **IMPLEMENT**: `tests/architecture.rs` reads the source files and fails if: a file passes 500 lines; `crates/` names `tauri`, `windows` or `winapi`; `crates/rules` lists a crate outside the list in [A1](SHARED.md#a1-what-lives-where) or names `std::fs`, `std::net`, `std::env` or `std::time`; `rusqlite` is named outside `crates/engine/src/core` and `crates/engine/src/backup`; `reveal()` is called outside the files on a list; `src/web` names `invoke`, `fetch` or `localStorage` outside `call-api.ts` (05b adds the service worker); or `Cargo.toml` sets `panic`.
 - **IMPLEMENT**: the crate `tests` with the test programs `rules`, `engine` and `architecture`, and the program `test-app` (`tests/support/bin/test_app.rs`): the engine on a random local port with fakes, `--as window` or `--as phone`, and extra addresses under `/test/` that move the clock. It isn't part of the app.
 - **IMPLEMENT**: add `!tests/fixtures/**` to `.gitignore`, since Section 0 ignores all PDFs. Fixtures are always made up. Also ignore `target/`, `.tools/` and `dist/`.
 - **GOTCHA**: web functions without a page (`show-time.ts`) are tested by Playwright's runner, without opening one. There is no second test runner.
-- **VALIDATE**: every command runs and passes. For each rule of `architecture.rs`, a broken example text makes it fail.
+- **IMPLEMENT**: `rust-toolchain.toml` says `channel = "stable"` and no number, so `rustup` never downloads another version by itself.
+- **VALIDATE**: every command runs and passes. One struct with a `Timestamp`, a `Date` and an `Id` comes out as a TypeScript type with three texts, which proves that the library versions fit together. For each rule of `architecture.rs`, a broken example text makes it fail.
 
 #### 01a, Task 3: Configuration, errors and logs
 - **ACTION**: Build `config.rs`, `errors.rs`, `secret.rs`, `log.rs`.
@@ -369,7 +371,7 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 - **IMPLEMENT**: a test that reads the list of tables and fails if one has no `owner_id`, or has a foreign key without it. It covers every future table by itself. Tables that `PRAGMA table_list` calls `shadow` are left out: SQLite makes them for a search table, which has the column itself (06a).
 - **GOTCHA**: SQLite can't see a forgotten owner in a joined table, only in the whole statement. The composite keys and the two-owner tests cover joins.
 - **GOTCHA**: `rusqlite` leaves a parameter that got no value as NULL, without an error. `OwnerDb` compares the number of parameters itself.
-- **VALIDATE**: tests for SQL without `:owner_id` (fails), a parameter without a value (fails), a child pointing at another owner's parent (refused), a failed migration (nothing changed), a newer database (refuses to open), an inner transaction that fails while the outer goes on (all rolled back), a panic inside a transaction (rolled back, the next call works), and 50 calls at once.
+- **VALIDATE**: tests for SQL without `:owner_id` (fails), a parameter without a value (fails), a child pointing at another owner's parent (refused), a failed migration (nothing changed), a newer database (refuses to open), an inner transaction that fails while the outer goes on (all rolled back), a panic inside a transaction (rolled back, the next call works), 50 calls at once, and a struct with a `bool`, an `Option`, a `Date`, a `Timestamp` and a `Json<T>` written and read back.
 
 #### 01a, Task 5: Secrets (S1-31)
 - **ACTION**: Build `secret_store.rs`: `save_secret`, `read_secret`, `delete_secret`, `list_missing_secrets`.
@@ -405,7 +407,7 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 - **IMPLEMENT**: headers on every answer to the phone: the CSP of A9 for the phone, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store` on `/api/`. `GET /api/me` says who asks. `GET /api/health` returns the version, the last job errors and the age of the last backup.
 - **IMPLEMENT**: `POST /api/open` (`pc_only`) opens an `https` address in the student's browser through `Platform.open_url`, or the backup or export folder, by name and not by path. Nothing else.
 - **GOTCHA**: another program on this PC can knock on the port with made-up headers while phone access is on. Accepted ([A6](SHARED.md#a6-the-phone)), and written in Settings.
-- **VALIDATE**: one test for each table row; each `pc_only` route as the phone (403); a header that claims to be the window (ignored); `/api/open` with `http:`, `file:`, `javascript:` and a path (refused); a test over all routes that no `GET` changes the database; the listener doesn't answer on the wifi address.
+- **VALIDATE**: one test for each table row; each `pc_only` route as the phone (403), and the marked routes are exactly those of a written list in the test, which follows [A2](SHARED.md#a2-one-interface-for-window-and-phone); a header that claims to be the window (ignored); `/api/open` with `http:`, `file:`, `javascript:` and a path (refused); a test over all routes that no `GET` changes the database; the listener doesn't answer on the wifi address.
 
 #### 01a, Task 8: Web shell (waits for the approved `DESIGN.md`)
 - **ACTION**: Build the shell, status line and Settings page.
@@ -428,7 +430,7 @@ rename to backups\<stamp>\
 keep the newest 14; delete shared files that no kept backup lists
 if a second folder is set, do the same there; its failure is reported but does not undo the first
 ```
-- **IMPLEMENT**: due when the last good backup is over 24 hours old. The second folder must exist, be writable, and be outside `STUDY_HOME`. Settings warns that it will hold course data and scores.
+- **IMPLEMENT**: due when the last good backup is over 24 hours old. The second folder must be a full path on a drive of this PC (`\\server\share` is refused), exist, be writable, and be outside `STUDY_HOME`. Settings warns that it will hold course data and scores.
 - **GOTCHA**: a cloud drive may be paused or full. Show the age of **each** folder's last good backup.
 - **GOTCHA**: `VACUUM INTO` holds the database's lock. Copying the files doesn't need it, so it is let go first.
 - **VALIDATE**: tests for a clean copy, no secret's bytes in any backup file, a crash halfway (ignored next time), 15 backups (14 kept, no needed file lost), an unwritable second folder.
@@ -444,7 +446,8 @@ at the next start, before the database is opened:
   data -> data.old, data.new -> data; open it (older data is migrated)
   failed? put data.old back and say so. Worked? delete data.old, then pending.json. Then open the window, also with --hidden.
 ```
-- **IMPLEMENT**: a crash at any line leaves a state that the next start finishes or takes back, because `pending.json` goes last. On a fresh start, "Restore a backup" takes the path of a backup folder. Afterwards Settings lists what `list_missing_secrets` finds.
+- **IMPLEMENT**: a crash at any line leaves a state that the next start finishes or takes back, because `pending.json` goes last. After a restore the setting `restored_at` holds the moment, so that Section 5 doesn't tell old things again. On a fresh start, "Restore a backup" takes the path of a backup folder. Afterwards Settings lists what `list_missing_secrets` finds.
+- **IMPLEMENT**: restore, export and delete everything are `pc_only`, as is choosing the second backup folder (Task 9).
 - **IMPLEMENT**: export writes `exports\<stamp>\` with one JSON file per table and the files under safe names. The page shows the folder and [Open the folder].
 - **IMPLEMENT**: delete everything needs the word DELETE. The secrets go at once. Then `pending.json { "do": "delete" }` and a restart, which removes `data\`, `logs\`, `exports\` and, if ticked, the backups made by the app in both folders. Then it starts empty.
 - **GOTCHA**: delete only folders that the app made, known by `manifest.json`. Never a whole folder that the student picked.
@@ -564,7 +567,7 @@ Connect Canvas                                     Step 2 of 3
 
 | Touchpoint | Behavior |
 |---|---|
-| Status line, every screen | "Working, synced 12 min ago", "Expires in 3 days. [Replace token]", "Expired. Showing data from Tue 4:10 pm", "Blocked by your school", "Offline" |
+| Status line, every screen. On the phone "Replace it in the app on your PC" stands in place of [Replace token], since only the window may do it. | "Working, synced 12 min ago", "Expires in 3 days. [Replace token]", "Expired. Showing data from Tue 4:10 pm", "Blocked by your school", "Offline" |
 | Courses screen | Each course: last sync, what was read, what is blocked, recent changes. [Sync now] |
 | Replace token | One box and one date, under a minute. The old token stays until the new one is proven. |
 
@@ -640,8 +643,8 @@ A later section may add kinds and optional fields. A stored payload from an olde
 | `crates/engine/src/core/public_fetch.rs` | CREATE | The one way to open an address outside Canvas (Task 2) |
 | `crates/engine/src/canvas/`: `canvas_source.rs`, `login.rs`, `token_login.rs`, `client.rs`, `address.rs`, `endpoints.rs`, `map_records.rs`, `connect.rs`, `courses.rs`, `sync.rs`, `files.rs`, `routes.rs` | CREATE | The connection |
 | `src/web/canvas/`: `ConnectPage.tsx`, `ReplaceToken.tsx`, `ChooseCourses.tsx`, `CoursesPage.tsx`, `steps/*.svg` | CREATE | Screens |
-| `src/web/core/StatusLine.tsx`, `crates/rules/src/errors.rs`, `crates/engine/src/app.rs` | UPDATE | Connection states, new error codes, routes |
-| `src-tauri/src/tray.rs` | UPDATE | Sync now, last sync |
+| `src/web/core/StatusLine.tsx`, `crates/engine/src/core/errors.rs`, `crates/engine/src/app.rs` | UPDATE | Connection states, new error codes, routes |
+| `src-tauri/src/tray.rs`, `platform.rs`; `crates/engine/src/core/platform.rs` | UPDATE | Sync now, last sync; `mark_from_internet` (Task 9) |
 | `tests/support/fake_canvas/`: `server.rs`, `state.rs`, `sample_courses.rs`; `tests/support/simulated_official_login.rs` | CREATE | The fake |
 
 ### NOT Building
@@ -736,7 +739,7 @@ stop at max_bytes while reading. Errors name the host only, never the path or qu
 | `blocked_by_school` | 403 on `/users/self` | The school blocks this. What still works, and whom to ask. |
 
 - **IMPLEMENT**: expiry defaults to 30 days from today, and must be in the future. A date over 30 days away gets a gentle warning, since Canvas limits student tokens to 30 days.
-- **IMPLEMENT**: replacing compares `canvas_user_id`. A different person is refused with `different_canvas_user`, and nothing changes. Otherwise swap the token and date in one transaction, record it in the activity log with `undo: null`, and sync.
+- **IMPLEMENT**: replacing compares `canvas_user_id`. A different person is refused with `different_canvas_user`, and nothing changes. Otherwise `save_secret` writes the new token (01a, Task 5), then one transaction saves the date and the activity entry with `undo: null`. If that fails, the old token, still held in memory, is written back. Then sync.
 - **GOTCHA**: the token field is `type="password"` with `autocomplete="off"`, cleared after sending. No route ever returns the token, not even its last letters.
 - **VALIDATE**: a test for each cause, a wrong person, and that the old token still works after a failed replacement. By hand: a stranger to the app connects in under 5 minutes, and replacing takes under one.
 

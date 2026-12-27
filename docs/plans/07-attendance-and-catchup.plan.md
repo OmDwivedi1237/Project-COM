@@ -96,7 +96,7 @@ CREATE TABLE attendance (           -- only what the student said. No row: assum
 ) STRICT;
 ```
 ```rust
-// crates/engine/src/attendance/marks.rs - how every other section reads and changes attendance
+// functions: crates/engine/src/attendance/marks.rs - how every other section reads and changes attendance. Types: crates/rules/src/attendance/mark.rs
 pub enum Mark { Missed, Excused, Late }
 pub fn mark_classes(db: &OwnerDb, meeting_ids: &[Id], mark: Option<Mark>, now: Timestamp) -> Result<Option<Id>>;   // None: attended. Gives the activity id.
 pub fn list_marks(db: &OwnerDb, filter: &MarkFilter) -> Result<Vec<MarkedClass>>;   // { course_id, from, to }. Only those that count now
@@ -129,7 +129,7 @@ pub fn absences_of(db: &OwnerDb, course_id: &Id, now: Timestamp) -> Result<Absen
 | File | Action | Justification |
 |---|---|---|
 | `crates/engine/migrations/0012-attendance.sql` | CREATE | `attendance` |
-| `crates/rules/src/attendance/`: `absence_rule.rs`, `read_absence_rule.rs`, `count_absences.rs`, `what_if.rs` | CREATE | Pure rules |
+| `crates/rules/src/attendance/`: `mark.rs`, `absence_rule.rs`, `read_absence_rule.rs`, `count_absences.rs`, `what_if.rs` | CREATE | Pure rules |
 | `crates/engine/src/attendance/`: `marks.rs`, `absences.rs`, `attendance_questions.rs`, `weekly_question.rs`, `what_if.rs`, `routes.rs` | CREATE | Behavior |
 | `crates/engine/src/core/changes.rs`, `crates/engine/src/app.rs`, `crates/rules/src/knowledge/field_schemas.rs` | UPDATE | Area `attendance`; wiring; `absence_rule` in the `policy` schema |
 | `crates/engine/src/knowledge/questions.rs`, `src/web/course/QuestionCard.tsx` | UPDATE | An option may open a page of the app (`path`, 02b) |
@@ -518,7 +518,7 @@ then, within each series: two blocks of equal length in the wrong order change p
 | Your count | `absences_of` (07a) | "The rule is not known" |
 
 - **IMPLEMENT**, the checklist: look at the slides, recording, do the reading, get a classmate's notes, check for announcements. Only those that exist; the last two always. A tick is saved, has no undo entry, and never changes the plan. When all are ticked, "How did it go?" is offered.
-- **IMPLEMENT**: `StudyView` gets `catch_up: CatchUpView | null`. `/api/today` gets only the block with its links, never the count (07a, Task 4).
+- **IMPLEMENT**: `StudyView` gets `catch_up: Option<CatchUpView>`. `/api/today` gets only the block with its links, never the count (07a, Task 4).
 - **GOTCHA**: announcement titles are untrusted text, shown as text. The page never shows their HTML.
 - **GOTCHA**: a lab or discussion has no topic (06b). Its block has files, tasks and the checklist.
 - **VALIDATE**: a lecture with everything (the PRD's example), with nothing, likely slides then [No], slides that the course never posts, a missed lab; each text; `StudyView` without a catch-up is unchanged.

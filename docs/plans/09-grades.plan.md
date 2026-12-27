@@ -146,13 +146,13 @@ Scores are **not** in `TaskView`. So Today, messages, the phone's copy and every
 | File | Action | Justification |
 |---|---|---|
 | `crates/engine/migrations/0015-grades.sql` | CREATE | `course_grading` |
-| `crates/rules/src/sources/records.rs`, `crates/engine/src/canvas/`: `endpoints.rs`, `map_records.rs`; `tests/support/fake-canvas/` | UPDATE | Optional fields and the kind `course_total` |
+| `crates/rules/src/sources/records.rs`, `crates/engine/src/canvas/`: `endpoints.rs`, `map_records.rs`; `tests/support/fake_canvas/` | UPDATE | Optional fields and the kind `course_total` |
 | `crates/rules/src/knowledge/field_schemas.rs`, `crates/engine/src/knowledge/`: `scores.rs`, `rebuild_course.rs` | UPDATE, CREATE | Fields `score`, `score_use`, `grade_group`; `list_scores` |
 | `crates/rules/src/grades/`: `fraction.rs`, `grade_types.rs`, `calculate_grade.rs`, `best_share.rs`, `what_is_needed.rs`, `show_percent.rs`, `read_cutoffs.rs`, `read_final_replaces.rs`, `explain_difference.rs`, `grade_history.rs` | CREATE | Pure rules |
 | `crates/engine/src/grades/`: `course_grades.rs`, `build_input.rs`, `routes.rs`; `crates/engine/src/core/changes.rs` | CREATE; UPDATE | From records to input; `Change` area `grades` |
 | `src/web/grades/`: `GradesPage.tsx`, `CourseGradePage.tsx`, `Working.tsx`, `WhatIf.tsx`, `ScoreForm.tsx`, `CutoffForm.tsx`, `GradeHistory.tsx` | CREATE | Screens |
 | `src/web/course/CoursePage.tsx` | UPDATE | Grade line |
-| `tests/fixtures/grades/examples.rs`, `tests/support/random_course.rs` | CREATE | The worked examples, generated courses |
+| `tests/fixtures/grades/examples.rs`, `tests/support/random_grades.rs` | CREATE | The worked examples, generated courses |
 
 ### NOT Building
 - Section 9 has no L items. Predicting grades, comparing with classmates and several years are out (PRD).
@@ -178,7 +178,7 @@ Scores are **not** in `TaskView`. So Today, messages, the phone's copy and every
 | `never_drop_external_ids` | `grade_group` | `rules.never_drop` | None |
 | `current_percent`, `final_percent`, `weights_applied` | new kind `course_total` | `computed_current_score`, `computed_final_score` in the enrollment; `apply_assignment_group_weights` on the course | Nothing to compare |
 
-- **IMPLEMENT**: `score` arrives as a number and becomes text with `String()`, which gives "8.33" back. `read_decimal` turns it into 833/100. Nothing is ever added as a floating-point number.
+- **IMPLEMENT**: `score` arrives as a number and is kept as text with `to_string()`, which gives "8.33" back. `read_decimal` turns it into 833/100. Nothing is ever added as a floating-point number.
 - **IMPLEMENT**, fact fields, written with `set_user_value`, so undo, joined tasks and sync safety work as they do for dates: `score` `{ points, possible }`, `score_use` (`counts`, `excused`, `left_out`), `grade_group` (id of a `weight_group` entry). The student's value wins. If Canvas's score is new or changes after it, the new question kind `score_changed` asks "Canvas now has another score for Quiz 4. Use it?" with `is_private: true` and no number in the prompt. It is not 02b's `source_changed`, because 05a tells that one on the phone as "may have moved".
 - **IMPLEMENT**, states: `excused` in Canvas is `use: excused`. "Graded" without a score is hidden: "The professor hasn't shown this score." It counts as open. Pass/fail and "complete" items count only if they have points and a score, else they are `left_out`, and listed as such. `is_missing` is Canvas's flag, or the student's [It's missing]. **Past its date without a score is not missing**: it says "No score yet".
 - **GOTCHA**: `list_scores` and its routes answer with `Cache-Control: no-store`, and are not on 05b's list of what the phone keeps. Scores are never logged (01b).
@@ -288,7 +288,7 @@ need for 87 = (87 - 46.33) / 0.45 = 90.38..., shown as 90.4
 - **VALIDATE**: keyboard, phone width and axe as in 03b, Task 7; undo of each setting; pass/fail; no scores; two owners (01b's test).
 
 #### 09a, Task 7: The worked examples and generated courses
-- **ACTION**: Write `examples.rs`, `random_course.rs` and their tests.
+- **ACTION**: Write `examples.rs`, `random_grades.rs` and their tests.
 - All numbers below were computed with a throwaway version of these rules, and again by the formula beside them.
 
 | # | Course | Result |

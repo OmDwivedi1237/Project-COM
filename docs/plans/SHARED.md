@@ -44,7 +44,7 @@ one program (Project COM)
 What this costs the owner: rules can't be changed without knowing a little Rust, or asking an AI to. To soften that, `crates/rules` uses plain functions and plain data, no traits, macros or lifetimes of its own unless the compiler demands one, and each rule stands beside a table of examples in words.
 
 - **Types** for the web side are generated from the Rust structs with [`ts-rs`](https://docs.rs/ts-rs/latest/ts_rs/), written by a test. So a changed field breaks the web build, and nobody writes a type twice.
-- **Purity is held by three checks, not by the compiler alone.** `crates/rules/Cargo.toml` lists no database, network or Tauri crate. `tests/architecture.rs` checks that list and refuses `std::fs`, `std::net`, `std::env` and `std::time`. And since `jiff` itself can read the clock, `crates/rules/clippy.toml` forbids `Timestamp::now`, `Zoned::now` and `TimeZone::system` (`disallowed-methods`), and `HashMap` and `HashSet` (`disallowed-types`), whose order differs from run to run: `BTreeMap` or a sorted list instead.
+- **Purity is held by three checks, not by the compiler alone.** `crates/rules/Cargo.toml` lists only `serde`, `serde_json`, `ts-rs`, `jiff`, and later `schemars` and `unicode-normalization` (02a), `num-rational`, `num-bigint` and `num-traits` (09a). A plan that needs another one adds it here with a reason. `tests/architecture.rs` checks that list and refuses `std::fs`, `std::net`, `std::env` and `std::time`. And since `jiff` itself can read the clock, `crates/rules/clippy.toml` forbids `Timestamp::now`, `Zoned::now` and `TimeZone::system` (`disallowed-methods`), and `HashMap` and `HashSet` (`disallowed-types`), whose order differs from run to run: `BTreeMap` or a sorted list instead.
 - Whole numbers of 64 bits would become `bigint` in TypeScript, while `JSON.parse` gives numbers. So `.cargo/config.toml` sets [`TS_RS_LARGE_INT`](https://github.com/Aleph-Alpha/ts-rs) to `number`. None of our numbers comes near 2^53.
 
 ### A2. One interface for window and phone
@@ -56,7 +56,7 @@ The engine has one [`axum`](https://docs.rs/axum/latest/axum/) `Router` with the
 | Way in | The one Tauri command `api`, with the envelope below | HTTP to `127.0.0.1:8787`, through Tailscale Serve |
 | Who is it | `Caller::Window`, set by the command | `Caller::Phone`, set by the listener after the access guard |
 | Screens | The same React app. `callApi()` picks the way in with `isTauri()`, and gives back the same thing both ways. | The same files, sent by the listener |
-| Not allowed | - | Routes marked `pc_only`: Canvas token, calendar links, restore, delete everything, approving a login, start with Windows, opening addresses or folders on the PC |
+| Not allowed | - | Routes marked `pc_only`: Canvas token and [Disconnect], calendar links, choosing the second backup folder, restore, export, delete everything, [Save a copy], switching phone access, approving a login, start with Windows, opening addresses or folders on the PC. A plan that marks another route adds it here. |
 
 - **The envelope.** A Tauri answer carries [only a body](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri/src/ipc/mod.rs), no status. So: *in*, the raw body, with method, path, `Content-Type` and `X-File-Name` as headers of the call, and no other header is passed on. *Out*, 4 bytes with the length of a small JSON head `{ status, content_type }`, that head, then the body as it is. `callApi()` unpacks it. It is defined once, in `src-tauri/src/api.rs` and `src/web/core/call-api.ts`, and tested with an error, a picture and an upload.
 - **Body limits**: 1 MB, and 25 MB for the routes named as uploads (02c, 06a). They are set in the router, because `axum` stops at [2 MB](https://github.com/tokio-rs/axum/blob/main/axum-core/src/extract/default_body_limit.rs) by itself. They hold for both ways in.
@@ -119,7 +119,7 @@ The engine has one [`axum`](https://docs.rs/axum/latest/axum/) `Router` with the
 | Web pages | [`scraper`](https://docs.rs/scraper/latest/scraper/) (html5ever) | |
 | Photos and scanned pages | [`ocrs`](https://github.com/robertknight/ocrs) with its two model files shipped along | Pure Rust, but its authors call it "an early preview", Latin letters only. Tried first on made-up scans (02a). If it is not good enough, the app says that it can't read pictures, and the dates are typed in (S2-07 allows this). Windows' own OCR is out: Microsoft says it needs an [app package](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr), which our installer doesn't make. |
 | Calendar files | [`icalendar`](https://docs.rs/icalendar/latest/icalendar/) reads, [`rrule`](https://docs.rs/rrule/latest/rrule/) repeats | Moved single events and Outlook's zone names are ours to handle and test (02b). Unverified in both crates. |
-| Days and time zones | [`jiff`](https://docs.rs/jiff/latest/jiff/) | Brings the time zone list along on Windows. Skipped and doubled hours follow the "compatible" rule by default, as the plans want. |
+| Days and time zones | [`jiff`](https://docs.rs/jiff/0.2/jiff/) 0.2, since `ts-rs` and `schemars` don't know version 1 yet | Brings the time zone list along on Windows. Skipped and doubled hours follow the "compatible" rule by default, as the plans want. |
 | Ollama, Canvas, ntfy, calendar links | [`reqwest`](https://docs.rs/reqwest/latest/reqwest/) over HTTPS; Ollama at `127.0.0.1:11434` | No `openssl`: `rustls` or Windows' own TLS. Forms: [`schemars`](https://docs.rs/schemars/latest/schemars/) makes the JSON Schema from the same struct that `serde` then checks the answer with |
 | Exact grades | [`num-rational`](https://docs.rs/num-rational/latest/num_rational/) with big whole numbers | No floating point in a grade (09a) |
 
@@ -213,7 +213,9 @@ docs/design/             the rejected first look, until it is replaced
 8. Each task names its test. A section is finished only when its PRD "Done when" list is. It can be merged earlier, with the user's own checks still open: see the [build rules](../../.claude/build-rules.md).
 9. Sketches in the plans show what is on a screen and in which order, never how it looks. No screen is built before the new `DESIGN.md` is approved.
 10. The web side decides nothing. It draws what a route answers, formats times and counts down. A rule that is needed on a screen is a route.
-11. No `unwrap()` or `expect()` outside tests, except where the line above says why it can't fail. No `unsafe` outside `src-tauri`.
+11. A type that a rule takes or gives is defined in `crates/rules/src/<area>/`. The functions around it that need the database are in `crates/engine/src/<area>/`, which passes the type on (`pub use`). The rules crate never names the engine. Where a snippet in a plan shows both together, this rule says which part goes where.
+12. **While `DESIGN.md` is not approved**, a section is built and merged without its screens: rules, database, jobs, routes, and the tests of all of them. A task that has both is done up to its routes. Files under `src/web/` that show something, their Playwright checks and their trace rows are listed in the build log as "waits for the look", and the PRD's status says "Built, screens open". After the approval one chat for each section builds what is on its list, in order, starting with 01a, Task 8. The next section doesn't wait for screens.
+13. No `unwrap()` or `expect()` outside tests, except where the line above says why it can't fail. No `unsafe` outside `src-tauri`.
 
 ## Names in two languages
 
@@ -389,6 +391,7 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 2 | If two sources agreed and Canvas then changed, the Canvas date is taken over. Every other disagreement asks. | Joins S2-22 with PRD part 4 |
 | 1 | The web side is rebuilt on change (`vite build --watch`) and loaded from the program. No Vite dev server. | One address and one CSP, the same as in the installed app. `tauri dev` runs with `--no-dev-server`, since it [starts one of its own](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-cli/src/dev.rs) otherwise. |
 | 2 | New libraries: `pdfium-render` with a pinned `pdfium.dll`, `zip`, `quick-xml`, `scraper`, `icalendar`, `rrule`; for photos and scans only: `ocrs` | Each does something we should not write ourselves. See A7. |
+| 2 | `unicode-normalization` for NFKC | Rust's standard library has none, and quotes must match exactly |
 | 2 | Photos are read by OCR, not by the AI model | An AI could invent the sentence it quotes |
 | 2 | An Ollama model that runs on another computer is refused | It can be called through the local address, and would send course text away |
 | 3 | Split into 03a (time, classes, calendar) and 03b (Today, Needs you, quick add), built in that order | Each can be checked alone, and 03b stands on 03a's records |
@@ -477,6 +480,9 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | All | The engine gets Windows abilities as a struct of functions, `Platform`, not as a trait or a second crate | It must run and be tested without Tauri, and nine functions need no more than that |
 | 1 | Restoring and deleting everything write `pending.json` and restart. The work is done before the database is opened. | Windows doesn't let open files be replaced |
 | 1 | `cargo-deny` and the pinned files are fetched by `npm run setup` into the project, each with its SHA-256 | Nothing is installed on the PC, and a changed file stops the build |
+| 1, 2 | `jiff` 0.2 instead of 1 | The newest `ts-rs` and `schemars` only know 0.2. A small change once they follow. |
+| 1 | `serde_rusqlite` turns rows into structs | A few lines of our own would have to repeat what it does for `bool`, empty fields and column names |
+| 10 | Cards are exported in the window only | On the phone a file would go to its downloads and stay there. S10-26 asks for no place. |
 | 1, 6 | [Save a copy] puts a file into `exports\files\` and opens that folder. No downloads, and only from the window. | A web view in a tray app has no download bar, and the phone has [Open in Canvas] |
 | All | The trials described in the plans ("Tried with a throwaway version") ran in JavaScript | They prove the rules and the numbers, not the Rust code. The same tables and generated cases are the tests of the Rust version. |
 | All | The first look is rejected. The owner chooses a new one before any screen is built. | The owner's words, 27 December 2026 |
@@ -616,3 +622,12 @@ Filled in by each agent when it checks the plan before its own. Rows up to "Fina
 | SHARED, architecture | Review of the Tauri shape | Uploads were refused by the guard and by a 2 MB limit; "a new device is approved" can't be built | Upload routes named; a login is approved (A2, A6) |
 | SHARED, architecture | Review of the Tauri shape | Calendar links were not in the list of secrets, names had no owner, and nobody said what is missing after a restore | A5 completed |
 | SHARED, architecture | Review of the Tauri shape | Screens could not know what the phone must not see, and nobody gave the engine the web files | `GET /api/me`, and a function that gives files (A2) |
+| Rust in 01a to 11 | Review of all plans | `AppError` stood in the rules crate, and rules used types of the engine. Neither can compile. | `AppError` is in the engine, and rule 11 says where types live |
+| 01a | Review of all plans | The newest `jiff` doesn't fit the newest `ts-rs` | Versions named, and proven in 01a, Task 2 |
+| 02b | Review of all plans | A question's `kind` was a fixed text, which can't be read back from the database (found while fixing) | `String` |
+| All | Review of all plans | Nothing said what a chat does while the look isn't approved | Rule 12 |
+| 02c | Review of all plans | [Open original] opened course files, against 01b | [Open in Canvas] and [Save a copy] |
+| SHARED, 01a | Review of all plans | The list of `pc_only` routes was incomplete | Completed in A2, and a test compares it |
+| 05a | Review of all plans | A backup restored on the same PC would have told old things again | `restored_at` |
+| 01b, 03b, 05a | Review of all plans | The phone offered to replace the token, which only the window may | Words that point to the PC |
+| 06b, 09a | Review of all plans | Both created `random_course.rs` | 09a's is `random_grades.rs` |

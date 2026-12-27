@@ -197,7 +197,7 @@ pub struct SchoolLogin { pub id: String, pub label: String, pub origin: String, 
 | `crates/engine/src/canvas/`: `official_login.rs`, `sign_in.rs`, `permissions.rs`, `schools.rs`, `schools.json`; `connect.rs`, `address.rs`, `sync.rs`, `token_login.rs` | CREATE; UPDATE | Real login; approved schools only; tokens only with a build switch |
 | `crates/rules/src/canvas/connection_state.rs`, `sync_timing.rs` | UPDATE | Two new cases; a minute of its own |
 | `src-tauri/src/updates.rs`, `src-tauri/tauri.conf.json`, `crates/engine/src/core/platform.rs` | CREATE; UPDATE | Looking for updates and installing them; signing |
-| `scripts/release.mjs` | CREATE | The steps of Task 5, for the user |
+| `scripts/release.mjs`; `package.json`, `src-tauri/Cargo.toml`, `src-tauri/src/main.rs` | CREATE; UPDATE | `npm run release`, the steps of Task 5, for the user; the updater plugin |
 | `src/web/canvas/LogInPage.tsx`, `src/web/settings/` | CREATE; UPDATE | Screens |
 | `tests/support/fake_canvas/` | UPDATE | Login pages in the fake |
 
