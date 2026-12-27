@@ -64,16 +64,19 @@ Use any skill or command that helps, without asking. These are expected:
 | Always | `ponytail:ponytail` at level `ultra`: the least code that fully solves it |
 | Carrying out the plan | `superpowers:subagent-driven-development`, `superpowers:test-driven-development` |
 | Something fails | `superpowers:systematic-debugging` |
-| Any screen | `impeccable:impeccable`, with DESIGN.md. Its look is settled: extend it, never invent a new one. |
+| Any screen | `impeccable:impeccable`, with the approved DESIGN.md. Extend that look, never invent a new one. |
 | Login, secrets, files or text from outside | `ecc:security-review` |
 | Branches and pull requests | `ecc:git-workflow` |
-| A skill for the language or library at hand | `ecc:typescript-patterns`, `ecc:react-patterns`, `ecc:e2e-testing` |
+| Rust code | `ecc:rust-patterns`, `ecc:rust-testing`. Reviewer: `ecc:rust-reviewer`. When a build fails: `ecc:rust-build-resolver` |
+| Screens and whole-app checks | `ecc:typescript-patterns`, `ecc:react-patterns`, `ecc:e2e-testing`, `ecc:windows-desktop-e2e` |
 | Before saying "done" | `superpowers:verification-before-completion` |
 
 ## Screens
 
-- `src/web/core/styles.css` is the real stylesheet, already built and checked. `docs/design/today.html` and `docs/design/states.html` show it in use. Extend it, and keep DESIGN.md true.
-- Clean, modern and calm. No gradients, glow, glass, stat tiles or walls of cards.
+- **No screen is built until `DESIGN.md` says "Approved by the owner", with a date.** Until then a section is built and merged without its screens, and its status in the PRD is "Built, screens open" ([SHARED.md](../docs/plans/SHARED.md), rule 12).
+- The owner rejected the first look and picked the direction "Skyline" on 27 December 2026. Until the new `DESIGN.md` is in, the one in the repo, `src/web/core/styles.css` and `docs/design/` still show the rejected look: don't build on them.
+- After the approval, extend the approved stylesheet and keep `DESIGN.md` true.
+- Modern, with its own character, and useful first. No gradients, glow, glass, stat tiles or walls of cards.
 - Look at every screen in a browser, light and dark, at 1280, 390 and 320 px, before calling it done.
 
 ## What needs the owner
@@ -81,12 +84,13 @@ Use any skill or command that helps, without asking. These are expected:
 Do safe, reversible work without asking. Some things only the owner can do, so build around them:
 
 - **Never** use a real Canvas account or token, run the scripts in `experiments/`, install programs, change Windows settings, register startup tasks, spend money, or send messages to anyone. Write the script, test what can be tested without it, and leave running it to the owner.
-- **Node 26** comes from the project's own packages: `node@26` as a dev dependency, so `npm run` uses it. Nothing is installed on the PC.
+- **Tools:** Rust 1.96 or newer (MSVC), Microsoft's C++ build tools, and Node 22, which only builds the web side. Check them first, as in part 01a, Task 1. If one is missing or too old, name the command for the owner and stop. Libraries come from Cargo and npm, inside the project. Nothing is installed on the PC.
+- **The installer:** build it, but never run it. Never switch on "start with Windows", and run only development builds.
 - **The AI model** isn't chosen. Use the plan's fake model in tests, and keep the real one switched off.
 - For each row under a plan's "Needs the user", take its written default.
 - **Section 0 has no results yet.** Build every task as if its tests had passed, against fakes and made-up data, even where a plan says a task waits for a result. In the debrief, name what a different result would change.
 - Checks marked "by the user" stay open. Never tick them, and never invent a result.
-- **A section is merged when everything a chat can check passes.** Its status in the PRD is then "Built, owner's checks open". The next section doesn't wait for those checks. Items only the owner can supply, such as DormWay's mistakes, stay open as `test.todo` and are listed.
+- **A section is merged when everything a chat can check passes.** Its status in the PRD is then "Built, owner's checks open". The next section doesn't wait for those checks. Items only the owner can supply, such as DormWay's mistakes, stay open as ignored Rust tests with a reason (`#[ignore = "..."]`) and are listed.
 - The private-words check needs a file only the owner can write. If it doesn't exist, use made-up data only and say that the check was not run.
 - Impeccable may ask to collect usage data. Don't answer for the owner, send nothing, and go on without the step that needs it.
 - Stuck after three real attempts: write down what is known, leave that piece out cleanly, and go on with what doesn't need it.
