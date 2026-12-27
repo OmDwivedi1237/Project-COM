@@ -136,7 +136,7 @@ M = must have for the section to be done. S = should have, included unless it bl
 | 8 | [Chat assistant](prd/08-chat.md) | Ask and change things by typing | 7 | planned | [plan](plans/08-chat.plan.md) |
 | 9 | [Grades](prd/09-grades.md) | Know where you stand and what it takes | 2, 4 | planned | [plan](plans/09-grades.plan.md) |
 | 10 | [Study mode](prd/10-study-mode.md) | The studying itself gets easier | 4, 6 | planned | [plan](plans/10-study-mode.plan.md) |
-| 11 | [Opening it to others](prd/11-other-students.md) | Classmates can log in officially | MVP and school approval | planned | [plan](plans/11-other-students.plan.md) |
+| 11 | [Opening it to others](prd/11-other-students.md) | Classmates install the app and log in officially | MVP and school approval | planned | [plan](plans/11-other-students.plan.md) |
 
 - **First usable version: Sections 0 to 5.** It finds everything, shows today, plans the week and notifies the phone.
 - **MVP: Sections 0 to 8.** Adds lectures, catch-up and chat. This is the first version that is clearly more than DormWay.

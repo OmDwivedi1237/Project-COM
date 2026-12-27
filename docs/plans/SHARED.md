@@ -44,7 +44,8 @@ one program (Project COM)
 What this costs the owner: rules can't be changed without knowing a little Rust, or asking an AI to. To soften that, `crates/rules` uses plain functions and plain data, no traits, macros or lifetimes of its own unless the compiler demands one, and each rule stands beside a table of examples in words.
 
 - **Types** for the web side are generated from the Rust structs with [`ts-rs`](https://docs.rs/ts-rs/latest/ts_rs/), written by a test. So a changed field breaks the web build, and nobody writes a type twice.
-- **Purity is held by the compiler**: `crates/rules/Cargo.toml` lists no database, network, clock or Tauri crate, and `tests/architecture.rs` checks that list and the use of `std::time`, `std::fs` and `std::net`.
+- **Purity is held by three checks, not by the compiler alone.** `crates/rules/Cargo.toml` lists no database, network or Tauri crate. `tests/architecture.rs` checks that list and refuses `std::fs`, `std::net`, `std::env` and `std::time`. And since `jiff` itself can read the clock, `crates/rules/clippy.toml` forbids `Timestamp::now`, `Zoned::now` and `TimeZone::system` (`disallowed-methods`), and `HashMap` and `HashSet` (`disallowed-types`), whose order differs from run to run: `BTreeMap` or a sorted list instead.
+- Whole numbers of 64 bits would become `bigint` in TypeScript, while `JSON.parse` gives numbers. So `.cargo/config.toml` sets [`TS_RS_LARGE_INT`](https://github.com/Aleph-Alpha/ts-rs) to `number`. None of our numbers comes near 2^53.
 
 ### A2. One interface for window and phone
 
@@ -52,12 +53,16 @@ The engine has one [`axum`](https://docs.rs/axum/latest/axum/) `Router` with the
 
 | | Window | Phone |
 |---|---|---|
-| Way in | The one Tauri command `api`: method, path and bytes in, bytes out ([raw requests and answers](https://v2.tauri.app/develop/calling-rust/) are supported) | HTTP to `127.0.0.1:8787`, through Tailscale Serve |
+| Way in | The one Tauri command `api`, with the envelope below | HTTP to `127.0.0.1:8787`, through Tailscale Serve |
 | Who is it | `Caller::Window`, set by the command | `Caller::Phone`, set by the listener after the access guard |
-| Screens | The same React app. `callApi()` picks the way in with `isTauri()`. Nothing else in the web side knows the difference. | The same files, sent by the listener |
-| Not allowed | - | Routes marked `pc_only`: Canvas token, restore, delete everything, approving a phone, start with Windows, opening addresses or folders on the PC |
+| Screens | The same React app. `callApi()` picks the way in with `isTauri()`, and gives back the same thing both ways. | The same files, sent by the listener |
+| Not allowed | - | Routes marked `pc_only`: Canvas token, calendar links, restore, delete everything, approving a login, start with Windows, opening addresses or folders on the PC |
 
+- **The envelope.** A Tauri answer carries [only a body](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri/src/ipc/mod.rs), no status. So: *in*, the raw body, with method, path, `Content-Type` and `X-File-Name` as headers of the call, and no other header is passed on. *Out*, 4 bytes with the length of a small JSON head `{ status, content_type }`, that head, then the body as it is. `callApi()` unpacks it. It is defined once, in `src-tauri/src/api.rs` and `src/web/core/call-api.ts`, and tested with an error, a picture and an upload.
+- **Body limits**: 1 MB, and 25 MB for the routes named as uploads (02c, 06a). They are set in the router, because `axum` stops at [2 MB](https://github.com/tokio-rs/axum/blob/main/axum-core/src/extract/default_body_limit.rs) by itself. They hold for both ways in.
 - `Caller` is put into the request by the way in, after any value from outside was removed. No header can claim to be the window.
+- **A screen knows who asks** from `GET /api/me` (`{ caller: "window" | "phone" }`), and leaves out what is `pc_only`. The route refuses it anyway. Tests start `test-app` as either one.
+- **The web files** are built into the Tauri program, and the engine knows no Tauri. So the engine takes a function "path to file", and `test-app` passes one that reads `dist/`.
 - **`GET` never changes anything**, and every request that changes something goes through one layer that also makes the plan again (04b). Both ways in pass that layer.
 - **No streams.** A Tauri command answers once, and whether Tailscale passes a stream on unchanged is unverified. The one place that wants words as they are written (08b) asks for the growing text every 250 ms, the same way on both.
 - Rejected: opening `http://127.0.0.1` inside the window. The port would have to be open all the time, and any program or web page on the PC could knock on it. Rejected too: one Tauri command for each action. The phone would need a second list of the same things.
@@ -68,35 +73,39 @@ The engine has one [`axum`](https://docs.rs/axum/latest/axum/) `Router` with the
 
 - Evidence against jobs in a hidden window: Microsoft says of a hidden WebView2 that Chromium "throttles activities on the page" and that some tasks "are run less frequently" ([IsVisible](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2controller.isvisible)); suspending "pauses WebView script timers" ([TrySuspendAsync](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2.trysuspendasync)); Chromium checks some timers of a hidden page only [once a minute](https://developer.chrome.com/blog/timer-throttling-in-chrome-88).
 - **Closing the window really closes it**, and the program goes on in the tray. This gives the memory of the web view back to the PC. When the last window closes, Tauri raises [`ExitRequested`](https://docs.rs/tauri/latest/tauri/enum.RunEvent.html) without a code, and the app answers `prevent_exit()`. [Quit] in the tray menu ends it for real, with the words "No syncs and no reminders until you open it again". Unverified until 01a, Task 1: that nothing else ends the program then.
+- **Opening it again builds a new window**, by one function `open_window()` for the first start, the tray and a second start. It always runs as an async task: Tauri warns that building a window ["deadlocks when used in a synchronous command or event handlers"](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri/src/webview/webview_window.rs) on Windows. In `tauri.conf.json` the window has `create: false`, or `--hidden` would open it anyway.
 - **Tray**: [built in](https://v2.tauri.app/learn/system-tray/). Open, Sync now, last sync, Quit.
 - **One running copy**: the official [single-instance plugin](https://v2.tauri.app/plugin/single-instance/), registered first. A second start opens the window of the first.
-- **Start with Windows**: the official [autostart plugin](https://v2.tauri.app/plugin/autostart/), with the argument `--hidden`. It is a per-user entry, needs no administrator, and runs **after signing in**. On by default in the installed app, a switch in Settings, never set by a development build.
+- **Start with Windows**: the official [autostart plugin](https://v2.tauri.app/plugin/autostart/), with the argument `--hidden`. It is a per-user entry, needs no administrator, and runs **after signing in**. On by default in the installed app, a switch in Settings, never set by a development build. **Running a newer installer by hand removes the entry** ([installer script](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi)), so the installed app writes it again at every start while the switch is on.
 - **Sleep**: one ticker each minute. A gap of more than 3 minutes means that the PC slept or the program stood still: everything that is due runs once.
-- **Crashes**: a panic inside a job or a request is caught, logged and counted as a failure of that job only. If the whole program dies, it stays off until it is opened or the student signs in again. Windows' own restart for crashed programs only [offers](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-registerapplicationrestart) a restart, so it is not used. The student is told by the message that waits at ntfy ("Canvas was last checked at...", 05a).
+- **Crashes**: a panic in a request becomes a 500 (`tower-http`'s `CatchPanic` layer on the router), and one in a job is a failure of that job, since each run is its own task. So `panic = "abort"` is forbidden in `Cargo.toml`, although Tauri's page on [app size](https://v2.tauri.app/concept/size/) suggests it. A lock that a panic left "poisoned" is taken anyway, because its transaction was rolled back on the way out. 01a tests it: a route that panics inside a transaction, then a normal one. If the whole program dies, it stays off until it is opened or the student signs in again. Windows' own restart for crashed programs only [offers](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-registerapplicationrestart) a restart, so it is not used. The student is told by the message that waits at ntfy ("Canvas was last checked at...", 05a).
 - **What is lost against the Node plan**: nothing runs before the student signs in to Windows. After an update that restarts the PC at night, Windows can [sign the user in and lock the screen](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/component-updates/winlogon-automatic-restart-sign-on--arso-) by itself. Whether it does on Windows 11 Home is unverified, and is part of 0D's test 5.
 
 ### A4. The database
 
 - **Only the engine opens it**, with [`rusqlite`](https://docs.rs/crate/rusqlite/latest) and its bundled SQLite (3.55, compiled with [FTS5](https://github.com/rusqlite/rusqlite/blob/master/libsqlite3-sys/build.rs)). There is no SQL plugin and no path from the web side to the file.
-- **One connection behind one lock.** A request or job takes the lock for its database work and never holds it across a network call or a wait. So what the plans call "one transaction, without a pause" stays true. Database work runs on `spawn_blocking` threads, so a long query doesn't stop the phone listener.
+- **One connection behind one lock, taken once.** The edge takes it: a route or a job step calls `with_db(owner, |db| ...)` on a `spawn_blocking` thread, so a long query doesn't stop the phone listener. Everything inside gets `&OwnerDb`, which borrows the held connection, and never locks again. The lock is never held across a network call or a wait, so what the plans call "one transaction, without a pause" stays true.
+- **Transactions join.** `rusqlite`'s own `transaction()` can't be nested, and functions of several areas must be able to run as one change. So `db.transaction(...)` counts its depth: the outermost one begins and commits, an inner one joins, and an error anywhere rolls back all of it. `rehearse` (08a) must be the outermost.
 - **Owner**: every table has `owner_id`, and `OwnerDb` is the only type with query functions. It binds `:owner_id` itself and refuses SQL without it (01a, REPOSITORY_PATTERN).
 - **Migrations**: numbered SQL files built into the program, run at start, each in a transaction, after a copy of the database. `PRAGMA user_version` holds the number. A database from a newer version is refused with words, never opened.
-- **Backup** is `VACUUM INTO` plus the files. **Restore** unpacks and checks the backup in a new folder, swaps the folders at the next start, and restarts the program by itself. The old folder stays until the restored one has opened.
-- **Data folder**: `STUDY_HOME`, default `%LOCALAPPDATA%\Project COM`. Never a synced folder: a cloud drive that touches an open database can break it.
+- **Backup** is `VACUUM INTO` plus the files. **Restore** unpacks and checks the backup in a new folder, swaps the `data` folders at the next start, before the database is opened, restarts the program by itself, and then opens the window even if the program was started hidden. The old folder stays until the restored one has opened.
+- **Data folder**: `STUDY_HOME`, default `%LOCALAPPDATA%\study-app-data`, with `data\` (database and files), `backups\` and `logs\` in it. The name is fixed and is not the product's. It must be neither `%LOCALAPPDATA%\<product name>`, where the installer [puts the program](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi), nor `%LOCALAPPDATA%\<identifier>`, where WebView2 keeps its files and which the uninstaller can delete. Never a synced folder: a cloud drive that touches an open database can break it.
+- **A development build is another app.** `src-tauri/tauri.dev.conf.json` gives it its own identifier, ending in `.dev`. That ending also gives it its own data folder (`study-app-data-dev`), port (8788), names in the Credential Manager and tray title, and no start with Windows. Without this, the installed app's single-instance lock would swallow it, or it would migrate the real database. Tests always set `STUDY_HOME` to a temporary folder.
 
 ### A5. Secrets
 
-- The Canvas token and the ntfy topic go into the **Windows Credential Manager**, through [`keyring-core`](https://docs.rs/keyring-core/latest/keyring_core/) with [`windows-native-keyring-store`](https://docs.rs/windows-native-keyring-store/latest/windows_native_keyring_store/). Windows encrypts them for this Windows account. Persistence is set to `Local`, since the default (`Enterprise`) may copy them to other PCs. One entry holds at most [2,560 bytes](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw).
+- **What is secret**: the Canvas token (01b), the calendar links (02b, 03a), the ntfy topic (05a). They go into the **Windows Credential Manager**, through [`keyring-core`](https://docs.rs/keyring-core/latest/keyring_core/) with [`windows-native-keyring-store`](https://docs.rs/windows-native-keyring-store/latest/windows_native_keyring_store/). Windows encrypts them for this Windows account. Persistence is set to `Local`, since the default (`Enterprise`) may copy them to other PCs. One entry holds at most [2,560 bytes](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw).
+- An entry is named `<identifier>/<owner id>/<name>`. The store is Windows-only, so `src-tauri` sets it as `keyring-core`'s default store at start, and the engine uses only `keyring-core`. Tests set its mock store.
 - This replaces the key file and the encrypted table of the Node plan. That design was needed because the server ran before signing in. The new app never does.
-- So a backup, an export or a copied data folder holds no secret by construction, and a restore on another PC asks for the token once.
+- So a backup, an export or a copied data folder holds no secret by construction. After a restore **on another PC** Settings lists what is missing: the token, each calendar link, and a new ntfy topic, which must also be entered on the phone, or messages go nowhere. "Delete everything" removes the entries too.
 - **What it doesn't stop**: another program running as the same Windows user can ask for the entry. That was true of the key file too.
-- `Secret` is a type that prints as `[secret]`, has no `Serialize`, and is only opened inside the Canvas and ntfy senders. The log scrubber is a second net. The token goes in through one `pc_only` route and never comes out of any. Tests use the crate's mock store, and a development build uses other entry names than the installed app.
+- `Secret` is a type that prints as `[secret]`, has no `Serialize`, and is only opened inside the Canvas and ntfy senders. The log scrubber is a second net. The token goes in through one `pc_only` route and never comes out of any. 
 
 ### A6. The phone
 
 - The program answers the phone itself: a small HTTP listener (the same `axum` router plus the access guard) on `127.0.0.1:8787`, started only while "Phone access" is on. [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) carries it to the student's own devices with HTTPS. Tailscale's own advice is to listen on localhost only.
-- **Login**: Serve adds `Tailscale-User-Login` and removes a copy that came from outside. The guard accepts only the approved login, the approved host name, and `Origin` plus JSON for changes. A new device is approved **in the PC window**. Requests through Funnel (public) [carry no identity](https://tailscale.com/docs/features/tailscale-serve), so they are refused. No cookie and no pairing code: an iPhone keeps the storage of Safari and of an app on the home screen apart.
-- **Accepted, as before**: another program on this PC could knock on the port with a made-up header. It would already run as the student.
+- **Login**: Serve adds `Tailscale-User-Login` and removes a copy that came from outside. The guard accepts only the approved login, the approved host name (never `localhost` or an IP address), and for changes our own `Origin` with JSON, or with `application/octet-stream` on the routes named as uploads. **What is approved is a login, not a device**, once, in the PC window. Any other device with the same Tailscale account then gets in without a question, and Settings says so; a lost phone is removed at Tailscale. Requests through Funnel (public) [carry no identity](https://tailscale.com/docs/features/tailscale-serve), so they are refused. No cookie and no pairing code: an iPhone keeps the storage of Safari and of an app on the home screen apart.
+- **Accepted, as before**: another program on this PC, also one of another Windows account, could knock on the port with made-up headers while "Phone access" is on. This PC has one user.
 - **Screens on the phone** are the same web files, put on the home screen (manifest and service worker). The service worker is registered only outside the Tauri window.
 - **PC asleep or off**: the phone shows the app from its own copy and the last Today with its time, and says "Can't reach your PC". Messages planned ahead still arrive, because they wait at ntfy (05a). Nothing typed on the phone is kept for later.
 - **Tauri on the phone itself: not used.** iOS builds need [Xcode on a Mac](https://v2.tauri.app/start/prerequisites/) and a paid Apple account to [hand them out](https://v2.tauri.app/distribute/app-store/); app stores are out of scope in the PRD; and the phone app would still have to ask this PC for everything over the same HTTP listener. It would add an app and remove nothing.
@@ -105,15 +114,18 @@ The engine has one [`axum`](https://docs.rs/axum/latest/axum/) `Router` with the
 
 | Job | Way | Notes |
 |---|---|---|
-| Reading a PDF: text with positions, and drawing a page | [`pdfium-render`](https://docs.rs/pdfium-render/latest/pdfium_render/) with a `pdfium.dll` that ships with the app, the [build without V8](https://github.com/bblanchon/pdfium-binaries), so it can run no script | The DLL's version and SHA-256 are written in the repo and checked at build time and at start |
+| Reading a PDF: text with positions, and drawing a page | [`pdfium-render`](https://docs.rs/pdfium-render/latest/pdfium_render/) with a `pdfium.dll` that ships with the app, the [build without V8](https://github.com/bblanchon/pdfium-binaries), so it can run no script | See "Parts that aren't crates" below |
 | PowerPoint and Word | [`zip`](https://docs.rs/zip/latest/zip/) and [`quick-xml`](https://docs.rs/quick-xml/latest/quick_xml/), with our own size limits. Neither page promises protection against ZIP bombs. | `quick-xml` reports a `DOCTYPE` as its own event and answers unknown entities with an error. A file with a `DOCTYPE` is refused. |
 | Web pages | [`scraper`](https://docs.rs/scraper/latest/scraper/) (html5ever) | |
-| Photos and scanned pages | [`ocrs`](https://github.com/robertknight/ocrs) with its two model files shipped along | Pure Rust, but its authors call it "an early preview", Latin letters only. Tried first on made-up scans (02a). Fallback: `tesseract.js` in the open window. Windows' own OCR is out: Microsoft says it needs an [app package](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr), which our installer doesn't make. |
+| Photos and scanned pages | [`ocrs`](https://github.com/robertknight/ocrs) with its two model files shipped along | Pure Rust, but its authors call it "an early preview", Latin letters only. Tried first on made-up scans (02a). If it is not good enough, the app says that it can't read pictures, and the dates are typed in (S2-07 allows this). Windows' own OCR is out: Microsoft says it needs an [app package](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr), which our installer doesn't make. |
 | Calendar files | [`icalendar`](https://docs.rs/icalendar/latest/icalendar/) reads, [`rrule`](https://docs.rs/rrule/latest/rrule/) repeats | Moved single events and Outlook's zone names are ours to handle and test (02b). Unverified in both crates. |
 | Days and time zones | [`jiff`](https://docs.rs/jiff/latest/jiff/) | Brings the time zone list along on Windows. Skipped and doubled hours follow the "compatible" rule by default, as the plans want. |
-| Ollama, Canvas, ntfy, calendar links | [`reqwest`](https://docs.rs/reqwest/latest/reqwest/) over HTTPS; Ollama at `127.0.0.1:11434` | Forms: [`schemars`](https://docs.rs/schemars/latest/schemars/) makes the JSON Schema from the same struct that `serde` then checks the answer with |
+| Ollama, Canvas, ntfy, calendar links | [`reqwest`](https://docs.rs/reqwest/latest/reqwest/) over HTTPS; Ollama at `127.0.0.1:11434` | No `openssl`: `rustls` or Windows' own TLS. Forms: [`schemars`](https://docs.rs/schemars/latest/schemars/) makes the JSON Schema from the same struct that `serde` then checks the answer with |
+| Exact grades | [`num-rational`](https://docs.rs/num-rational/latest/num_rational/) with big whole numbers | No floating point in a grade (09a) |
 
-**Untrusted files are read in a child process**: the same program file started with `--read-file`, which gets the bytes, gives back text or a picture, and ends. A Windows job object limits its memory and ends it with the parent, and a timer ends it when it hangs. A crash in PDFium then costs one file, not the app. This is not a second program to install, and it lives for seconds. It is no full sandbox: a hole in PDFium would still run as the student. The branch for `--read-file` comes before the single-instance check. `src-tauri` hands the engine the way to start and limit this child, so the engine has no Windows code in it.
+**Parts that aren't crates.** `pdfium.dll` and the two `ocrs` model files are not in the repo. `npm run setup` downloads the exact versions named in `src-tauri/resources/versions.json` and refuses a file whose SHA-256 differs; the build checks it again. A test that needs one and doesn't find it fails with "run npm run setup".
+
+**Untrusted files are read in a child process**: the same program file started with `--read-file`, which gets the bytes, gives back text or a picture, and ends. A Windows job object limits its memory and ends it with the parent, and a timer ends it when it hangs. A crash in PDFium then costs one file, not the app. This is not a second program to install, and it lives for seconds. It is no full sandbox: a hole in PDFium would still run as the student. The branch for `--read-file` comes before the single-instance check. `src-tauri` hands the engine the way to start and limit this child, so the engine has no Windows code in it. `test-app` knows `--read-file` too, without the memory limit, and the limit itself has its own test in `src-tauri`.
 
 ### A8. Tests
 
@@ -125,20 +137,20 @@ The engine has one [`axum`](https://docs.rs/axum/latest/axum/) `Router` with the
 | Real window | Playwright connected to the built app through [WebView2's debugging port](https://playwright.dev/docs/webview2) | A handful of checks: window opens, `api` answers, CSP holds, an outside link does not open inside | Anything outside the web page |
 | By hand | A list in 01a and 05b | Tray menu, start with Windows, sleep and wake, installer, SmartScreen, a real phone, real Canvas, real Ollama | |
 
-Tauri's [WebDriver route](https://v2.tauri.app/develop/tests/webdriver/) also works on Windows, but needs `tauri-driver` and an Edge driver of exactly the installed version. It isn't used.
+Tauri's [WebDriver route](https://v2.tauri.app/develop/tests/webdriver/) also works on Windows, but needs `tauri-driver` and an Edge driver of exactly the installed version. It isn't used. The real-window checks run on a development build, so they never touch the installed app or its data.
 
 ### A9. Permissions, CSP and what the web side may do
 
 - [By default](https://v2.tauri.app/security/capabilities/) every command of an app may be called from every window. So `build.rs` lists the only command (`AppManifest::new().commands(&["api"])`), and one capability gives `allow-api` to the window `main`. No plugin permission and no core permission is given to the web side. `withGlobalTauri` stays off.
-- CSP in `tauri.conf.json`: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; frame-src 'none'`. Tauri [adds its own hashes](https://v2.tauri.app/security/csp/) at build time. The phone gets the same policy as a header, with `connect-src 'self'`.
-- The window never goes anywhere else: every navigation away from the app's own address is stopped. An outside `https` link goes to a `pc_only` route, which checks it and opens the student's normal browser.
+- CSP in `tauri.conf.json`: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; frame-src 'none'`. Tauri [adds its own hashes](https://v2.tauri.app/security/csp/) at build time. The phone gets it as a header, with `connect-src 'self'`, and three more lines, because `default-src 'none'` [would block them](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/manifest-src): `manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'`.
+- The window never goes anywhere else: every navigation away from the app's own address is stopped. A link with `target="_blank"` does nothing in WebView2 by itself, so in the window an outside `https` link goes to a `pc_only` route, which checks it and opens the student's normal browser.
 - Course text is never shown as HTML.
 
 ### A10. Installer, versions and updates
 
 - **Installer**: Tauri's NSIS `-setup.exe`, [for the current user, without administrator rights](https://v2.tauri.app/distribute/windows-installer/). No MSI. WebView2 is [part of Windows 11](https://v2.tauri.app/start/prerequisites/). The first installer build downloads the NSIS tools by itself (from general knowledge, unverified).
 - **Not signed.** A certificate costs money each year. If the file came from a browser, Windows shows ["Windows protected your PC"](https://v2.tauri.app/distribute/sign/windows/): More info, then Run anyway. An installer that was built on this PC normally shows nothing. If **Smart App Control** is on, Windows blocks unknown unsigned programs, and [there is no exception for a single app](https://learn.microsoft.com/windows/apps/develop/smart-app-control/overview). On this PC the registry says that it is off.
-- **Updates**: run the newer `-setup.exe`. It closes the app and replaces it, and the data folder is untouched. Tauri's updater is not used: it [must have a signing key](https://v2.tauri.app/plugin/updater/) that can never be lost, and an address to ask, for one PC that builds its own app. Section 11 reopens this.
+- **Updates**: run the newer `-setup.exe`. It closes the app and replaces it, and the data folder is untouched. Start with Windows comes back at the next start of the app (A3). Tauri's updater is not used: it [must have a signing key](https://v2.tauri.app/plugin/updater/) that can never be lost, and an address to ask, for one PC that builds its own app. Section 11 reopens this.
 - **Version**: one number in the root `Cargo.toml`, `0.<section>.<fix>`. Without a number of its own, Tauri [takes Cargo's](https://v2.tauri.app/reference/config/). It is shown in Settings, in the log and in each backup.
 
 ### A11. Section 11 when everything is a desktop app
@@ -147,7 +159,6 @@ A rented server for many students no longer fits: it would be a second product w
 
 The hard point is the login. A secret shipped inside an app [is no secret](https://datatracker.ietf.org/doc/html/rfc8252#section-8.5), and whether a school's Canvas gives out logins without one (PKCE) is **unknown**. It is a question to the school and to Instructure, never read out of Canvas's docs by a chat. If the answer is no, a small login service would be needed, and the owner decides again.
 
-The road to a server is not closed: the engine has no window in it and every row has an owner. It is not built, tested or promised either.
 
 ### A12. What Part 01a, Task 1 has to prove
 
@@ -155,10 +166,11 @@ Nothing else starts before these hold in a real build on this PC:
 
 1. `npm run tauri build` works with the tools that are here, and gives a `-setup.exe`.
 2. The window shows a value that Rust read from a SQLite table through the command `api`.
-3. After the window is closed, the process goes on and a test job still ticks each minute. [Quit] ends it.
-4. A second start opens the first one's window.
+3. After the window is closed, the process goes on and a test job still ticks each minute. Then the tray's [Open] opens it, it is closed again, and a second start opens it. Started with `--hidden`, no window appears. [Quit] ends it.
+4. The installed app and a development build run side by side, each with its own data.
 5. `cargo test` runs the same route without a window.
 6. The CSP blocks an inline script, and a link to another address doesn't open in the window.
+7. An error, a picture and an upload pass the envelope of `api` unchanged. A panic in a route gives a 500, and the next request works.
 
 If one fails, the plan is corrected here first.
 
@@ -168,7 +180,7 @@ If one fails, the plan is corrected here first.
 |---|---|
 | Microsoft C++ Build Tools with "Desktop development with C++" | There: Build Tools 2022 with MSVC 14.44 and Windows SDK 10.0.22621 |
 | WebView2 runtime | There: 159 |
-| Rust, MSVC version | There: 1.92. The official Tauri plugins now ask for [1.94](https://github.com/tauri-apps/plugins-workspace). Either the owner runs `rustup update stable` (recommended), or 01a pins the newest older plugin versions that accept 1.92. |
+| Rust, MSVC version | There: 1.92. The official Tauri plugins now ask for [1.94](https://github.com/tauri-apps/plugins-workspace). **The owner runs `rustup update stable` once, before Section 1 starts.** |
 | Node as a build tool | There: 22.17 |
 | Free disk | 29 GB. A Rust build folder can take 5 to 10 GB (estimate). `cargo clean` gives it back. |
 
@@ -228,141 +240,141 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | AI pass rule: missed, wrong date, flagged uncertain, invented, real quote | Scoring terms | Section 0 | [Section 0 plan](00-prove-the-risks.plan.md), Task 8 |
 | `docs/results/00-results.md` | Written results, with courses as Course A, Course B | Section 0 | [Section 0 plan](00-prove-the-risks.plan.md), Task 13 |
 | Core data model: table names, key columns, and which section adds each | Database. Later sections may add, not rename. | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), "Core data model" |
-| `STUDY_HOME` (default `~/.study-assistant`), `STUDY_PORT` (8787), `STUDY_KEY_FILE` | Settings from the environment | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), "Where things live" |
-| `OwnerDb`, `resolveOwner(request)` | The only way to the database, and to the owner | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), REPOSITORY_PATTERN, Task 3 |
+| `STUDY_HOME` (default `%LOCALAPPDATA%\study-app-data`, with `data\`, `backups\`, `logs\`), `STUDY_PORT` (8787). A development build has its own of both. | Settings from the environment | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), "Where things live" |
+| `with_db(owner, work)`, `OwnerDb`, `db.transaction(work)`, `owner_of(caller)` | The only way to the database, and to the owner. The lock is taken once, transactions join. | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), REPOSITORY_PATTERN, Task 4 |
+| `Caller` (`Window`, `Phone`), `pc_only`, command `api`, `callApi`, `GET /api/me` | Who asks, what the phone may not, and the one way in for the window | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), SERVICE_AND_ROUTE_PATTERN, Tasks 1 and 7 |
+| `Registry` | What later sections add at start: questions, undo, change handlers, message kinds, Chat actions. The same name again replaces it. | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), REGISTRY |
 | `AppError`, `ErrorCode`, and the `{ error: { code, message } }` answer | Error shape. Areas add codes. | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), ERROR_HANDLING |
-| `Secret`, `saveSecret`, `readSecret` | Secrets and log scrubbing | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), LOGGING_PATTERN, Task 4 |
-| `recordActivity`, `registerUndo`, `undoActivity` | Activity log and undo | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), ACTIVITY_PATTERN |
-| `Job` | Everything that runs on a schedule or after waking | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), JOB_PATTERN |
-| `readSetting`, `saveSetting` | Student's settings, one list with defaults | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), Task 5 |
-| `useApi`, `StatusLine`, `src/shared/time.ts` | Web shell, and showing times in the school's zone | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), Task 7 |
-| `makeTestApp`, `architecture.test.ts` | Test app with two owners, and rule checks | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), TEST_STRUCTURE, Task 1 |
-| `importRecords`, `RecordInput`, `recordKinds` | The one way outside data enters, from any source | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), IMPORT_PATTERN, RECORD_SHAPE |
-| `CanvasSource`, `ReadResult` | Canvas boundary. The login stays inside `src/server/canvas`. | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), CANVAS_BOUNDARY |
-| `ensureFile` | Get a course file's content, downloading only if needed | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 9 |
-| `connectionState`, `dueReminder` | Connection status and expiry reminders. Section 5 sends them. | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 8 |
-| Fake Canvas, `describeForEachLogin` | Test support | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 3 |
-| `openPublicUrl` | The only way to open an address outside Canvas. Refuses private network addresses. | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 2 |
-| `fillForm`, `FormJob`, `FormResult`, `AiModel`, `aiFor(db)` | AI boundary: read this text, fill in this form. "waiting" is a normal result. The queue always comes from `aiFor(db)`, also for `writeText`. | Section 2a | [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), AI_BOUNDARY |
+| `Secret`, `save_secret`, `read_secret`, `delete_secret`, `list_missing_secrets` | Secrets in the Windows Credential Manager, and log scrubbing | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), LOGGING_PATTERN, Task 5 |
+| `record_activity`, `register_undo`, `undo_activity` | Activity log and undo | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), ACTIVITY_PATTERN, Task 6 |
+| `Job` | Everything that runs on a schedule or after waking | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), JOB_PATTERN, Task 6 |
+| `read_setting`, `save_setting` | Student's settings, one list with defaults | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), Task 6 |
+| `useApi`, `StatusLine`, `src/web/core/show-time.ts` | Web shell, and showing times in the school's zone | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), Task 8 |
+| `make_test_app`, `test-app`, `architecture.rs`, `npm run check`, `test`, `build`, `test:e2e`, `test:window`, `audit`, `setup` | Test engine with two owners, the test-only program for Playwright, rule checks, commands | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), TEST_STRUCTURE, Tasks 2 and 4 |
+| `import_records`, `RecordInput`, `record_kinds` | The one way outside data enters, from any source | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), IMPORT_PATTERN, RECORD_SHAPE |
+| `CanvasSource`, `ReadResult` | Canvas boundary. The login stays inside `crates/engine/src/canvas`. | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), CANVAS_BOUNDARY |
+| `ensure_file` | Get a course file's content, downloading only if needed | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 9 |
+| `connection_state`, `due_reminder` | Connection status and expiry reminders. Section 5 sends them. | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 8 |
+| Fake Canvas, `describe_for_each_login` | Test support | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 3 |
+| `open_public_url` | The only way to open an address outside Canvas. Refuses private network addresses. | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 2 |
+| `fill_form`, `FormJob`, `FormResult`, `AiModel`, `ai_for(db)` | AI boundary: read this text, fill in this form. "waiting" is a normal result. The queue always comes from `ai_for(db)`, also for `write_text`. | Section 2a | [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), AI_BOUNDARY |
 | UNTRUSTED_TEXT_PATTERN | How outside text is put in a prompt | Section 2a | [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), UNTRUSTED_TEXT_PATTERN |
 | `ParsedDocument`, tables `document`, `document_page` | Text of any file or page, by page | Section 2a | [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), PARSED_DOCUMENT, Tasks 1, 2 |
-| `locateQuote`, `normalizeForMatch` | The exact quote check | Section 2a | [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), Task 3 |
-| `resolveWhen`, `WhenContext`, `WhenResult` | Words to a date. Server only. | Section 2a | [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), Task 4 |
+| `locate_quote`, `normalize_for_match` | The exact quote check | Section 2a | [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), Task 3 |
+| `resolve_when`, `WhenContext`, `WhenResult` | Words to a date | Section 2a | [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), Task 4 |
 | `npm run score -- <model>` | Scores any model on the scoring set | Section 2a | [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), Task 8 |
-| `fact` rows and who may write them, `chooseValue` | Sources, corrections and conflicts | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), FACT_MODEL, Task 2 |
+| `fact` rows and who may write them, `choose_value` | Sources, corrections and conflicts | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), FACT_MODEL, Task 2 |
 | `DueValue` | A day, and a moment if a time was given | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), DUE_VALUE |
-| `listTasks`, `TaskView`, `TaskType`, `Chosen` | How every section reads deadlines | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), TASK_VIEW |
+| `list_tasks`, `TaskView`, `TaskType`, `Chosen` | How every section reads deadlines | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), TASK_VIEW |
 | `course_entry` and its kinds | Meetings, topics, weights, policies, people, breaks, outside sites | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), Task 1 |
-| `setUserValue`, `clearUserValue`, `addTask`, `hideTask`, `showTask` | Changes by the student, with undo | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), Task 5 |
-| `matchItem`, `titleParts` | Same item or not | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), Task 3 |
-| `QuestionInput`, `askQuestion`, `registerAnswer`, `answerQuestion`, `hideQuestion`, `listQuestions`, `QuestionCard` | Everything that waits for the student | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), QUESTION_CONTRACT |
-| `addCanvasItems`, `updateCanvasDates` settings: `acts` or `asks` | How much the app does alone | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), Task 4 |
-| `parse-calendar.ts` | Reads a calendar file | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), Task 6 |
+| `set_user_value`, `clear_user_value`, `add_task`, `hide_task`, `show_task` | Changes by the student, with undo | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), Task 5 |
+| `match_item`, `title_parts` | Same item or not | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), Task 3 |
+| `QuestionInput`, `ask_question`, `register_answer`, `answer_question`, `hide_question`, `list_questions`, `QuestionCard` | Everything that waits for the student | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), QUESTION_CONTRACT |
+| `add_canvas_items`, `update_canvas_dates` settings: `acts` or `asks` | How much the app does alone | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), Task 4 |
+| `parse_calendar` | Reads a calendar file | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), Task 6 |
 | `reading`, `reading_item` | What the AI proposed, before it counts | Section 2c | [Part 02c](02-course-knowledge.plan.md#part-02c-syllabus-review-hidden-deadlines-and-coverage), READING_STATE |
-| `checkCoverage`, `CoverageLine` | What was found and what is missing | Section 2c | [Part 02c](02-course-knowledge.plan.md#part-02c-syllabus-review-hidden-deadlines-and-coverage), COVERAGE_LINE |
-| `listCourseEntries`, `EntryView`, `SourceLine` | Reading meetings, topics, weights and policies with their sources | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), TASK_VIEW |
-| `Question`, `Answer`, `AnswerHandler`, `relevantOn` (order), `expiresOn` (when it goes) | Shapes of the question contract | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), QUESTION_CONTRACT |
-| `schoolTimeZone`, `toDueValue` | The school's zone, and a day and clock time to a `DueValue`. Server only. | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), Task 1, DUE_VALUE |
-| `ClassMeeting`, `listMeetings`, `changeMeeting`, `clearMeetingChange`, `addMeeting` | Dated classes with permanent ids. `regenerateMeetings` never touches `meeting_change`. | Section 3a | [Part 03a](03-calendar-and-today.plan.md#part-03a-time-classes-and-the-calendar), CLASS_MEETING |
-| `registerChangeHandler`, `announceChange`, `Change` | Tells later parts that something a plan depends on changed. Areas here: `course`, `meetings`, `busy`, `school_days`, `settings`. Later sections add theirs to the type. | Section 3a | [Part 03a](03-calendar-and-today.plan.md#part-03a-time-classes-and-the-calendar), CHANGE_SIGNAL |
+| `check_coverage`, `CoverageLine` | What was found and what is missing | Section 2c | [Part 02c](02-course-knowledge.plan.md#part-02c-syllabus-review-hidden-deadlines-and-coverage), COVERAGE_LINE |
+| `list_course_entries`, `EntryView`, `SourceLine` | Reading meetings, topics, weights and policies with their sources | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), TASK_VIEW |
+| `Question`, `Answer`, `AnswerHandler`, `relevant_on` (order), `expires_on` (when it goes) | Shapes of the question contract | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), QUESTION_CONTRACT |
+| `school_time_zone`, `to_due_value` | The school's zone, and a day and clock time to a `DueValue` | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), Task 1, DUE_VALUE |
+| `ClassMeeting`, `list_meetings`, `change_meeting`, `clear_meeting_change`, `add_meeting` | Dated classes with permanent ids. `regenerate_meetings` never touches `meeting_change`. | Section 3a | [Part 03a](03-calendar-and-today.plan.md#part-03a-time-classes-and-the-calendar), CLASS_MEETING |
+| `register_change_handler`, `announce_change`, `Change` | Tells later parts that something a plan depends on changed. Areas here: `course`, `meetings`, `busy`, `school_days`, `settings`. Later sections add theirs to the type. | Section 3a | [Part 03a](03-calendar-and-today.plan.md#part-03a-time-classes-and-the-calendar), CHANGE_SIGNAL |
 | Questions `term_dates`, `school_break`, `pattern_start`, `class_change`, `moved_class_left`, `exam_cluster` | What the calendar asks | Section 3a | [Part 03a](03-calendar-and-today.plan.md#part-03a-time-classes-and-the-calendar), Tasks 3, 9 |
-| `CalendarItem`, `listCalendar` | What calendar views draw. Section 4 adds `study_block` items. | Section 3a | [Part 03a](03-calendar-and-today.plan.md#part-03a-time-classes-and-the-calendar), CALENDAR_ITEM |
-| `TakenTime`, `listTaken`, `freeSlots`, setting `quietHours` | The planner's view of time. Study blocks are never in `listTaken`. | Section 3a | [Part 03a](03-calendar-and-today.plan.md#part-03a-time-classes-and-the-calendar), TAKEN_TIME |
-| `school_day`, `weeklyDays`, `planMeetings`, `examSlot` | School-wide days, repeating days, classes from a pattern, exams in the day | Section 3a | [Part 03a](03-calendar-and-today.plan.md#part-03a-time-classes-and-the-calendar), Tasks 1, 4 |
-| `addCourseEntry`, `hideCourseEntry` | Class times typed in by the student | Section 3a | [Part 03a](03-calendar-and-today.plan.md#part-03a-time-classes-and-the-calendar), Task 3 |
-| `pickNext`, `NextThing`, `BlockView` | What is next, and the shape Section 4's blocks must have | Section 3b | [Part 03b](03-calendar-and-today.plan.md#part-03b-today-needs-you-and-quick-add), NEXT_THING |
-| `describeDue`, `handInLabel` | Words for deadlines, for screens and messages | Section 3b | [Part 03b](03-calendar-and-today.plan.md#part-03b-today-needs-you-and-quick-add), Task 1 |
-| `compareQuestions`, `hiddenUntil` | Order of questions, and "Not now" | Section 3b | [Part 03b](03-calendar-and-today.plan.md#part-03b-today-needs-you-and-quick-add), Task 4 |
-| `readQuickAdd`, `QuickAddDraft`, `Choice` | One typed line to an item, without AI | Section 3b | [Part 03b](03-calendar-and-today.plan.md#part-03b-today-needs-you-and-quick-add), QUICK_ADD_DRAFT |
-| `makePlan`, `PlanInput`, `WorkItem`, `PlanOutput` | The planner: one pure function, minutes in and minutes out | Section 4a | [Part 04a](04-planner.plan.md#part-04a-making-the-plan), MAKE_PLAN |
-| `collectWork` (`collect-work.ts`) | The one place that decides what gets planned. Sections 7, 9 and 10 add to it. | Section 4a | [Part 04a](04-planner.plan.md#part-04a-making-the-plan), Task 3 |
-| `study_block`, `listBlocks`, `StudyBlockView`, `readShort` | Blocks and what is not in the plan. A moved block keeps its id. | Section 4a | [Part 04a](04-planner.plan.md#part-04a-making-the-plan), STUDY_BLOCK |
-| `estimateFor`, fields `estimate_minutes` and `work_done`, `TaskView.estimateMinutes`, `isWorkDone`, `wordCount` | How long work takes, and that it is finished. `work_done` is not "handed in". | Section 4a | [Part 04a](04-planner.plan.md#part-04a-making-the-plan), Tasks 1, 2 |
-| Settings `studyLimits`, `preferredStudyTime`, `studyBlocks`, `finishEarlyHours`, `changePlan` | What the plan must respect, and whether it may change by itself | Section 4 | [Part 04a](04-planner.plan.md#part-04a-making-the-plan), Task 1; [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan), Task 1 |
-| `requestPlan`, `replanIfNeeded`, `PlanChange`, `Change` area `plan` | When the plan is made again. `plan` is announced after blocks changed. | Section 4b | [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan), REPLAN_PATTERN |
-| `answerBlock`, `skipBlock`, `moveBlock`, `setPinned` | The only ways to act on a block, all with undo | Section 4b | [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan), BLOCK_ACTIONS |
-| `clearDays`, `setLightDay`, `addExtraTime`, `clearDayLimit`, table `day_limit` | Sick, away, light and extra days | Section 4b | [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan), BLOCK_ACTIONS, Task 5 |
-| `time_sample`, `learnedEstimate` | Real times, and what is learned from them | Section 4b | [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan), Task 7 |
+| `CalendarItem`, `list_calendar` | What calendar views draw. Section 4 adds `study_block` items. | Section 3a | [Part 03a](03-calendar-and-today.plan.md#part-03a-time-classes-and-the-calendar), CALENDAR_ITEM |
+| `TakenTime`, `list_taken`, `free_slots`, setting `quiet_hours` | The planner's view of time. Study blocks are never in `list_taken`. | Section 3a | [Part 03a](03-calendar-and-today.plan.md#part-03a-time-classes-and-the-calendar), TAKEN_TIME |
+| `school_day`, `weekly_days`, `plan_meetings`, `exam_slot` | School-wide days, repeating days, classes from a pattern, exams in the day | Section 3a | [Part 03a](03-calendar-and-today.plan.md#part-03a-time-classes-and-the-calendar), Tasks 1, 4 |
+| `add_course_entry`, `hide_course_entry` | Class times typed in by the student | Section 3a | [Part 03a](03-calendar-and-today.plan.md#part-03a-time-classes-and-the-calendar), Task 3 |
+| `pick_next`, `NextThing`, `BlockView` | What is next, and the shape Section 4's blocks must have | Section 3b | [Part 03b](03-calendar-and-today.plan.md#part-03b-today-needs-you-and-quick-add), NEXT_THING |
+| `describe_due`, `hand_in_label` | Words for deadlines, for screens and messages | Section 3b | [Part 03b](03-calendar-and-today.plan.md#part-03b-today-needs-you-and-quick-add), Task 1 |
+| `compare_questions`, `hidden_until` | Order of questions, and "Not now" | Section 3b | [Part 03b](03-calendar-and-today.plan.md#part-03b-today-needs-you-and-quick-add), Task 4 |
+| `read_quick_add`, `QuickAddDraft`, `Choice` | One typed line to an item, without AI | Section 3b | [Part 03b](03-calendar-and-today.plan.md#part-03b-today-needs-you-and-quick-add), QUICK_ADD_DRAFT |
+| `make_plan`, `PlanInput`, `WorkItem`, `PlanOutput` | The planner: one pure function, minutes in and minutes out | Section 4a | [Part 04a](04-planner.plan.md#part-04a-making-the-plan), MAKE_PLAN |
+| `collect_work` | The one place that decides what gets planned. Sections 7, 9 and 10 add to it. | Section 4a | [Part 04a](04-planner.plan.md#part-04a-making-the-plan), Task 3 |
+| `study_block`, `list_blocks`, `StudyBlockView`, `read_short` | Blocks and what is not in the plan. A moved block keeps its id. | Section 4a | [Part 04a](04-planner.plan.md#part-04a-making-the-plan), STUDY_BLOCK |
+| `estimate_for`, fields `estimate_minutes` and `work_done`, `TaskView.estimate_minutes`, `is_work_done`, `word_count` | How long work takes, and that it is finished. `work_done` is not "handed in". | Section 4a | [Part 04a](04-planner.plan.md#part-04a-making-the-plan), Tasks 1, 2 |
+| Settings `study_limits`, `preferred_study_time`, `study_blocks`, `finish_early_hours`, `change_plan` | What the plan must respect, and whether it may change by itself | Section 4 | [Part 04a](04-planner.plan.md#part-04a-making-the-plan), Task 1; [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan), Task 1 |
+| `request_plan`, `replan_if_needed`, `PlanChange`, `Change` area `plan` | When the plan is made again. `plan` is announced after blocks changed. | Section 4b | [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan), REPLAN_PATTERN |
+| `answer_block`, `skip_block`, `move_block`, `set_pinned` | The only ways to act on a block, all with undo | Section 4b | [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan), BLOCK_ACTIONS |
+| `clear_days`, `set_light_day`, `add_extra_time`, `clear_day_limit`, table `day_limit` | Sick, away, light and extra days | Section 4b | [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan), BLOCK_ACTIONS, Task 5 |
+| `time_sample`, `learned_estimate` | Real times, and what is learned from them | Section 4b | [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan), Task 7 |
 | Questions `does_not_fit`, `pinned_problem`, `unfinished_work`, `old_work`, `plan_change`, `project_steps` | What the planner asks | Section 4b | [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan), Tasks 1, 3, 4, 6, 8 |
-| `TaskView.joinedTaskIds` | Ids of tasks that were joined into this one. Anything that stores a `task_id` looks here too. | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), TASK_VIEW, Task 3 |
-| `registerMessageKind`, `MessageKind`, `Candidate`, `MessageText` | The one way to tell the student something on the phone. `item` is told once, ever. | Section 5a | [Part 05a](05-phone-and-briefs.plan.md#part-05a-messages), MESSAGE_KIND |
-| `decideMessages`, `UrgentCase` | Limits, quiet hours, combining. Names no kind. The four urgent cases are closed. | Section 5a | [Part 05a](05-phone-and-briefs.plan.md#part-05a-messages), DECIDE_MESSAGES |
-| `Sender` | How messages travel. `ntfy-sender.ts` is the first. | Section 5a | [Part 05a](05-phone-and-briefs.plan.md#part-05a-messages), SENDER |
+| `TaskView.joined_task_ids` | Ids of tasks that were joined into this one. Anything that stores a `task_id` looks here too. | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), TASK_VIEW, Task 3 |
+| `register_message_kind`, `MessageKind`, `Candidate`, `MessageText` | The one way to tell the student something on the phone. `item` is told once, ever. | Section 5a | [Part 05a](05-phone-and-briefs.plan.md#part-05a-messages), MESSAGE_KIND |
+| `decide_messages`, `UrgentCase` | Limits, quiet hours, combining. Names no kind. The four urgent cases are closed. | Section 5a | [Part 05a](05-phone-and-briefs.plan.md#part-05a-messages), DECIDE_MESSAGES |
+| `Sender` | How messages travel. `ntfy_sender.rs` is the first. | Section 5a | [Part 05a](05-phone-and-briefs.plan.md#part-05a-messages), SENDER |
 | `notification`, `notification_item`, `seen_task`, `task_change` | Outbox and history; what changed on a task, from any source | Section 5a | [Part 05a](05-phone-and-briefs.plan.md#part-05a-messages), Tasks 1, 3, 6 |
-| Settings `sendMessages`, `messagesPerDay`, `weeklyPlanAt`, `messageKinds`, `hideNames` | What reaches the phone | Section 5a | [Part 05a](05-phone-and-briefs.plan.md#part-05a-messages), Tasks 1, 8 |
-| `StudyView`, `/study/<blockId>`, area `src/server/study` | The simple study screen. Section 10 adds its tools there. | Section 5b | [Part 05b](05-phone-and-briefs.plan.md#part-05b-the-app-on-the-phone), STUDY_VIEW, Task 4 |
+| Settings `send_messages`, `messages_per_day`, `weekly_plan_at`, `message_kinds`, `hide_names` | What reaches the phone | Section 5a | [Part 05a](05-phone-and-briefs.plan.md#part-05a-messages), Tasks 1, 8 |
+| `StudyView`, `/study/<block_id>`, area `crates/engine/src/study` | The simple study screen. Section 10 adds its tools there. | Section 5b | [Part 05b](05-phone-and-briefs.plan.md#part-05b-the-app-on-the-phone), STUDY_VIEW, Task 4 |
 | OFFLINE_COPY | What the phone keeps: the app's files, the last Today, and from 10a on today's review cards. Nothing else. Changes are never queued on the phone. | Section 5b | [Part 05b](05-phone-and-briefs.plan.md#part-05b-the-app-on-the-phone), OFFLINE_COPY |
-| `startBlock`, `StudyBlockView.startedAt` | Starting a block, once | Section 4a | [Part 04a](04-planner.plan.md#part-04a-making-the-plan), STUDY_BLOCK |
-| `MaterialView`, `listMaterials`, `readMaterialText`, tables `material`, `material_text` | Every course file, page, link and own file, and its text by slide. Ids are permanent. | Section 6a | [Part 06a](06-materials-and-lectures.plan.md#part-06a-the-library), MATERIAL, LIBRARY_CONTRACT |
-| `searchMaterials`, `SearchHit` | Search with the slide number. `some_words` and `meaning` are only "the closest thing". | Section 6a | [Part 06a](06-materials-and-lectures.plan.md#part-06a-the-library), LIBRARY_CONTRACT, Tasks 4, 8 |
-| Settings `materialSpaceMb`, `searchByMeaning` | Space for course files (4,000); the second AI model | Section 6a | [Part 06a](06-materials-and-lectures.plan.md#part-06a-the-library), Tasks 3, 8 |
-| `matchLectures`, `readName`, `numberLectures`, `placeTopics` | Pure rules: which file belongs to which lecture, and why | Section 6b | [Part 06b](06-materials-and-lectures.plan.md#part-06b-lectures-and-their-slides), MATCH_LECTURES, Tasks 1 to 3 |
-| `getLecture`, `listLectures`, `lecturesOf`, `LectureView` | Everything about one lecture. A `likely` file is always shown as "maybe". | Section 6b | [Part 06b](06-materials-and-lectures.plan.md#part-06b-lectures-and-their-slides), LECTURE_VIEW |
+| `start_block`, `StudyBlockView.started_at` | Starting a block, once | Section 4a | [Part 04a](04-planner.plan.md#part-04a-making-the-plan), STUDY_BLOCK |
+| `MaterialView`, `list_materials`, `read_material_text`, tables `material`, `material_text` | Every course file, page, link and own file, and its text by slide. Ids are permanent. | Section 6a | [Part 06a](06-materials-and-lectures.plan.md#part-06a-the-library), MATERIAL, LIBRARY_CONTRACT |
+| `search_materials`, `SearchHit` | Search with the slide number. `some_words` and `meaning` are only "the closest thing". | Section 6a | [Part 06a](06-materials-and-lectures.plan.md#part-06a-the-library), LIBRARY_CONTRACT, Tasks 4, 8 |
+| Settings `material_space_mb`, `search_by_meaning` | Space for course files (4,000); the second AI model | Section 6a | [Part 06a](06-materials-and-lectures.plan.md#part-06a-the-library), Tasks 3, 8 |
+| `match_lectures`, `read_name`, `number_lectures`, `place_topics` | Pure rules: which file belongs to which lecture, and why | Section 6b | [Part 06b](06-materials-and-lectures.plan.md#part-06b-lectures-and-their-slides), MATCH_LECTURES, Tasks 1 to 3 |
+| `get_lecture`, `list_lectures`, `lectures_of`, `LectureView` | Everything about one lecture. A `likely` file is always shown as "maybe". | Section 6b | [Part 06b](06-materials-and-lectures.plan.md#part-06b-lectures-and-their-slides), LECTURE_VIEW |
 | `material_match` (app), `material_decision` (student) | Matching again never writes the second table | Section 6b | [Part 06b](06-materials-and-lectures.plan.md#part-06b-lectures-and-their-slides), Task 4 |
 | `lecture_change` | "One lecture behind", and the professor's own count | Section 6b | [Part 06b](06-materials-and-lectures.plan.md#part-06b-lectures-and-their-slides), Task 1 |
 | `Change` area `materials` | Files or status of a lecture changed, late slides included | Section 6b | [Part 06b](06-materials-and-lectures.plan.md#part-06b-lectures-and-their-slides), Task 4 |
 | Questions `likely_match`, `lecture_count`, `no_slides`, `slides_move` | What matching asks | Section 6b | [Part 06b](06-materials-and-lectures.plan.md#part-06b-lectures-and-their-slides), Task 5 |
-| `linksForBlock` | Slides first in `StudyBlockView.links`; `https` addresses before those that need the PC | Section 6b | [Part 06b](06-materials-and-lectures.plan.md#part-06b-lectures-and-their-slides), Task 7 |
-| `markClasses`, `listMarks`, `Mark`, table `attendance`, `Change` area `attendance` | What the student said about a class. No row means attended. "Cancelled" is `changeMeeting`. | Section 7a | [Part 07a](07-attendance-and-catchup.plan.md#part-07a-attendance), ATTENDANCE |
-| `AbsenceRule`, `countAbsences`, `absencesOf` | The course's rule, and the only place that counts. Always "your own count", never in a message or in `/api/today`. | Section 7a | [Part 07a](07-attendance-and-catchup.plan.md#part-07a-attendance), ABSENCE_RULE |
-| `whatIf`, `Fact` | Facts about missing a coming class, unknown rule first. Section 8 shows them as they are. | Section 7a | [Part 07a](07-attendance-and-catchup.plan.md#part-07a-attendance), Task 6 |
+| `links_for_block` | Slides first in `StudyBlockView.links`; `https` addresses before those that need the PC | Section 6b | [Part 06b](06-materials-and-lectures.plan.md#part-06b-lectures-and-their-slides), Task 7 |
+| `mark_classes`, `list_marks`, `Mark`, table `attendance`, `Change` area `attendance` | What the student said about a class. No row means attended. "Cancelled" is `change_meeting`. | Section 7a | [Part 07a](07-attendance-and-catchup.plan.md#part-07a-attendance), ATTENDANCE |
+| `AbsenceRule`, `count_absences`, `absences_of` | The course's rule, and the only place that counts. Always "your own count", never in a message or in `/api/today`. | Section 7a | [Part 07a](07-attendance-and-catchup.plan.md#part-07a-attendance), ABSENCE_RULE |
+| `what_if`, `Fact` | Facts about missing a coming class, unknown rule first. Section 8 shows them as they are. | Section 7a | [Part 07a](07-attendance-and-catchup.plan.md#part-07a-attendance), Task 6 |
 | Questions `missed_week`, `absence_rule`, `absence_limit`, `old_catch_up`, `plan_catch_up`, `missed_exam` | What attendance and catching up ask | Section 7 | [Part 07a](07-attendance-and-catchup.plan.md#part-07a-attendance), Tasks 2, 4, 5; [Part 07b](07-attendance-and-catchup.plan.md#part-07b-catch-up), Tasks 1, 5, 6 |
 | `path` on a question's option | Opens a page of the app instead of answering | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), QUESTION_CONTRACT |
-| `catch_up`, `listCatchUps`, `getCatchUp`, work key `catchup:<subjectId>` | Lectures and videos to catch up on, dropped ones included | Section 7b | [Part 07b](07-attendance-and-catchup.plan.md#part-07b-catch-up), CATCH_UP |
-| `planWithWishes`, `wishDeadline`, `series`, `place` | "By then, if it costs nobody anything", and an order. Called through `planWithExtra` once 09b is built. | Section 7b | [Part 07b](07-attendance-and-catchup.plan.md#part-07b-catch-up), WISHED_PLAN |
-| `work-store.ts`: `readWork`, `setWorkMinutes`, `finishWork` | Changing or finishing work, whether it is a task or not | Section 7b | [Part 07b](07-attendance-and-catchup.plan.md#part-07b-catch-up), Task 1 |
+| `catch_up`, `list_catch_ups`, `get_catch_up`, work key `catchup:<subject_id>` | Lectures and videos to catch up on, dropped ones included | Section 7b | [Part 07b](07-attendance-and-catchup.plan.md#part-07b-catch-up), CATCH_UP |
+| `plan_with_wishes`, `wish_deadline`, `series`, `place` | "By then, if it costs nobody anything", and an order. Called through `plan_with_extra` once 09b is built. | Section 7b | [Part 07b](07-attendance-and-catchup.plan.md#part-07b-catch-up), WISHED_PLAN |
+| `read_work`, `set_work_minutes`, `finish_work` | Changing or finishing work, whether it is a task or not | Section 7b | [Part 07b](07-attendance-and-catchup.plan.md#part-07b-catch-up), Task 1 |
 | `plan_run.changes` | What a run did, so that undoing its cause can put it back | Section 4 | [Part 04b](04-planner.plan.md#part-04b-living-with-the-plan), Task 2 |
-| Settings `catchUpMinutes` (60), `addCatchUps` (`acts` or `asks`) | Catch-up blocks | Section 7b | [Part 07b](07-attendance-and-catchup.plan.md#part-07b-catch-up), Task 1 |
+| Settings `catch_up_minutes` (60), `add_catch_ups` (`acts` or `asks`) | Catch-up blocks | Section 7b | [Part 07b](07-attendance-and-catchup.plan.md#part-07b-catch-up), Task 1 |
 | Message kinds `missed_week` (line only), `catch_up`, `late_slides` | Section 7's messages, none urgent | Section 7 | [Part 07a](07-attendance-and-catchup.plan.md#part-07a-attendance), Task 5; [Part 07b](07-attendance-and-catchup.plan.md#part-07b-catch-up), Tasks 4, 5 |
-| `isPrivate` on a question | Its words never go into the phone's kept copy of Today | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), QUESTION_CONTRACT |
-| `registerChatAction`, `registerChatQuestion`, `Part`, `Found`, `Focus` | The one way to add something to Chat. The core names no action. The same name again replaces it. | Section 8a | [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does), CHAT_FORM, CHAT_REGISTRY |
+| `is_private` on a question | Its words never go into the phone's kept copy of Today | Section 2b | [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link), QUESTION_CONTRACT |
+| `register_chat_action`, `register_chat_question`, `Part`, `Found`, `Focus` | The one way to add something to Chat. The core names no action. The same name again replaces it. | Section 8a | [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does), CHAT_FORM, CHAT_REGISTRY |
 | `ChatAnswer`, `AnswerLine` | A `fact` line must carry its source. AI text has its own kind of line. | Section 8a | [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does), CHAT_ANSWER |
 | `chat_message`, `chat_proposal`, `rehearse` | History, and changes that wait for a tap | Section 8a | [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does), PROPOSAL, Task 6 |
-| `collectActivities` | The activity ids written during a piece of work, to undo them together | Section 8a | [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does), Task 6 |
-| `suggestMoves`, `raiseLimit` | A place for a block on a wished day, or the two nearest offers; a higher limit for any day | Section 8a, in the planner's folder | [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does), Task 5 |
-| `tests/fixtures/chat/requests.ts`, `npm run chat-set -- <model>` | The fixed set of requests. Each new chat action adds rows. | Section 8 | [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does), Task 8; [Part 08b](08-chat.plan.md#part-08b-chat-that-explains-fast-and-safe), Task 6 |
-| `writeText`, `WriteJob`, `AiModel.write` | AI text for the student to read, word by word. Never parsed, never acted on. | Section 8b | [Part 08b](08-chat.plan.md#part-08b-chat-that-explains-fast-and-safe), WRITTEN_TEXT |
-| `holdBackground`, `warmUp` | Background reading waits while the student chats | Section 8b | [Part 08b](08-chat.plan.md#part-08b-chat-that-explains-fast-and-safe), Task 2 |
-| Setting `chatSkipsConfirm` (off) | Small changes without a tap, only if the patterns read the whole sentence | Section 8a | [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does), Task 6 |
-| `calculateGrade`, `finalWith`, `whatIsNeeded`, `GradeInput`, `Fraction` | The one grade calculation, in exact fractions, for server and browser. No floating point. | Section 9a | [Part 09a](09-grades.plan.md#part-09a-knowing-where-you-stand), GRADE_INPUT, CALCULATE_GRADE |
-| `listScores`, `hasScore`; facts `score`, `score_use`, `grade_group` | The only way to a score. Never in `TaskView`, messages, `/api/today` or an AI prompt. | Section 9a | [Part 09a](09-grades.plan.md#part-09a-knowing-where-you-stand), COURSE_GRADING, Task 1 |
-| `gradeOf`, `setCourseGrading`, table `course_grading`, `Change` area `grades` | Result, what is needed, Canvas's number and the reason; the student's choices for a course | Section 9a | [Part 09a](09-grades.plan.md#part-09a-knowing-where-you-stand), COURSE_GRADING |
-| Record kind `course_total`; optional `groupExternalId`, `leftOutOfFinal`, `gradingType`, `gradedAt`, `neverDropExternalIds` | What Canvas says about grades. All field names are to be confirmed in 0A. | Section 9a | [Part 09a](09-grades.plan.md#part-09a-knowing-where-you-stand), Task 1 |
-| `planWithExtra`, `PlanInput.extras`, `isAtRisk` | **The way to call the planner from now on.** Extra blocks only use time the finished plan left free. | Section 9b | [Part 09b](09-grades.plan.md#part-09b-grades-that-help), EXTRA_TIME, Task 1 |
-| `collectExtras`, `pointsAtStake`, work key `extra:<taskId>`, block reason `target`, setting `gradePush` | Who gets extra time, and what an item can give or cost | Section 9b | [Part 09b](09-grades.plan.md#part-09b-grades-that-help), Tasks 1, 2, 4 |
-| `readLateRule`, `late_until`; questions `missing_work`, `score_changed` | Until when late work counts; planning it after its due date | Section 9 | [Part 09b](09-grades.plan.md#part-09b-grades-that-help), Task 3; [Part 09a](09-grades.plan.md#part-09a-knowing-where-you-stand), Task 1 |
-| Message kind `new_grade`; settings `gradePoints` | "A grade arrived in Bio", never which or what; the GPA scale | Section 9b | [Part 09b](09-grades.plan.md#part-09b-grades-that-help), Tasks 4, 5 |
-| `pauseBlock`, `resumeBlock`, `extendBlock`, `studiedSeconds` | Pausing and extending a started block. The timer and the suggested minutes leave pauses out. | Section 10a | [Part 10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), Task 1 |
-| `study_item`, `study_review`, `listItems`, `addCard`, `answerItem` | Cards, terms and questions. `next_on` null: not in the reviews. | Section 10a | [Part 10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), STUDY_ITEM |
-| `afterAnswer`, `pickReviews`, `REVIEW_GAPS_DAYS` | When an item comes back, and which 20 are asked today | Section 10a | [Part 10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), REVIEW_SCHEDULE, Task 5 |
-| Settings `reviewMinutes` (10), `studyRhythm` (off) | `buildInput` takes the review minutes off each day's `limit`. Reviews are no work item. | Section 10a | [Part 10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), Tasks 1, 6 |
-| `study_note`, `LectureView.typedNotes` | Typed notes of a lecture. In no message, AI prompt or `/api/today`. | Section 10a | [Part 10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), Task 3 |
-| `toPlainNotation` | Formulas as plain text (x², H₂O), and whether that worked. No HTML. | Section 10a | [Part 10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), Task 4 |
-| `fillExamBlocks`, `refillExam`, `getExamPlan`, `topicsOfExam` | What goes into the exam blocks the planner made. Never when or how long. | Section 10b | [Part 10b](10-study-mode.plan.md#part-10b-exam-plans), EXAM_PLAN |
-| `readCovers`, fields `exam_format`, `exam_allowed`; questions `exam_covers`, `exam_over` | What an exam covers and allows; "was the study time right?" | Section 10b | [Part 10b](10-study-mode.plan.md#part-10b-exam-plans), Tasks 1, 2, 5 |
-| `mayHelp`, `course_study`, question `ai_rule` | The only place that says whether AI study help is allowed now: switch, live exam, open quiz. Asked when making and when showing. | Section 10c | [Part 10c](10-study-mode.plan.md#part-10c-study-help-from-the-ai), STUDY_HELP, Task 1 |
-| `isGateOpen`, `madeWith`, `study_judgement` | Each kind of AI study help stays off until judged. Another model or instruction closes it. | Section 10c | [Part 10c](10-study-mode.plan.md#part-10c-study-help-from-the-ai), Task 5 |
-| `checkQuestion`, `checkTerm`, `checkPoint` | What the AI wrote, against the slides. The only way into `study_item` and `study_made`. | Section 10c | [Part 10c](10-study-mode.plan.md#part-10c-study-help-from-the-ai), CHECKED_OUTPUT |
+| `collect_activities` | The activity ids written during a piece of work, to undo them together | Section 8a | [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does), Task 6 |
+| `suggest_moves`, `raise_limit` | A place for a block on a wished day, or the two nearest offers; a higher limit for any day | Section 8a, in the planner's folder | [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does), Task 5 |
+| `tests/fixtures/chat/requests.rs`, `npm run chat-set -- <model>` | The fixed set of requests. Each new chat action adds rows. | Section 8 | [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does), Task 8; [Part 08b](08-chat.plan.md#part-08b-chat-that-explains-fast-and-safe), Task 6 |
+| `write_text`, `WriteJob`, `AiModel.write` | AI text for the student to read, word by word. Never parsed, never acted on. | Section 8b | [Part 08b](08-chat.plan.md#part-08b-chat-that-explains-fast-and-safe), WRITTEN_TEXT |
+| `hold_background`, `warm_up` | Background reading waits while the student chats | Section 8b | [Part 08b](08-chat.plan.md#part-08b-chat-that-explains-fast-and-safe), Task 2 |
+| Setting `chat_skips_confirm` (off) | Small changes without a tap, only if the patterns read the whole sentence | Section 8a | [Part 08a](08-chat.plan.md#part-08a-chat-that-answers-and-does), Task 6 |
+| `calculate_grade`, `final_with`, `what_is_needed`, `GradeInput`, `Fraction` | The one grade calculation, in exact fractions. No floating point. | Section 9a | [Part 09a](09-grades.plan.md#part-09a-knowing-where-you-stand), GRADE_INPUT, CALCULATE_GRADE |
+| `list_scores`, `has_score`; facts `score`, `score_use`, `grade_group` | The only way to a score. Never in `TaskView`, messages, `/api/today` or an AI prompt. | Section 9a | [Part 09a](09-grades.plan.md#part-09a-knowing-where-you-stand), COURSE_GRADING, Task 1 |
+| `grade_of`, `set_course_grading`, table `course_grading`, `Change` area `grades` | Result, what is needed, Canvas's number and the reason; the student's choices for a course | Section 9a | [Part 09a](09-grades.plan.md#part-09a-knowing-where-you-stand), COURSE_GRADING |
+| Record kind `course_total`; optional `group_external_id`, `left_out_of_final`, `grading_type`, `graded_at`, `never_drop_external_ids` | What Canvas says about grades. All field names are to be confirmed in 0A. | Section 9a | [Part 09a](09-grades.plan.md#part-09a-knowing-where-you-stand), Task 1 |
+| `plan_with_extra`, `PlanInput.extras`, `is_at_risk` | **The way to call the planner from now on.** Extra blocks only use time the finished plan left free. | Section 9b | [Part 09b](09-grades.plan.md#part-09b-grades-that-help), EXTRA_TIME, Task 1 |
+| `collect_extras`, `points_at_stake`, work key `extra:<task_id>`, block reason `target`, setting `grade_push` | Who gets extra time, and what an item can give or cost | Section 9b | [Part 09b](09-grades.plan.md#part-09b-grades-that-help), Tasks 1, 2, 4 |
+| `read_late_rule`, `late_until`; questions `missing_work`, `score_changed` | Until when late work counts; planning it after its due date | Section 9 | [Part 09b](09-grades.plan.md#part-09b-grades-that-help), Task 3; [Part 09a](09-grades.plan.md#part-09a-knowing-where-you-stand), Task 1 |
+| Message kind `new_grade`; settings `grade_points` | "A grade arrived in Bio", never which or what; the GPA scale | Section 9b | [Part 09b](09-grades.plan.md#part-09b-grades-that-help), Tasks 4, 5 |
+| `pause_block`, `resume_block`, `extend_block`, `studied_seconds` | Pausing and extending a started block. The timer and the suggested minutes leave pauses out. | Section 10a | [Part 10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), Task 1 |
+| `study_item`, `study_review`, `list_items`, `add_card`, `answer_item` | Cards, terms and questions. `next_on` null: not in the reviews. | Section 10a | [Part 10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), STUDY_ITEM |
+| `after_answer`, `pick_reviews`, `REVIEW_GAPS_DAYS` | When an item comes back, and which 20 are asked today | Section 10a | [Part 10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), REVIEW_SCHEDULE, Task 5 |
+| Settings `review_minutes` (10), `study_rhythm` (off) | `build_input` takes the review minutes off each day's `limit`. Reviews are no work item. | Section 10a | [Part 10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), Tasks 1, 6 |
+| `study_note`, `LectureView.typed_notes` | Typed notes of a lecture. In no message, AI prompt or `/api/today`. | Section 10a | [Part 10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), Task 3 |
+| `to_plain_notation` | Formulas as plain text (x², H₂O), and whether that worked. No HTML. | Section 10a | [Part 10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), Task 4 |
+| `fill_exam_blocks`, `refill_exam`, `get_exam_plan`, `topics_of_exam` | What goes into the exam blocks the planner made. Never when or how long. | Section 10b | [Part 10b](10-study-mode.plan.md#part-10b-exam-plans), EXAM_PLAN |
+| `read_covers`, fields `exam_format`, `exam_allowed`; questions `exam_covers`, `exam_over` | What an exam covers and allows; "was the study time right?" | Section 10b | [Part 10b](10-study-mode.plan.md#part-10b-exam-plans), Tasks 1, 2, 5 |
+| `may_help`, `course_study`, question `ai_rule` | The only place that says whether AI study help is allowed now: switch, live exam, open quiz. Asked when making and when showing. | Section 10c | [Part 10c](10-study-mode.plan.md#part-10c-study-help-from-the-ai), STUDY_HELP, Task 1 |
+| `is_gate_open`, `made_with`, `study_judgement` | Each kind of AI study help stays off until judged. Another model or instruction closes it. | Section 10c | [Part 10c](10-study-mode.plan.md#part-10c-study-help-from-the-ai), Task 5 |
+| `check_question`, `check_term`, `check_point` | What the AI wrote, against the slides. The only way into `study_item` and `study_made`. | Section 10c | [Part 10c](10-study-mode.plan.md#part-10c-study-help-from-the-ai), CHECKED_OUTPUT |
 | Chat question `practice` | "Quiz me on..." gives a link. The list is at 44 names. | Section 10c | [Part 10c](10-study-mode.plan.md#part-10c-study-help-from-the-ai), Task 8 |
-| `STUDY_MODE` (`pc`, `service`), `STUDY_PUBLIC_ADDRESS`, `makeTestApp({ mode })` | Configuration. All tests run in both modes. | Section 11a | [Part 11a](11-other-students.plan.md#part-11a-approval-official-login-and-the-move-to-a-server), Tasks 2, 5 |
-| `openStudent`, `forEachStudent`, `service.db` | One folder for each student, and a small database without course data | Section 11a | [Part 11a](11-other-students.plan.md#part-11a-approval-official-login-and-the-move-to-a-server), STUDENT_FOLDER, SERVICE_TABLES |
-| `officialLogin`, `SchoolLogin`, `permissions.ts` | The real login behind `CanvasLogin`. **A new Canvas endpoint needs a line there and a new yes by the school.** | Section 11a | [Part 11a](11-other-students.plan.md#part-11a-approval-official-login-and-the-move-to-a-server), OFFICIAL_LOGIN, Task 3 |
-| `mayUseAi`, `AiStatus` `limit_reached` and `switched_off`, `gate_pass`, `school_rule` | Limit for each student, consent, school's rules | Section 11b | [Part 11b](11-other-students.plan.md#part-11b-running-it-privacy-and-the-pilot), AI_FOR_A_STUDENT, Task 1 |
-| `docs/results/11-gates.md` | Gates, outside answers and costs, each with evidence | Section 11a | [Part 11a](11-other-students.plan.md#part-11a-approval-official-login-and-the-move-to-a-server), Task 1 |
+| `official_login`, `SchoolLogin`, `permissions.rs` | The real login behind `CanvasLogin`. **A new Canvas endpoint needs a line there and a new yes by the school.** | Section 11a | [Part 11a](11-other-students.plan.md#part-11a-approval-official-login-and-a-program-for-others), OFFICIAL_LOGIN, Tasks 2, 3 |
+| `may_use_ai`, `AiStatus` `switched_off`, `SchoolRules` | The student's consent and the school's rules, asked by `ai_for(db)` | Section 11b | [Part 11b](11-other-students.plan.md#part-11b-consent-privacy-and-the-pilot), Task 1 |
+| `docs/results/11-gates.md` | Gates, outside answers and costs, each with evidence | Section 11a | [Part 11a](11-other-students.plan.md#part-11a-approval-official-login-and-a-program-for-others), Task 1 |
 
 ## Decision log
 
 | Section | Decision | Reason |
 |---|---|---|
 | 0 | The GitHub repo is public, so real course data stays outside it, and docs use course aliases only | Ignore rules alone can be bypassed by mistake |
-| 0 | `experiments/` uses plain `.mjs` with no packages, an exception to "TypeScript everywhere" | Throwaway, nothing to install, deleted after Section 0 |
+| 0 | `experiments/` uses plain `.mjs` with no packages, on Node, an exception to the Tauri shape | Throwaway, nothing to install, deleted after Section 0 |
 | 0 | The test token is encrypted for the Windows account, and only the user runs scripts that touch Canvas, never an AI agent | PRD part 11, and Canvas policy section 3(j) |
 | 0, 1 | The app is built first, against a fake Canvas. Test 0A runs with the user's own token once 01b is ready for it, without waiting for the school. | The user's decision, 26 December 2026. A "no" from the school still stops the real connection. |
 | 0 | 0B and 0C come after 0A, and course files come through the token instead of being saved by hand | The user's decision. By hand stays the fallback for blocked files. |
 | 0 | First models to test: `qwen3.5:9b`, `qwen3.5:4b`, `gemma4:e4b`. No model is chosen until 0C has results. | Sizes suit the PC and its 33 GB of free disk |
 | 0 | Every Ollama call sets `num_ctx`, and treats a cut-off answer as an error | The default is 4k tokens on this PC, which cuts long syllabi |
 | 0 | Old code is removed only after the user's explicit OK, by a normal commit, with the tag `old-app-before-purge` | Keeps history and can be undone |
-| 1 | Split into 01a (foundation) and 01b (Canvas), built in that order | Each can be checked alone, and both stay under 500 lines |
+| 1 | Split into 01a (foundation) and 01b (Canvas), built in that order | Each can be checked alone |
 | 1 | A sync writes only `source_record`. User corrections and AI findings are `fact` rows. | No sync can overwrite a correction (PRD rule 5) |
 | 1 | An item counts as removed only when its whole list was read | A failed page must not look like deleted work |
 | 1 | The simulated official login lives in `tests/`, not in the app | PRD part 9: unused versions are not built |
@@ -374,7 +386,7 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 2 | What the AI read waits in `reading_item`. It becomes a `fact` only when the student accepts it. | A misread date can't reach the plan |
 | 2 | An accepted announcement or description becomes the student's own value, with the quote | The PRD ranks it as a suggestion only |
 | 2 | If two sources agreed and Canvas then changed, the Canvas date is taken over. Every other disagreement asks. | Joins S2-22 with PRD part 4 |
-| 1 | The web side is rebuilt on change (`vite build --watch`) and loaded from the program. No Vite dev server. | One address and one CSP, the same as in the installed app |
+| 1 | The web side is rebuilt on change (`vite build --watch`) and loaded from the program. No Vite dev server. | One address and one CSP, the same as in the installed app. `tauri dev` runs with `--no-dev-server`, since it [starts one of its own](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-cli/src/dev.rs) otherwise. |
 | 2 | New libraries: `pdfium-render` with a pinned `pdfium.dll`, `zip`, `quick-xml`, `scraper`, `icalendar`, `rrule`; for photos and scans only: `ocrs` | Each does something we should not write ourselves. See A7. |
 | 2 | Photos are read by OCR, not by the AI model | An AI could invent the sentence it quotes |
 | 2 | An Ollama model that runs on another computer is refused | It can be called through the local address, and would send course text away |
@@ -383,9 +395,9 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 3 | When a pattern changes by itself, only classes from today on follow | Past classes carry attendance |
 | 3 | A break named in one course is asked about for the others, not copied | It may be one professor's day off |
 | 3 | Repeating busy times are a rule, worked out when read | Nothing hangs on a single one |
-| 3 | We build the calendar views ourselves. FullCalendar 7 (MIT) is the fallback. | They only show things, a phone needs a list, and the server already does the time zones |
+| 3 | We build the calendar views ourselves. FullCalendar 7 (MIT) is the fallback. | They only show things, a phone needs a list, and Rust already does the time zones |
 | 3 | All time zone work is in Rust. Screens get days, minutes and finished words. | A phone abroad must show the school's time |
-| 3 | A personal calendar enters through `importRecords` as `personal_event`, and never becomes a task. All-day events don't block time. | One way in for outside data |
+| 3 | A personal calendar enters through `import_records` as `personal_event`, and never becomes a task. All-day events don't block time. | One way in for outside data |
 | 3 | Quick add uses fixed rules, not AI | Works at once, and the same line always gives the same item |
 | 3 | New test library `@axe-core/playwright` (MPL-2.0) | Checks contrast and labels on every screen |
 | 4 | Split into 04a (making the plan) and 04b (living with it), built in that order. Migrations `0007` and `0008`. | 04a is useful with one button, and 04b stands on it |
@@ -408,8 +420,8 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 5 | A "Canvas was last checked..." message always waits at ntfy, and each sync pushes it on | It is the only way to be told that the PC itself is off |
 | 6 | Split into 06a (library, built whatever 0B says) and 06b (lectures). Migrations `0010` and `0011`. | 06a is useful alone, and only 06b depends on 0B |
 | 6 | Search is SQLite's own FTS5, with its own copy of the text | Nothing to install. Pointing at another table's rowid breaks when a backup rewrites the file. |
-| 6 | Course files are never shown in an `iframe` or as HTML. The app shows its own text, and PDF pages drawn without scripts or links. | Files are untrusted |
-| 6 | At most 4 GB of course files, and nothing fetched by itself below 10 GB free. The app deletes no original by itself. | 33 GB were free, and backups double each file |
+| 6 | Course files are never shown in an `iframe` or as HTML. The app shows its own text, and PDF pages as pictures made in Rust. | Files are untrusted |
+| 6 | At most 4 GB of course files, and nothing fetched by itself below 10 GB free. The app deletes no original by itself. | About 30 GB were free, and backups double each file |
 | 6 | A lecture number counts only after the count was proven by a date or a tap | In a trial with made-up courses the looser rule confirmed wrong files, the strict one none |
 | 6 | Matching uses no AI | Each reason can be shown, and the same files always give the same answer |
 | 6 | After a cancelled class, topics move one class on, marked as not sure. Deadlines and exams never move. | S6-16, and rule 1 |
@@ -430,7 +442,7 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 8 | A card is made by running the change and rolling it back | It shows the real warnings, and never offers what would be refused |
 | 8 | No Markdown, links or pictures from AI answers, no second chat model, no tool loop, no MCP | Smaller, and nothing to abuse |
 | 9 | Split into 09a (knowing) and 09b (using), built in that order. Migrations `0015` and `0016`. | 09a is useful without the planner, messages or Chat |
-| 9 | Grades are calculated in exact fractions (`BigInt`), and only rounded when shown. A cutoff is compared with the unrounded number. | 8.33 and 0.1 have no exact floating-point value, and a letter can hang on it |
+| 9 | Grades are calculated in exact fractions (`num-rational`), and only rounded when shown. A cutoff is compared with the unrounded number. | 8.33 and 0.1 have no exact floating-point value, and a letter can hang on it |
 | 9 | Group weights count in full as soon as the group has a score; "need" is worked out from the final total | Believed to be Canvas's way, so a difference has a reason. To be confirmed in 0A. |
 | 9 | Dropped scores: the set that leaves the best result, not the lowest percentages | With different points the two differ (67.5% against 50% in the example). Checked against every combination on 5,000 courses. |
 | 9 | A missing item counts as 0 unless the student switches it off | The safer number, as in the PRD's example, and always said beside it |
@@ -443,7 +455,7 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 10 | Reviews lower the daily limit by 10 minutes and have no clock time | The planner's 13 rules stay as they are |
 | 10 | The planner decides when exam study happens, and a pure function only fills the blocks with topics | One scheduler. A rating never moves a block. Tried on 20,000 made-up exams. |
 | 10 | Unknown coverage: assume everything since the last exam, say "assumed", ask once | prd/10 |
-| 10 | Summaries go through a form, not `writeText` | Each point needs a quote that code can check |
+| 10 | Summaries go through a form, not `write_text` | Each point needs a quote that code can check |
 | 10 | The AI gives an answer and three wrong ones, and code makes the choices | The answer can't be missing from them |
 | 10 | Each kind of AI help opens only after the student judged it on 5 decks: 45 of 50 for questions | In the trial a question with the sense turned around passed every check by code |
 | 10 | A syllabus that mentions AI switches AI study help off until the student answers | The app can't judge what a professor's sentence allows |
@@ -451,23 +463,28 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 10 | Formulas are plain text, and the slide shows the original. No math library. | Slide text has lost its raised digits anyway. KaTeX is the fallback. |
 | 10 | The phone also keeps today's review cards, to read only | The rule "changes are never kept on the phone" stays |
 | All | The app is called "Project COM" for now. It is written in one place in the code. | The name is not final |
-| All | On the phone, the bottom bar ends up as Today, Calendar, Study, Chat, More. Until Sections 5 and 8 add theirs, it also has Needs you and Add. | PRD part 7 wants these four one tap away, and five is what fits at 320 px |
+| All | On the phone, Today, Calendar, Study and Chat are one tap away, and everything else at most two. Until Sections 5 and 8 add theirs, Needs you and quick add are one tap away too. How that is drawn is open. | PRD part 7. The first look's bar is rejected with the look. |
 | All | One plan file for each section. The former files 01a, 01b and so on are now parts inside it, with the same labels. | The user asked for it. Labels such as "05a, Task 8" still work. |
-
 | All | **One Tauri app with everything inside it, instead of a Node server and a browser** | The owner's decision, 27 December 2026. Shape and evidence: [Architecture](#architecture). |
 | All | Rules, database, jobs and connections in Rust, screens in TypeScript | A1 and A3: jobs must run with the window closed, and window and phone must share one copy |
 | All | One `axum` router for both. The window calls it in memory through one command, `api`. | Every route in the plans stays as it was, and the phone needs no second list of actions |
-| All | The pure rules are a crate of their own | The compiler then keeps the database, the network and the clock out of them |
+| All | The pure rules are a crate of their own | Its short list of dependencies, a test and three clippy rules keep database, network, clock and chance out of them |
 | All | Secrets in the Windows Credential Manager, no key file, no `secret` table | The app only runs while the student is signed in, so the reason for the key file is gone |
 | All | Start at sign-in instead of before it, no restart every 5 minutes | A window and a tray icon need a signed-in user. The loss is written down in A3. |
 | All | No streams between engine and screen | A Tauri command answers once, and Tailscale's behavior is unverified |
 | All | JSON keeps Rust's `snake_case` names | One name for one thing |
 | All | The trials described in the plans ("Tried with a throwaway version") ran in JavaScript | They prove the rules and the numbers, not the Rust code. The same tables and generated cases are the tests of the Rust version. |
 | All | The first look is rejected. The owner chooses a new one before any screen is built. | The owner's words, 27 December 2026 |
+| All | A development build is an app of its own: identifier, data, port, secrets | Otherwise it would share the installed app's lock and change the real database |
+| All | Data under a fixed name, not the product's, and outside the folders that the installer and WebView2 use | A restore would move the program away, and a new product name would lose the data |
+| 1 | A Tailscale login is approved, not a device | Serve tells who the user is, not which device asks |
+| 11 | Each student installs the app on their own PC. No server, sessions, student folders, status page or AI bill. | A11. The student's data never reaches the owner. |
+| 11 | The way to a login without a secret inside the app is asked of the school and Instructure, and decides whether Section 11 goes on | A secret inside an installed program is public (RFC 8252) |
+| 11 | A signed installer, and updates that arrive by themselves, only from Section 11 on | They cost money and a key that can't be lost, and one PC needs neither |
 
 ## Discrepancy log
 
-Filled in by each agent when it checks the plan before its own.
+Filled in by each agent when it checks the plan before its own. Rows up to "Final" were written for the web app that came before the Tauri app, and keep its names (`src/server`, `readSetting`). The fixes hold in the plans under the new names.
 
 | Checked plan | Checked by | Problem found | Fix |
 |---|---|---|---|
@@ -582,3 +599,15 @@ Filled in by each agent when it checks the plan before its own.
 | 11b plan | Final | "Gone after 14 days" holds for the far backups, but copies of `service.db` made before updates were kept by number, not by age | Deleted after 7 days |
 | 11b plan | Final | `web-push-sender.ts` lay in a folder that doesn't exist | `src/server/notify` |
 | SHARED | Final | `Change` area `settings` was listed under 04b, but 03a defines and announces it. 05a uses 03a's `class_change`, which had no row. | Rows corrected and added |
+| SHARED, architecture | Review of the Tauri shape | Data folder equal to the install folder, so a restore would have moved the program away | Fixed name of its own, and only `data\` is swapped (A4) |
+| SHARED, architecture | Review of the Tauri shape | A development build would have opened the installed app's window, or migrated the real database | It is an app of its own (A4) |
+| SHARED, architecture | Review of the Tauri shape | A Tauri answer has no status or type, so an error looked like success | The envelope (A2) |
+| SHARED, architecture | Review of the Tauri shape | "Caught, that job only" had no mechanism, and one panic could have locked the database for good | Catching layer, own tasks, no `panic = "abort"`, test (A3) |
+| SHARED, architecture | Review of the Tauri shape | Transactions of several areas can't be nested in `rusqlite`, and a second lock would hang the app | The lock is taken once, transactions count their depth (A4) |
+| SHARED, architecture | Review of the Tauri shape | Opening the window from the tray could hang on Windows, and `--hidden` would have shown it | One async `open_window()`, `create: false` (A3) |
+| SHARED, architecture | Review of the Tauri shape | Running a newer installer switches off the start with Windows, without a word | Written again at every start (A3) |
+| SHARED, architecture | Review of the Tauri shape | The CSP blocked the phone's manifest | Three more lines for the phone (A9) |
+| SHARED, architecture | Review of the Tauri shape | The rules crate could still read the clock through `jiff`, and `HashMap` changes its order | Clippy rules (A1) |
+| SHARED, architecture | Review of the Tauri shape | Uploads were refused by the guard and by a 2 MB limit; "a new device is approved" can't be built | Upload routes named; a login is approved (A2, A6) |
+| SHARED, architecture | Review of the Tauri shape | Calendar links were not in the list of secrets, names had no owner, and nobody said what is missing after a restore | A5 completed |
+| SHARED, architecture | Review of the Tauri shape | Screens could not know what the phone must not see, and nobody gave the engine the web files | `GET /api/me`, and a function that gives files (A2) |
