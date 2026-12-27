@@ -73,7 +73,7 @@ The hand-made answers are kept. They become the permanent scoring set for any fu
 **Pass:** all five work.
 The product became one desktop app on 27 December 2026. It starts when the user signs in, not before. So test 5 passes if everything is back after signing in, and it also notes whether Windows signs in by itself after an update.
 
-**If it fails:** messages that were queued ahead and the phone's kept copy of Today still work with the PC off. If that is not enough, the user decides again between keeping the PC awake and paying for a small server.
+**If it fails:** messages that were queued ahead and the phone's kept copy of Today still work with the PC off. If that is not enough, the user keeps the PC awake longer. A server is no way out any more: it would need a second version of the app.
 
 ### 0E. School answer
 

@@ -244,6 +244,7 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | `with_db(owner, work)`, `OwnerDb`, `db.transaction(work)`, `owner_of(caller)` | The only way to the database, and to the owner. The lock is taken once, transactions join. | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), REPOSITORY_PATTERN, Task 4 |
 | `Caller` (`Window`, `Phone`), `pc_only`, command `api`, `callApi`, `GET /api/me` | Who asks, what the phone may not, and the one way in for the window | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), SERVICE_AND_ROUTE_PATTERN, Tasks 1 and 7 |
 | `Registry` | What later sections add at start: questions, undo, change handlers, message kinds, Chat actions. The same name again replaces it. | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), REGISTRY |
+| `Platform` | What only Windows can do, handed in by `src-tauri`: asset files, opening addresses and folders, restart, start with Windows. Later parts add `mark_from_internet` (01b), `start_reader` (02a) and `free_bytes` (06a). Tests hand in made-up ones. | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), PLATFORM |
 | `AppError`, `ErrorCode`, and the `{ error: { code, message } }` answer | Error shape. Areas add codes. | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), ERROR_HANDLING |
 | `Secret`, `save_secret`, `read_secret`, `delete_secret`, `list_missing_secrets` | Secrets in the Windows Credential Manager, and log scrubbing | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), LOGGING_PATTERN, Task 5 |
 | `record_activity`, `register_undo`, `undo_activity` | Activity log and undo | Section 1a | [Part 01a](01-canvas-connection.plan.md#part-01a-foundation), ACTIVITY_PATTERN, Task 6 |
@@ -359,7 +360,7 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | `check_question`, `check_term`, `check_point` | What the AI wrote, against the slides. The only way into `study_item` and `study_made`. | Section 10c | [Part 10c](10-study-mode.plan.md#part-10c-study-help-from-the-ai), CHECKED_OUTPUT |
 | Chat question `practice` | "Quiz me on..." gives a link. The list is at 44 names. | Section 10c | [Part 10c](10-study-mode.plan.md#part-10c-study-help-from-the-ai), Task 8 |
 | `official_login`, `SchoolLogin`, `permissions.rs` | The real login behind `CanvasLogin`. **A new Canvas endpoint needs a line there and a new yes by the school.** | Section 11a | [Part 11a](11-other-students.plan.md#part-11a-approval-official-login-and-a-program-for-others), OFFICIAL_LOGIN, Tasks 2, 3 |
-| `may_use_ai`, `AiStatus` `switched_off`, `SchoolRules` | The student's consent and the school's rules, asked by `ai_for(db)` | Section 11b | [Part 11b](11-other-students.plan.md#part-11b-consent-privacy-and-the-pilot), Task 1 |
+| `may_use_ai`, `AiStatus::SwitchedOff`, `SchoolRules` | The student's consent and the school's rules, asked by `ai_for(db)` | Section 11b | [Part 11b](11-other-students.plan.md#part-11b-consent-privacy-and-the-pilot), Task 1 |
 | `docs/results/11-gates.md` | Gates, outside answers and costs, each with evidence | Section 11a | [Part 11a](11-other-students.plan.md#part-11a-approval-official-login-and-a-program-for-others), Task 1 |
 
 ## Decision log
@@ -473,6 +474,10 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | All | Start at sign-in instead of before it, no restart every 5 minutes | A window and a tray icon need a signed-in user. The loss is written down in A3. |
 | All | No streams between engine and screen | A Tauri command answers once, and Tailscale's behavior is unverified |
 | All | JSON keeps Rust's `snake_case` names | One name for one thing |
+| All | The engine gets Windows abilities as a struct of functions, `Platform`, not as a trait or a second crate | It must run and be tested without Tauri, and nine functions need no more than that |
+| 1 | Restoring and deleting everything write `pending.json` and restart. The work is done before the database is opened. | Windows doesn't let open files be replaced |
+| 1 | `cargo-deny` and the pinned files are fetched by `npm run setup` into the project, each with its SHA-256 | Nothing is installed on the PC, and a changed file stops the build |
+| 1, 6 | [Save a copy] puts a file into `exports\files\` and opens that folder. No downloads, and only from the window. | A web view in a tray app has no download bar, and the phone has [Open in Canvas] |
 | All | The trials described in the plans ("Tried with a throwaway version") ran in JavaScript | They prove the rules and the numbers, not the Rust code. The same tables and generated cases are the tests of the Rust version. |
 | All | The first look is rejected. The owner chooses a new one before any screen is built. | The owner's words, 27 December 2026 |
 | All | A development build is an app of its own: identifier, data, port, secrets | Otherwise it would share the installed app's lock and change the real database |
