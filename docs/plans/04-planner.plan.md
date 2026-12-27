@@ -69,49 +69,49 @@ NOT IN THE PLAN (1)
 ### External Documentation
 | Topic | Source | Key takeaway |
 |---|---|---|
-| Start of a day | [Temporal, startOfDay](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal/ZonedDateTime/startOfDay), checked 2026-12-26 | The first moment that exists on that date. Days are never taken to be 24 hours long. |
+| Start of a day | [`jiff`, `Zoned::start_of_day`](https://docs.rs/jiff/latest/jiff/struct.Zoned.html#method.start_of_day), checked 2026-12-27 | The first moment that exists on that date. Days are never taken to be 24 hours long. |
 
 **No optimisation library.** Placing by deadline, earliest first, already finds room whenever there is room, apart from breaks and minimum lengths. A solver would find slightly fuller weeks, but could not explain a block in one line, and could move everything after a small change.
-**No property-test library.** `fast-check` 5 (MIT) would shrink failing weeks to small ones. Our own 40-line generator with a printed seed is enough. It is the fallback if a failing week is ever hard to understand.
+**No property-test library.** `proptest` would shrink failing weeks to small ones. Our own 40-line generator with a printed seed is enough. It is the fallback if a failing week is ever hard to understand.
 
 ### Patterns to Mirror
 From the earlier plans, planned and not yet real code: REPOSITORY_PATTERN, SERVICE_AND_ROUTE_PATTERN, ACTIVITY_PATTERN, TEST_STRUCTURE (01a), TASK_VIEW (02b), TAKEN_TIME, CALENDAR_ITEM (03a), NEXT_THING (03b). This plan adds two, also **planned, not yet real code**.
 
 #### MAKE_PLAN
-```ts
-// src/shared/planner/plan-types.ts. Every moment is a whole number of minutes since 1970 in UTC. No Temporal, no clock.
-export interface PlanInput {
-  now: number;
-  days: PlanDay[];                 // today first, 21 days
-  work: WorkItem[];
-  existing: ExistingBlock[];       // blocks that have not ended. Ended ones are already counted in need and used.
-  lastShort: Record<string, number>;   // what the plan before this one could not place
-  rules: PlanRules;                // the settings: minBlock 25, maxBlock 90, breakMinutes 10
+```rust
+// crates/rules/src/planner/plan_types.rs. Every moment is a whole number of minutes since 1970 in UTC (i64). No time zone, no clock.
+pub struct PlanInput {
+    pub now: i64,
+    pub days: Vec<PlanDay>,               // today first, 21 days
+    pub work: Vec<WorkItem>,
+    pub existing: Vec<ExistingBlock>,     // blocks that have not ended. Ended ones are already counted in need and used.
+    pub last_short: BTreeMap<String, i64>,   // what the plan before this one could not place
+    pub rules: PlanRules,                 // the settings: min_block 25, max_block 90, break_minutes 10
 }
-export interface PlanDay {
-  on: string; from: number; to: number;            // midnight to midnight in the school's zone
-  limit: number; used: number;                     // used: minutes already studied that day
-  free: Span[]; preferred: Span | null;            // free never crosses midnight. Span is { from, to }.
+pub struct PlanDay {
+    pub on: Date, pub from: i64, pub to: i64,        // midnight to midnight in the school's zone
+    pub limit: i64, pub used: i64,                   // used: minutes already studied that day
+    pub free: Vec<Span>, pub preferred: Option<Span>,   // free never crosses midnight. Span is { from, to }.
 }
-export interface WorkItem {
-  key: string;                     // "task:<id>". Section 7 adds "catchup:<meetingId>".
-  need: number;                    // minutes still to plan, a multiple of 5
-  earliest: number;                // never before this
-  calmFrom: number;                // better not before this
-  target: number;                  // should be finished by then
-  deadline: number;                // must be finished by then
-  spread: "any" | "every_day";     // every_day: exam and quiz study
-  weight: number; isStarted: boolean; isHeavy: boolean;
+pub struct WorkItem {
+    pub key: String,                      // "task:<id>". Section 7 adds "catchup:<meeting_id>".
+    pub need: i64,                        // minutes still to plan, a multiple of 5
+    pub earliest: i64,                    // never before this
+    pub calm_from: i64,                   // better not before this
+    pub target: i64,                      // should be finished by then
+    pub deadline: i64,                    // must be finished by then
+    pub spread: Spread,                   // Any | EveryDay (exam and quiz study)
+    pub weight: f64, pub is_started: bool, pub is_heavy: bool,
 }
-export interface ExistingBlock { id: string; workKey: string; from: number; minutes: number; isPinned: boolean }
-export interface PlanOutput {
-  blocks: { id: string | null; workKey: string; from: number; minutes: number; isPinned: boolean; why: Why }[];
-  short: { workKey: string; minutes: number; tightOn: string }[];                       // what does not fit
-  pinnedProblems: { blockId: string; problem: "taken" | "after_deadline" }[];
+pub struct ExistingBlock { pub id: Id, pub work_key: String, pub from: i64, pub minutes: i64, pub is_pinned: bool }
+pub struct PlanOutput {
+    pub blocks: Vec<PlannedBlock>,        // { id: Option<Id>, work_key, from, minutes, is_pinned, why }
+    pub short: Vec<Short>,                // { work_key, minutes, tight_on }: what does not fit
+    pub pinned_problems: Vec<PinnedProblem>,   // { block_id, problem: Taken | AfterDeadline }
 }
-export type Why = "kept" | "calm" | "earlier" | "last_day";
-// src/shared/planner/make-plan.ts
-export function makePlan(input: PlanInput): PlanOutput;
+pub enum Why { Kept, Calm, Earlier, LastDay }
+// crates/rules/src/planner/make_plan.rs
+pub fn make_plan(input: &PlanInput) -> PlanOutput;
 ```
 
 #### STUDY_BLOCK
@@ -131,28 +131,29 @@ CREATE TABLE study_block (
   FOREIGN KEY (owner_id, course_id) REFERENCES course(owner_id, id)
 ) STRICT;
 ```
-```ts
-// src/server/planner/blocks.ts - how every other section reads blocks. Nobody else queries study_block.
-export function listBlocks(db: OwnerDb, range: { from: string; to: string }, now: Date): StudyBlockView[];
-export interface StudyBlockView extends BlockView {            // BlockView: 03b
-  workKey: string; minutes: number; purpose: string; reasonText: string; links: { label: string; url: string }[];
-  startedAt: string | null; isPinned: boolean; outcome: "done" | "more_time" | "not_done" | "no_answer" | null; canAnswer: boolean;
-}
-export function startBlock(db: OwnerDb, id: string, now: Date): void;    // a second call changes nothing
-export function readShort(db: OwnerDb): { title: string; workKey: string; minutes: number; tightOn: string }[];
+```rust
+// crates/engine/src/planner/blocks.rs - how every other section reads blocks. Nobody else queries study_block.
+pub fn list_blocks(db: &OwnerDb, range: &TimeRange, now: Timestamp) -> Result<Vec<StudyBlockView>>;
+pub struct StudyBlockView {
+    pub block: BlockView,                                          // 03b, flat in JSON
+    pub work_key: String, pub minutes: u32, pub purpose: String, pub reason_text: String, pub links: Vec<LabeledLink>,
+    pub started_at: Option<Timestamp>, pub is_pinned: bool, pub outcome: Option<Outcome>, pub can_answer: bool,
+}                                                                  // Outcome: Done | MoreTime | NotDone | NoAnswer
+pub fn start_block(db: &OwnerDb, id: &Id, now: Timestamp) -> Result<()>;    // a second call changes nothing
+pub fn read_short(db: &OwnerDb) -> Result<Vec<ShortView>>;                  // { title, work_key, minutes, tight_on }
 ```
 A block that moves keeps its `id`, so Section 5 can replace its message. Removed blocks keep their row with `removed_at`, and are never listed.
 
 ### Files to Change
 | File | Action | Justification |
 |---|---|---|
-| `src/server/core/migrations/0007-planner.sql` | CREATE | `study_block`, `day_limit`, `plan_run` |
-| `src/shared/planner/`: `plan-types.ts`, `make-plan.ts`, `place-work.ts`, `openings.ts`, `share-out.ts`, `starting-estimate.ts`, `work-item.ts`, `describe-block.ts` | CREATE | Pure rules |
-| `src/server/planner/`: `estimates.ts`, `collect-work.ts`, `build-input.ts`, `save-plan.ts`, `blocks.ts`, `routes.ts` | CREATE | In and out of the function |
-| `src/shared/knowledge/field-schemas.ts`, `src/server/knowledge/tasks.ts`; `src/shared/knowledge/read-word-count.ts` | UPDATE; CREATE | Fields `estimate_minutes`, `work_done`; `TaskView` gets `estimateMinutes`, `isWorkDone`, `wordCount` |
-| `src/server/core/settings.ts`, `src/server/calendar/today.ts`, `list-calendar.ts` | UPDATE | Settings; real blocks instead of `[]`; `study_block` items |
+| `crates/engine/migrations/0007-planner.sql` | CREATE | `study_block`, `day_limit`, `plan_run` |
+| `crates/rules/src/planner/`: `plan_types.rs`, `make_plan.rs`, `place_work.rs`, `openings.rs`, `share_out.rs`, `starting_estimate.rs`, `work_item.rs`, `describe_block.rs` | CREATE | Pure rules |
+| `crates/engine/src/planner/`: `estimates.rs`, `collect_work.rs`, `build_input.rs`, `save_plan.rs`, `blocks.rs`, `routes.rs` | CREATE | In and out of the function |
+| `crates/rules/src/knowledge/field_schemas.rs`, `crates/engine/src/knowledge/tasks.rs`; `crates/rules/src/knowledge/read_word_count.rs` | UPDATE; CREATE | Fields `estimate_minutes`, `work_done`; `TaskView` gets `estimate_minutes`, `is_work_done`, `word_count` |
+| `crates/engine/src/core/settings.rs`, `crates/engine/src/calendar/today.rs`, `list_calendar.rs` | UPDATE | Settings; real blocks instead of `[]`; `study_block` items |
 | `src/web/planner/`: `BlockRow.tsx`, `BlockPanel.tsx`, `NotInPlan.tsx`; `src/web/settings/Studying.tsx`; `src/web/course/TaskPanel.tsx` | CREATE; UPDATE | Screens |
-| `tests/support/random-week.ts`, `tests/shared/planner/plan-properties.test.ts` | CREATE | Generated weeks |
+| `tests/support/random_week.rs`, `tests/rules/planner/plan_properties.rs` | CREATE | Generated weeks |
 
 ### NOT Building
 - Everything in 04b: replanning by itself, answers, undo, sick days, choices, learning, project steps.
@@ -165,23 +166,23 @@ A block that moves keeps its `id`, so Section 5 can replace its message. Removed
 - **ACTION**: Write migration `0007`, the settings, and the additions to `TaskView`.
 - **MIRROR**: MIGRATION_PATTERN, STUDY_BLOCK, FACT_MODEL (02b)
 - **IMPLEMENT**: `day_limit`: `on` (key), `kind` (`sick`, `away`, `light`, `extra`, `raised`), `limit_minutes`. `plan_run`: `id`, `made_at`, `because`, `activity_ids`, `input_hash`, `before` (the future blocks it replaced), `changes` (what it did to each block, 04b's `PlanChange`), `short`, `state` (`applied`, `proposed`, `undone`), the lists as JSON.
-- **IMPLEMENT**, settings, all announcing `settings` (03a, CHANGE_SIGNAL): `studyLimits` `{ weekday: 180, weekend: 240 }`; `preferredStudyTime` `{ from: "12:00", to: "21:00" }` or null; `studyBlocks` `{ minMinutes: 25, maxMinutes: 90, breakMinutes: 10 }`; `finishEarlyHours` 24. All are multiples of 5 minutes, and the longest block is at least twice the shortest, or splitting breaks.
-- **IMPLEMENT**: an estimate the student changes is `setUserValue` with field `estimate_minutes`. So undo, joining two tasks, and "the student's value wins" already work. `work_done` means "nothing left to study or write", and says nothing about handing in.
-- **IMPLEMENT**: `readWordCount(text)`, pure: "1,500 words", "500-750 words" (the larger), "at least 1000 words". Nothing else. From the assignment's own description.
+- **IMPLEMENT**, settings, all announcing `settings` (03a, CHANGE_SIGNAL): `study_limits` `{ weekday: 180, weekend: 240 }`; `preferred_study_time` `{ from: "12:00", to: "21:00" }` or null; `study_blocks` `{ min_minutes: 25, max_minutes: 90, break_minutes: 10 }`; `finish_early_hours` 24. All are multiples of 5 minutes, and the longest block is at least twice the shortest, or splitting breaks.
+- **IMPLEMENT**: an estimate the student changes is `set_user_value` with field `estimate_minutes`. So undo, joining two tasks, and "the student's value wins" already work. `work_done` means "nothing left to study or write", and says nothing about handing in.
+- **IMPLEMENT**: `read_word_count(text)`, pure: "1,500 words", "500-750 words" (the larger), "at least 1000 words". Nothing else. From the assignment's own description.
 - **VALIDATE**: settings limits; the estimate survives a sync and a join; five texts for the word count, one without any.
 
 #### 04a, Task 2: How long will it take? (S4-10)
-- **ACTION**: Build `starting-estimate.ts` and `estimates.ts`.
-- **IMPLEMENT**: `estimateFor(task)` returns `{ minutes, from, words }`. First that exists: the student's value (`you`), the learned value (`learned`, 04b), the starting value (`guess`). Always rounded up to 5 minutes.
+- **ACTION**: Build `starting_estimate.rs` and `estimates.rs`.
+- **IMPLEMENT**: `estimate_for(task)` returns `{ minutes, from, words }`. First that exists: the student's value (`you`), the learned value (`learned`, 04b), the starting value (`guess`). Always rounded up to 5 minutes.
 
 | Task | Starting value |
 |---|---|
-| Reading | 3 minutes times `pageCount`, or 45 |
+| Reading | 3 minutes times `page_count`, or 45 |
 | Assignment | 120 |
-| Project, essay, paper | 60 for each 250 words of `wordCount`, or 240 |
+| Project, essay, paper | 60 for each 250 words of `word_count`, or 240 |
 | Discussion | 45, replies included |
 | Quiz | 60 |
-| Exam; exam whose `titleParts` number is `final` | 360; 600 |
+| Exam; exam whose `title_parts` number is `final` | 360; 600 |
 | Other | 30 |
 | Participation | none, never planned |
 
@@ -189,31 +190,31 @@ A block that moves keeps its `id`, so Section 5 can replace its message. Removed
 - **VALIDATE**: a row for each line; 19 pages (57, so 60); 1,000 words (240); a child with and without its own value; the student's value beats all.
 
 #### 04a, Task 3: From tasks to work items (S4-03, S4-04)
-- **ACTION**: Build `work-item.ts` (pure) and `collect-work.ts` with `collectWork(db, now): WorkItem[]`.
+- **ACTION**: Build `work_item.rs` (pure) and `collect_work.rs` with `collect_work(db, now): WorkItem[]`.
 - **IMPLEMENT**: a task becomes a work item when it is in a followed course, is not hidden, removed, handed in, excused, done or participation, has a planning date that has not passed, and that date is within 21 days or it already has a future block. A task without a date can't be planned. Coverage (02c) already asks for the date.
-- **IMPLEMENT**, `need` = estimate, minus time already spent, minus time waiting for an answer (04b, Task 4). Above zero but under 25 it becomes 25. Time spent is `actual_minutes` of answered blocks, tasks joined into this one included (`joinedTaskIds`).
+- **IMPLEMENT**, `need` = estimate, minus time already spent, minus time waiting for an answer (04b, Task 4). Above zero but under 25 it becomes 25. Time spent is `actual_minutes` of answered blocks, tasks joined into this one included (`joined_task_ids`).
 - **IMPLEMENT**, the four moments. "Start of" is midnight on the school's clock:
 
 | | Work to hand in | Exam and quiz study |
 |---|---|---|
-| `deadline` | `planningDueAt` | The start given by `examSlot` (03a, Task 4, used for quizzes too). A window: `planningDueAt`. Time not known: the start of that day. |
-| `target` | `finishEarlyHours` before the deadline | The start of the exam's day |
-| `calmFrom` | Start of the day 7 days before `target`, or 14 when `need` is over 300 | Start of the day 3 (quiz), 5 (exam) or 10 (final) days before the exam's day |
-| `earliest` | `opensAt`, if there is one | 0 |
+| `deadline` | `planning_due_at` | The start given by `exam_slot` (03a, Task 4, used for quizzes too). A window: `planning_due_at`. Time not known: the start of that day. |
+| `target` | `finish_early_hours` before the deadline | The start of the exam's day |
+| `calm_from` | Start of the day 7 days before `target`, or 14 when `need` is over 300 | Start of the day 3 (quiz), 5 (exam) or 10 (final) days before the exam's day |
+| `earliest` | `opens_at`, if there is one | 0 |
 | `spread` | `any` | `every_day` |
 
-- **IMPLEMENT**, `weight` decides who gets time when there is not enough. First that exists: the task's own `weightPercent`; its weight group (same `titleParts` group) divided by its `count`, or by the number of its tasks if there is no count; a stand-in by type: exam 15, project 10, assignment and quiz 3, others 1. A child has its parent's. A stand-in is never shown to the student.
-- **IMPLEMENT**: `isStarted` is "some time was spent". `isHeavy` is `need` of 60 or more, for any type but reading and discussion.
+- **IMPLEMENT**, `weight` decides who gets time when there is not enough. First that exists: the task's own `weight_percent`; its weight group (same `title_parts` group) divided by its `count`, or by the number of its tasks if there is no count; a stand-in by type: exam 15, project 10, assignment and quiz 3, others 1. A child has its parent's. A stand-in is never shown to the student.
+- **IMPLEMENT**: `is_started` is "some time was spent". `is_heavy` is `need` of 60 or more, for any type but reading and discussion.
 - **VALIDATE**: a table test with one task per type; an exam at 11:00, in a window, and with no time; a conflict (the earlier date); no weight anywhere; an item that opens after its target (only the last day is left).
 
 #### 04a, Task 4: Placing the work (S4-01 to S4-04, S4-07, S4-09)
-- **ACTION**: Build `openings.ts` and `place-work.ts`, pure. This task covers a plan from nothing in which everything fits.
+- **ACTION**: Build `openings.rs` and `place_work.rs`, pure. This task covers a plan from nothing in which everything fits.
 - **MIRROR**: MAKE_PLAN
 - **IMPLEMENT**, words used below:
   - **First moment**: `now` rounded up to 5, plus 15 minutes. New blocks never start before it, nor before the item's `earliest`.
   - **Opening**: a stretch of free time that keeps the break to every block already placed.
   - **Room** of a day for a range: the smallest of: limit minus used minus planned; the longest opening inside the range; 90. Rounded down to 5.
-- **IMPLEMENT**, the order of items: `deadline`, then higher `weight`, then started before not started, then `key`. Compare text with `<`, never with `localeCompare`, which depends on the PC's language.
+- **IMPLEMENT**, the order of items: `deadline`, then higher `weight`, then started before not started, then `key`. Compare text with `<`, never with `locale_compare`, which depends on the PC's language.
 - **IMPLEMENT**, a piece. `left` is what the item still needs, `wish` is the length we want:
 ```
 left under 50: all of it, or no piece here       (two parts of 25 are not possible)
@@ -226,7 +227,7 @@ under 25, or longer than the room: no piece here
 
 | Step | Days and range | Which day gets the next piece |
 |---|---|---|
-| a. Every day (exam, quiz) | `calmFrom` to `target`, **not today**, only days with room of 25 or more | Each day in turn, up to its share: `need` divided by the number of these days, rounded up to 5, at least 25. A share over 90 is split. |
+| a. Every day (exam, quiz) | `calm_from` to `target`, **not today**, only days with room of 25 or more | Each day in turn, up to its share: `need` divided by the number of these days, rounded up to 5, at least 25. A share over 90 is split. |
 | b. Calm | The same range, for what is left and for all other work | The day with the smallest part of its limit planned (compare `planned x other limit`, no fractions). Equal: the earlier day. Days that can hold the whole wish go first. |
 | c. Earlier | First moment to `target`, today included | The earliest day with a piece |
 | d. Last day | First moment to `deadline` | The earliest day with a piece |
@@ -236,7 +237,7 @@ under 25, or longer than the room: no piece here
 - **IMPLEMENT**, the time in a day. Of all 5-minute marks where the piece fits: inside the preferred time first; then, for heavy work, at least 60 minutes from other heavy blocks; then the earliest.
 - **How this follows the PRD's order**: "late if it does not start now" is steps c and d: such an item skips the calm range and starts today. "How soon" is the sort. "How much is it worth" also decides who goes short (Task 5). "Started" breaks ties.
 - **Why today is not calm**: a new item due next week should not appear 15 minutes from now, and time freed today stays free.
-- **GOTCHA**: `make-plan.ts` and everything it imports may not contain `Date`, `Temporal`, `Math.random` or `localeCompare`. `architecture.test.ts` checks it.
+- **GOTCHA**: `make_plan.rs` may not use a clock, random numbers, or `HashMap` and `HashSet`, whose order changes from run to run: `BTreeMap` or a sorted `Vec` instead. `architecture.rs` checks it for all of `crates/rules`. Weights are compared with `total_cmp`, then by key, so equal ones never depend on chance.
 - **VALIDATE**: example 1 below, and a table test for pieces: 120 (60, 60), 100 (50, 50), 95 (50, 45), 40 with room 30 (none, then step e gives 30), 60 with room 40 (35, then 25).
 
 ##### Example 1: a normal week, everything fits
@@ -252,18 +253,18 @@ Sunday Oct 4 2026, 6 pm. Bio Mon and Wed 10:00 to 11:15. Stats Tue and Thu 11:00
 Check: 120 + 45 + 120 + 360 = 645. By day: Mon 120, Tue 45, Wed 135, Thu 135, Fri 75, Sat 75, Sun 60, which is 645. No day is over its limit.
 
 #### 04a, Task 5: Keeping blocks, and when there is not enough room (S4-21, S4-30, S4-32)
-- **ACTION**: Build `make-plan.ts` and `share-out.ts`, which put Task 4 to use.
-- **IMPLEMENT**, `makePlan`, in this order:
+- **ACTION**: Build `make_plan.rs` and `share_out.rs`, which put Task 4 to use.
+- **IMPLEMENT**, `make_plan`, in this order:
 
 **Step 1, keep what can stay.** Go through `existing`: pinned first, then **frozen** (running, or starting within 180 minutes), then the rest, each by start.
 - Its item is no longer in `work`: it has become pointless and goes, pinned or not.
-- Pinned: it stays. If its time is taken or it ends after the deadline, it is listed in `pinnedProblems`.
+- Pinned: it stays. If its time is taken or it ends after the deadline, it is listed in `pinned_problems`.
 - Any other stays when all of these hold: inside free time, not before `earliest`, ends by the deadline, the day's limit holds, and the break to those already kept holds. Frozen ones too: a class moved onto a block always wins.
 - An item with more kept than it needs: from its last movable block backwards, remove or shorten (never under 25). The time stays free.
 
 **Step 2, place what is missing** around them, with Task 4. Nothing short of 25 minutes or more: finished.
 
-**Step 3, does last time's answer still hold?** If no block had to go in step 1, and every item is short by no more than in `lastShort`, go to step 6. Otherwise a week that does not fit would be shuffled after every small change.
+**Step 3, does last time's answer still hold?** If no block had to go in step 1, and every item is short by no more than in `last_short`, go to step 6. Otherwise a week that does not fit would be shuffled after every small change.
 
 **Step 4, move others only if it helps.** Take the first item that is short by 25 or more. Try its hindrances one at a time: movable blocks that start before its deadline and belong to items later in the order; latest item first, then latest block. Take the block away and do step 2 again. If the total short time falls by 25 minutes or more, it stays away and step 4 starts over. Otherwise it is put back.
 
@@ -275,7 +276,7 @@ Check: 120 + 45 + 120 + 360 = 645. By day: Mon 120, Tue 45, Wed 135, Thu 135, Fr
 
 **Step 8, better or nothing.** Only when something is still short by 25 minutes or more, and step 1 took nothing away and shortened nothing. Compare the new plan with simply keeping the old blocks: go through the items by `weight`, highest first, ties in the usual order. The first item whose short time differs by 25 minutes or more decides. It is shorter by less now: take the new plan. Otherwise, or if no item differs that much: keep the old blocks. Without this step, planning an overfull week again with nothing changed moved blocks in about 5 of 20,000 weeks.
 
-- **IMPLEMENT**, `tightOn`, for naming the problem: go through the deadlines in order. The first one where the needs due by then are more than the room up to then is overloaded. A short item belongs to the first overloaded deadline on or after its own, or to its own day.
+- **IMPLEMENT**, `tight_on`, for naming the problem: go through the deadlines in order. The first one where the needs due by then are more than the room up to then is overloaded. A short item belongs to the first overloaded deadline on or after its own, or to its own day.
 - **GOTCHA**: less than 25 minutes short is shown on the task ("10 minutes not planned"), and asks nothing.
 - **GOTCHA**: a kept block inside the last 24 hours is not moved for comfort. The target is for new blocks.
 - **VALIDATE**: examples 2 and 3, and every edge case of the table in Task 6.
@@ -291,13 +292,13 @@ Room: Mon 90 + Tue 180 + Wed 180 = 450. Need: 540. **90 minutes too much.** Step
 | Problem set, 180 | 180 is short by 30, so 150 | Mon and Tue are full. Wed has 150 left: 75 at 1:30, 75 at 3:45. |
 | Quiz, 60 | short by 60, so 0 | - |
 
-Result: problem set short by 30, quiz by 60. Together 90, as counted above. Step 6 finds no opening, since every day is at its limit, and no lighter block to take. `tightOn` is Wednesday.
+Result: problem set short by 30, quiz by 60. Together 90, as counted above. Step 6 finds no opening, since every day is at its limit, and no lighter block to take. `tight_on` is Wednesday.
 
 ##### Example 3: one deadline moves
 Example 1 is the plan. The lab report is now due **Wednesday** 11:59 pm. Its Thursday block ends after that, so it goes. Its Wednesday block (12:00) stays: it is before the deadline. 60 are missing. The calm range ends Tuesday night, Monday has 120 of 180, Tuesday 45: Tue 1:10 pm, ten minutes after the reading. **One block moved. The other nine did not.**
 
 #### 04a, Task 6: Thousands of generated weeks (Done when)
-- **ACTION**: Write `random-week.ts` and `plan-properties.test.ts`.
+- **ACTION**: Write `random_week.rs` and `plan_properties.rs`.
 - **IMPLEMENT**: a seeded generator (a small one of our own; the seed is printed when a test fails): 21 days, one of 23 hours and one of 25; 0 to 4 taken times a day, some days with no free time; limits 0, 90, 180, 240; light to three times overfull; all types; `earliest` for one in five; with and without a preferred time; `now` at any minute. Then a second plan from the first one's blocks, with one in ten pinned and one deadline moved by 1 to 3 days.
 - **IMPLEMENT**, what must hold for every week, first plan and second:
 
@@ -317,16 +318,16 @@ Example 1 is the plan. The lab report is now due **Wednesday** 11:59 pm. Its Thu
 | 12 | No movable block of a lighter item stands between the `earliest` and the `deadline` of an item that is short by 25 or more | PRD, "0.5% task" |
 | 13 | One plan takes under 200 ms. With the wishes of 07b, up to 9 plans, under 500 ms. | - |
 
-- **IMPLEMENT**: 2,000 weeks in `npm test`, 20,000 with `PLAN_WEEKS=20000`, before each release and after each change to these files.
+- **IMPLEMENT**: 2,000 weeks in `npm test`, 20,000 with the environment variable `PLAN_WEEKS=20000` and `cargo test --release`, before each release and after each change to these files.
 - **IMPLEMENT**, a table test for the PRD's edge cases: everything due on one day; due in three hours, 45 minutes needed, now 3:00 pm (3:15 pm); the same with a frozen block from 3:30 to 4:30 (4:40 pm); no weight; no estimate; a task finished early (its blocks go, all others stay); no free time for four days; no work at all.
-- **Tried already**: a throwaway version of these steps, outside the repo, ran 9,000 generated weeks, each planned several times, with no break of rules 1 to 6 and 8 to 12. Rule 7 held in every week that fit. In overfull weeks it failed: 5 of 20,000 weeks moved blocks with nothing changed. That is why step 8 exists: with it, 20,000 weeks and 13,000 changed ones had no failure of rule 7, and rules 1 to 6, 11 and 12 still held. The slowest plan took 50 ms on this PC. In an extra check, about 7 in 1,000 weeks reported a shortage that a perfect plan without breaks and minimum lengths might have avoided. That is accepted. In overfull weeks, heavier work sometimes got a few minutes less than it would have had without the lighter work, because of the minimum lengths. 25 minutes or more: 5 in 1,981 overfull weeks. In 1 of 13,000 changed weeks, the shortage named was at least 25 minutes too large.
+- **Tried already**: a throwaway JavaScript version of these steps, outside the repo, ran 9,000 generated weeks, each planned several times, with no break of rules 1 to 6 and 8 to 12. Rule 7 held in every week that fit. In overfull weeks it failed: 5 of 20,000 weeks moved blocks with nothing changed. That is why step 8 exists: with it, 20,000 weeks and 13,000 changed ones had no failure of rule 7, and rules 1 to 6, 11 and 12 still held. The slowest plan took 50 ms on this PC. In an extra check, about 7 in 1,000 weeks reported a shortage that a perfect plan without breaks and minimum lengths might have avoided. That is accepted. In overfull weeks, heavier work sometimes got a few minutes less than it would have had without the lighter work, because of the minimum lengths. 25 minutes or more: 5 in 1,981 overfull weeks. In 1 of 13,000 changed weeks, the shortage named was at least 25 minutes too large.
 - **VALIDATE**: remove step 6 and see rule 12 fail; let one day be 24 hours and see rule 1 or 2 fail; remove step 8 and see rule 7 fail. A property test that can't fail proves nothing.
 
 #### 04a, Task 7: Saving and showing it (S4-05, S4-06)
-- **ACTION**: Build `build-input.ts`, `save-plan.ts`, `blocks.ts`, `describe-block.ts`, the route and the screens.
+- **ACTION**: Build `build_input.rs`, `save_plan.rs`, `blocks.rs`, `describe_block.rs`, the route and the screens.
 - **MIRROR**: SERVICE_AND_ROUTE_PATTERN, ACTIVITY_PATTERN, CALENDAR_ITEM
-- **IMPLEMENT**, `buildInput(db, now)`: the only place with time zones. Days from `startOfDay`; free time from `listTaken` and `freeSlots` (25 minutes at least), cut at midnight; the limit from `day_limit`, else the setting for that weekday; `used` from today's ended blocks (not done: 0, not answered yet: their length).
-- **IMPLEMENT**, `makeAndSavePlan(db, { because }, now)`: build, plan, compare, save, in one transaction. Changed blocks are updated, new ones added, others get `removed_at`. One `plan_run` and one activity entry, only if a block changed: "Planned 10 h 45 in 10 blocks". 04b adds undo and the reasons.
+- **IMPLEMENT**, `build_input(db, now)`: the only place with time zones. Days from `start_of_day`; free time from `list_taken` and `free_slots` (25 minutes at least), cut at midnight; the limit from `day_limit`, else the setting for that weekday; `used` from today's ended blocks (not done: 0, not answered yet: their length).
+- **IMPLEMENT**, `make_and_save_plan(db, { because }, now)`: build, plan, compare, save, in one transaction. Changed blocks are updated, new ones added, others get `removed_at`. One `plan_run` and one activity entry, only if a block changed: "Planned 10 h 45 in 10 blocks". 04b adds undo and the reasons.
 - **IMPLEMENT**, `purpose`, rewritten for all blocks of an item that have not ended. Finished blocks count, so "second half" does not turn into "first half":
 
 | Item | Text |
@@ -337,10 +338,10 @@ Example 1 is the plan. The lab report is now due **Wednesday** 11:59 pm. Its Thu
 | Reading with pages, in parts | "Reading 3, part 1 of 2, about 10 pages" |
 | Exam, quiz | "Study for Midterm 2: chapters 4 to 6, day 2 of 5" (with `covers`, if known). The last one: "Midterm 2: final review". |
 
-- **IMPLEMENT**, `reasonText`, one line made when shown, in days on the school's calendar from today: "Exam in 4 days, worth 20%", "Due tomorrow, worth 2%". A weight from a group says "about". No weight known: left out. Then, if it applies: "started early, later days are full"; "nothing earlier was free"; "moved from Wednesday"; "you put it here".
-- **IMPLEMENT**: links are the task's `webUrl`, and its parent's. Section 6 adds slides. [Start] calls `startBlock(db, id, now)` in `blocks.ts`, which stores `started_at` once, and opens the first link. The study screen is Section 5.
-- **IMPLEMENT**: `today.ts` gets `listBlocks` instead of `[]`. `listCalendar` gets `study_block` items, with "pinned" and "finished" as marks. "Not in the plan" shows `readShort` in words.
-- **VALIDATE**: example 1 end to end, from made-up courses to Today; a clock-change week; each row of both text tables; running and finished states in `pickNext`; Playwright: plan, open a block with the keyboard, change the estimate, plan again.
+- **IMPLEMENT**, `reason_text`, one line made when shown, in days on the school's calendar from today: "Exam in 4 days, worth 20%", "Due tomorrow, worth 2%". A weight from a group says "about". No weight known: left out. Then, if it applies: "started early, later days are full"; "nothing earlier was free"; "moved from Wednesday"; "you put it here".
+- **IMPLEMENT**: links are the task's `web_url`, and its parent's. Section 6 adds slides. [Start] calls `start_block(db, id, now)` in `blocks.rs`, which stores `started_at` once, and opens the first link. The study screen is Section 5.
+- **IMPLEMENT**: `today.rs` gets `list_blocks` instead of `[]`. `list_calendar` gets `study_block` items, with "pinned" and "finished" as marks. "Not in the plan" shows `read_short` in words.
+- **VALIDATE**: example 1 end to end, from made-up courses to Today; a clock-change week; each row of both text tables; running and finished states in `pick_next`; Playwright: plan, open a block with the keyboard, change the estimate, plan again.
 
 ### Trace table
 | PRD line | Task | Test |
@@ -365,9 +366,9 @@ Example 1 is the plan. The lab report is now due **Wednesday** 11:59 pm. Its Thu
 | All others | 04b | [Trace table there](#part-04b-living-with-the-plan) |
 
 ### Validation Commands
-As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run check`, `npm test`, `npm run build`, `npm run test:e2e`, `npm audit --omit=dev`. No test needs the internet or Ollama.
+As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run check`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run audit`. No test needs the internet or Ollama.
 
-`architecture.test.ts` also fails if SQL outside `src/server/planner` names `study_block`, `plan_run` or `day_limit` (migrations and backup excepted).
+`architecture.rs` also fails if SQL outside `crates/engine/src/planner` names `study_block`, `plan_run` or `day_limit` (migrations and backup excepted).
 
 ### Acceptance Criteria
 - [ ] Every trace row passes, and the two-owner tests of 01b cover the new routes
@@ -382,10 +383,10 @@ As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run che
 | A small rule change breaks a rare case | Medium | High | Generated weeks on every test run |
 
 ### Notes
-- **For 04b**: `makePlan` is cheap, so "what if" questions simply run it again.
-- **For Section 7**: a catch-up is one more `WorkItem` from `collect-work.ts`, with `target` before the next class. Its blocks have no `task_id`; `work_key` names the class.
+- **For 04b**: `make_plan` is cheap, so "what if" questions simply run it again.
+- **For Section 7**: a catch-up is one more `WorkItem` from `collect_work.rs`, with `target` before the next class. Its blocks have no `task_id`; `work_key` names the class.
 - **For Section 9**: extra time is a second pass after the finished plan ([09b](09-grades.plan.md#part-09b-grades-that-help), Task 1). Don't raise `weight` or `need`: weight decides who goes short, so a weak course could push out exam study of another.
-- **For Section 10**: exam topics replace the exam row of the purpose table. Ten-minute reviews are no work item: `buildInput` keeps their minutes out of each day's `limit` ([10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), Task 6).
+- **For Section 10**: exam topics replace the exam row of the purpose table. Ten-minute reviews are no work item: `build_input` keeps their minutes out of each day's `limit` ([10a](10-study-mode.plan.md#part-10a-focus-sessions-notes-cards-and-reviews), Task 6).
 - **Confidence**: 9 out of 10 for the rules, which were tried out. 7 out of 10 that the first real week feels right.
 
 ## Part 04b: Living with the plan
@@ -442,42 +443,43 @@ No external research needed. Everything here is our own rules on our own data.
 From the earlier plans, planned and not yet real code: ACTIVITY_PATTERN, JOB_PATTERN, SERVICE_AND_ROUTE_PATTERN, TEST_STRUCTURE (01a), QUESTION_CONTRACT (02b), CHANGE_SIGNAL (03a), MAKE_PLAN, STUDY_BLOCK (04a). This plan adds two, also **planned, not yet real code**.
 
 #### REPLAN_PATTERN
-```ts
-// src/server/planner/replan.ts
-export function requestPlan(db: OwnerDb, now: Date): void;          // "a plan is needed". Cheap, called inside any transaction.
-export function replanIfNeeded(db: OwnerDb, now: Date): PlanChange | null;   // does nothing without a request
-export interface PlanChange { runId: string; moved: BlockChange[]; added: BlockChange[]; removed: BlockChange[]; shortened: BlockChange[] }
-registerChangeHandler("planner", (db, change, now) => { if (change.area !== "plan") requestPlan(db, now); });
+```rust
+// crates/engine/src/planner/replan.rs
+pub fn request_plan(db: &OwnerDb, now: Timestamp) -> Result<()>;          // "a plan is needed". Cheap, called inside any transaction.
+pub fn replan_if_needed(db: &OwnerDb, now: Timestamp) -> Result<Option<PlanChange>>;   // does nothing without a request
+pub struct PlanChange { pub run_id: Id, pub moved: Vec<BlockChange>, pub added: Vec<BlockChange>, pub removed: Vec<BlockChange>, pub shortened: Vec<BlockChange> }
+registry.register_change_handler("planner", |db, change, now| if change.area != Area::Plan { request_plan(db, now) } else { Ok(()) });
 ```
 `plan_request` has at most one row per owner: `first_at`, `last_at`. After a plan that changed blocks, the planner announces the new area `plan`, so Section 5 can redo its queue.
 
 #### BLOCK_ACTIONS
-```ts
-// src/server/planner/block-actions.ts - the only ways to act on a block. Sections 5, 8 and 10 call these. All have undo.
-export type BlockAnswer =
-  | { outcome: "done"; actualMinutes?: number; isAllFinished?: boolean }
-  | { outcome: "more_time"; moreMinutes: number; actualMinutes?: number }
-  | { outcome: "not_done" };
-export function answerBlock(db: OwnerDb, id: string, answer: BlockAnswer, now: Date): void;
-export function skipBlock(db: OwnerDb, id: string, now: Date): void;               // "not now, later", before or during it
-export function moveBlock(db: OwnerDb, id: string, startsAt: string, now: Date): MoveWarning[];   // pins it there
-export function setPinned(db: OwnerDb, id: string, isPinned: boolean, now: Date): void;
-// src/server/planner/day-actions.ts
-export function clearDays(db: OwnerDb, input: { from: string; to: string; kind: "sick" | "away" }, now: Date): void;
-export function setLightDay(db: OwnerDb, on: string, now: Date): void;
-export function addExtraTime(db: OwnerDb, minutes: number, now: Date): void;       // today
-export function clearDayLimit(db: OwnerDb, on: string, now: Date): void;           // back to normal
+```rust
+// crates/engine/src/planner/block_actions.rs - the only ways to act on a block. Sections 5, 8 and 10 call these. All have undo.
+pub enum BlockAnswer {
+    Done { actual_minutes: Option<u32>, is_all_finished: Option<bool> },
+    MoreTime { more_minutes: u32, actual_minutes: Option<u32> },
+    NotDone,
+}
+pub fn answer_block(db: &OwnerDb, id: &Id, answer: BlockAnswer, now: Timestamp) -> Result<()>;
+pub fn skip_block(db: &OwnerDb, id: &Id, now: Timestamp) -> Result<()>;              // "not now, later", before or during it
+pub fn move_block(db: &OwnerDb, id: &Id, starts_at: Timestamp, now: Timestamp) -> Result<Vec<MoveWarning>>;   // pins it there
+pub fn set_pinned(db: &OwnerDb, id: &Id, is_pinned: bool, now: Timestamp) -> Result<()>;
+// crates/engine/src/planner/day_actions.rs
+pub fn clear_days(db: &OwnerDb, days: &DayRange, kind: AwayKind, now: Timestamp) -> Result<()>;     // Sick | Away
+pub fn set_light_day(db: &OwnerDb, on: Date, now: Timestamp) -> Result<()>;
+pub fn add_extra_time(db: &OwnerDb, minutes: u32, now: Timestamp) -> Result<()>;     // today
+pub fn clear_day_limit(db: &OwnerDb, on: Date, now: Timestamp) -> Result<()>;        // back to normal
 ```
 
 ### Files to Change
 | File | Action | Justification |
 |---|---|---|
-| `src/server/core/migrations/0008-replanning.sql` | CREATE | `plan_request`, `time_sample` |
-| `src/server/planner/`: `replan.ts`, `undo-plan.ts`, `block-actions.ts`, `day-actions.ts`, `planner-questions.ts`, `learn-times.ts`, `project-steps.ts` | CREATE | Behavior |
-| `src/shared/planner/`: `compare-plans.ts`, `find-choices.ts`, `pull-forward.ts`, `learned-estimate.ts`, `propose-steps.ts` | CREATE | Pure rules |
-| `src/server/planner/`: `estimates.ts`, `collect-work.ts`, `save-plan.ts`, `routes.ts`; `src/server/core/changes.ts`, `activity.ts`, `app.ts`, `settings.ts` | UPDATE | Learned value, waiting minutes, undo; area `plan`; `listActivitySince`; one hook; `changePlan` |
+| `crates/engine/migrations/0008-replanning.sql` | CREATE | `plan_request`, `time_sample` |
+| `crates/engine/src/planner/`: `replan.rs`, `undo_plan.rs`, `block_actions.rs`, `day_actions.rs`, `planner_questions.rs`, `learn_times.rs`, `project_steps.rs` | CREATE | Behavior |
+| `crates/rules/src/planner/`: `compare_plans.rs`, `find_choices.rs`, `pull_forward.rs`, `learned_estimate.rs`, `propose_steps.rs` | CREATE | Pure rules |
+| `crates/engine/src/planner/`: `estimates.rs`, `collect_work.rs`, `save_plan.rs`, `routes.rs`; `crates/engine/src/core/changes.rs`, `activity.rs`, `app.rs`, `settings.rs` | UPDATE | Learned value, waiting minutes, undo; area `plan`; `list_activity_since`; one router layer; `change_plan` |
 | `src/web/planner/`: `PlanChanged.tsx`, `AnswerBlock.tsx`, `MoveBlock.tsx`, `DayButtons.tsx`; `BlockRow.tsx`, `BlockPanel.tsx` | CREATE; UPDATE | Screens |
-| `tests/server/planner/`, `tests/e2e/section-4.spec.ts` | CREATE | One story with a moving clock |
+| `tests/engine/planner/`, `tests/e2e/section-4.spec.ts` | CREATE | One story with a moving clock |
 
 ### NOT Building
 - Reminders and messages about blocks, the study screen with a timer, snoozing from the phone (Section 5).
@@ -487,27 +489,27 @@ export function clearDayLimit(db: OwnerDb, on: string, now: Date): void;        
 ### Step-by-Step Tasks
 
 #### 04b, Task 1: When it replans (S4-20)
-- **ACTION**: Write migration `0008` and `replan.ts`.
+- **ACTION**: Write migration `0008` and `replan.rs`.
 - **MIRROR**: REPLAN_PATTERN, JOB_PATTERN
-- **IMPLEMENT**, what asks for a plan: any `announceChange` (a deadline, estimate, hand-in, class, busy time, break, limit or quiet hour); every action in BLOCK_ACTIONS; a new day on the school's clock; waking or starting; a block without an answer 2 hours after its end, which gets `no_answer` at that moment.
+- **IMPLEMENT**, what asks for a plan: any `announce_change` (a deadline, estimate, hand-in, class, busy time, break, limit or quiet hour); every action in BLOCK_ACTIONS; a new day on the school's clock; waking or starting; a block without an answer 2 hours after its end, which gets `no_answer` at that moment.
 - **IMPLEMENT**, when it runs, so that many changes become **one** plan:
 
 | Where the change came from | It runs |
 |---|---|
-| The student did something | Once, right after that request has been saved and before the answer is sent: one hook in `app.ts` for every successful request that is not a GET |
+| The student did something | Once, right after that request has been saved and before the answer is sent: one layer on the router in `app.rs`, for every successful request that is not a GET, from window or phone |
 | In the background (sync, calendar link) | From the job that ticks every minute: 60 seconds after the last change, or 10 minutes after the first |
 
 - **IMPLEMENT**: skip it when nothing a plan depends on changed: a hash of days, work and future blocks, without the time, equals `input_hash` of the last run. Most syncs end here. The hash is taken **after** saving, from the blocks as they now stand, and again after undoing a plan. Taken before, it would differ after every plan that moved something, and the same week would be planned twice.
 - **Nothing changed means nothing moves**, by two locks: this hash, and step 8 of 04a, which keeps the old blocks unless a heavier item really gains. The second also covers a block that simply ended, or a new day.
-- **IMPLEMENT**: with the setting `changePlan: "asks"`, the run is stored as `proposed`, and the question `plan_change` shows the list with [Change the plan] and [Leave it]. A newer proposal replaces it. A block whose time is now taken is marked "overlaps your class" until then.
+- **IMPLEMENT**: with the setting `change_plan: "asks"`, the run is stored as `proposed`, and the question `plan_change` shows the list with [Change the plan] and [Leave it]. A newer proposal replaces it. A block whose time is now taken is marked "overlaps your class" until then.
 - **GOTCHA**: a failure in planning must not undo the student's change. The change is saved first, the request row stays, the status line says "The plan could not be updated", and the job tries again.
 - **GOTCHA**: a GET never plans, not even Today after midnight. The new-day request does that.
-- **VALIDATE**: a sync that moves 20 dates in 4 courses (one run, one entry); a title change (none); a title change right after a plan that moved blocks, in an overfull week (none); a change during a running sync; planning throws (change saved, problem shown); 5 days asleep (one run).
+- **VALIDATE**: a sync that moves 20 dates in 4 courses (one run, one entry); a title change (none); a title change right after a plan that moved blocks, in an overfull week (none); a change during a running sync; planning fails (change saved, problem shown); 5 days asleep (one run).
 
 #### 04b, Task 2: What changed, and undo (S4-24)
-- **ACTION**: Build `compare-plans.ts` and `undo-plan.ts`.
+- **ACTION**: Build `compare_plans.rs` and `undo_plan.rs`.
 - **MIRROR**: ACTIVITY_PATTERN
-- **IMPLEMENT**: `comparePlans(before, after)`, pure, by block id: moved, shortened, added, removed. The reason lists the activity entries since the last plan, at most 3, "and 4 more". Without any: "A new day" or "A block was not answered". Changed words alone are not a change.
+- **IMPLEMENT**: `compare_plans(before, after)`, pure, by block id: moved, shortened, added, removed. The reason lists the activity entries since the last plan, at most 3, "and 4 more". Without any: "A new day" or "A block was not answered". Changed words alone are not a change.
 - **IMPLEMENT**, two ways back:
 
 | The student undoes | What happens |
@@ -519,25 +521,25 @@ export function clearDayLimit(db: OwnerDb, on: string, now: Date): void;        
 - **VALIDATE**: move a deadline, undo it: every block has its old id and time. The same with a new busy time, and with two changes of which one is undone (normal replan). Undo a plan, then a sync without changes (nothing moves). Undo an older one (`conflict`).
 
 #### 04b, Task 3: The student's own hand (S4-22)
-- **ACTION**: Build the pin, move and skip parts of `block-actions.ts`, and `MoveBlock.tsx`.
+- **ACTION**: Build the pin, move and skip parts of `block_actions.rs`, and `MoveBlock.tsx`.
 - **IMPLEMENT**: moving is a form with day and time, and it pins. It is never refused, except into the past. It warns: "overlaps Stats", "after the deadline", "Wednesday is then 30 minutes over your limit". The app itself never does any of these.
-- **IMPLEMENT**, `skipBlock`: like "didn't do it", but before its end. The item's `earliest` is then the end of the skipped block, or the plan would put it right back.
-- **IMPLEMENT**, a pin that causes a problem: one question `pinned_problem:<blockId>` from `pinnedProblems`: "Your pinned block Chem, Wed 12:00, now overlaps a class." [Let the app move it] [Keep it] [Remove it]. Until then it stays. If the item is finished, the block goes without asking.
+- **IMPLEMENT**, `skip_block`: like "didn't do it", but before its end. The item's `earliest` is then the end of the skipped block, or the plan would put it right back.
+- **IMPLEMENT**, a pin that causes a problem: one question `pinned_problem:<block_id>` from `pinned_problems`: "Your pinned block Chem, Wed 12:00, now overlaps a class." [Let the app move it] [Keep it] [Remove it]. Until then it stays. If the item is finished, the block goes without asking.
 - **VALIDATE**: a pin through ten replans; a class moved onto it (one question); a deadline before it; unpin and replan; keyboard only.
 
 #### 04b, Task 4: How did it go, and moving once (S4-11, S4-23)
-- **ACTION**: Build `answerBlock`, `AnswerBlock.tsx`, and two questions in `planner-questions.ts`.
+- **ACTION**: Build `answer_block`, `AnswerBlock.tsx`, and two questions in `planner_questions.rs`.
 - **IMPLEMENT**: answers are offered from the block's start until a week after its end.
 
 | Answer | Effect |
 |---|---|
 | Done | `actual_minutes` is the length, or what the student types. Was it the item's last block: `work_done` is set. |
 | Done, "All finished" (shown if more blocks are planned) | `work_done`. The other blocks go, and the freed time stays free. |
-| Need more time: [30 min] [1 h] [2 h] [Other] | Estimate = time spent so far + time still planned + this. For work that is not a task, Section 7's `work-store.ts` keeps estimate and "finished". |
-| Didn't do it, `skipBlock`, or no answer after 2 hours | See below |
+| Need more time: [30 min] [1 h] [2 h] [Other] | Estimate = time spent so far + time still planned + this. For work that is not a task, Section 7's `work_store.rs` keeps estimate and "finished". |
+| Didn't do it, `skip_block`, or no answer after 2 hours | See below |
 
 - **IMPLEMENT**, "move once". A block that was not done gives its minutes back to `need`. The next blocks of that item, earliest first, get `was_moved` until those minutes are covered, and the old block is settled (`is_settled`). New blocks go to later days first, so tonight's block usually goes to tomorrow, as in the PRD's week. If later days are too full to finish in time, a piece can still land later today.
-- **IMPLEMENT**: a block with `was_moved` that is not done again is **not** planned a third time. Its minutes wait outside `need`, "Not in the plan" shows them, and one question `unfinished_work:<workKey>` asks: "Lab report, second half, has not happened twice." with its deadline as `relevantOn`:
+- **IMPLEMENT**: a block with `was_moved` that is not done again is **not** planned a third time. Its minutes wait outside `need`, "Not in the plan" shows them, and one question `unfinished_work:<work_key>` asks: "Lab report, second half, has not happened twice." with its deadline as `relevant_on`:
 
 | Option | Effect |
 |---|---|
@@ -552,31 +554,31 @@ export function clearDayLimit(db: OwnerDb, on: string, now: Date): void;        
 - **VALIDATE**: each row; the story "Wednesday 9 pm skipped, Thursday, skipped again, one question"; two different blocks of one item each skipped once (both move, no question); 8 days closed with 6 old blocks (one question); undo of each answer.
 
 #### 04b, Task 5: Sick, away, light, extra (S4-25, S4-26)
-- **ACTION**: Build `day-actions.ts`, `pull-forward.ts`, `DayButtons.tsx`.
+- **ACTION**: Build `day_actions.rs`, `pull_forward.rs`, `DayButtons.tsx`.
 - **IMPLEMENT**: each writes `day_limit` for the days and asks for a plan, with one undo for all of them.
 
 | Button | Limit of the day | Notes |
 |---|---|---|
 | Sick, away (today or a range) | 0 | Blocks within 3 hours go too: the student asked for it. Pinned ones ask (Task 3), with "you are away" as the reason. |
 | Light day | Half, rounded to 5 | |
-| Extra time: [30 min] [1 h] [2 h] | The larger of the normal limit and what is planned plus this | `pullForward` below |
+| Extra time: [30 min] [1 h] [2 h] | The larger of the normal limit and what is planned plus this | `pull_forward` below |
 
-- `pinnedProblems` gets a third kind for this, `day_closed`: a pinned block on a sick or away day.
-- **IMPLEMENT**, `pullForward(input, plan, minutes)`, pure: go through the movable blocks after today in the usual order of items, then by start. Move each whole block that still fits into the minutes and has a place today (04a, "the time in a day"). Nothing is split. Nothing fits: "Nothing to bring forward. Enjoy the time."
+- `pinned_problems` gets a third kind for this, `day_closed`: a pinned block on a sick or away day.
+- **IMPLEMENT**, `pull_forward(input, plan, minutes)`, pure: go through the movable blocks after today in the usual order of items, then by start. Move each whole block that still fits into the minutes and has a place today (04a, "the time in a day"). Nothing is split. Nothing fits: "Nothing to bring forward. Enjoy the time."
 - **Example**, from example 1 in 04a: Monday, 7:30 am, "I'm sick today". The two problem set blocks go. They are due Tuesday night, so step d places them on Tuesday at 1:10 pm and, after work, 7:00 pm. With the reading that is 165 of 180 minutes. The other eight blocks do not move. In the week view: "2 blocks moved: you are sick today."
 - **VALIDATE**: this example; three away days with a deadline inside (does not fit, Task 6); light day with 2 hours planned; extra time with only pinned blocks; undo each.
 
 #### 04b, Task 6: When it does not fit (S4-30, S4-31)
-- **ACTION**: Build `find-choices.ts` (pure) and the question `does_not_fit`.
+- **ACTION**: Build `find_choices.rs` (pure) and the question `does_not_fit`.
 - **MIRROR**: QUESTION_CONTRACT
-- **IMPLEMENT**: one question for each `tightOn`, key `does_not_fit:<day>`, right after the plan that found it. It names the total and each item with its minutes. `expiresOn` is that day. It is withdrawn as soon as everything fits.
-- **IMPLEMENT**, `findChoices(input, output, tightOn)`. A choice is offered only if `makePlan` with that change leaves nothing of 25 minutes or more short for that day. At most one of each kind:
+- **IMPLEMENT**: one question for each `tight_on`, key `does_not_fit:<day>`, right after the plan that found it. It names the total and each item with its minutes. `expires_on` is that day. It is withdrawn as soon as everything fits.
+- **IMPLEMENT**, `find_choices(input, output, tight_on)`. A choice is offered only if `make_plan` with that change leaves nothing of 25 minutes or more short for that day. At most one of each kind:
 
 | Choice | How it is found | Cost shown |
 |---|---|---|
-| Raise the limit | For each day up to `tightOn` that is not sick, away or light: the smallest raise in steps of 15 that works, at most 3 hours more and 6 hours in all. The smallest raise wins, then the later day. | "Study 4 h 30 on Wed instead of 3 h" |
+| Raise the limit | For each day up to `tight_on` that is not sick, away or light: the smallest raise in steps of 15 that works, at most 3 hours more and 6 hours in all. The smallest raise wins, then the later day. | "Study 4 h 30 on Wed instead of 3 h" |
 | Start earlier | A light day before it, back to normal | "Monday is no longer a light day" |
-| Move a fixed block | A pinned or frozen block of another item before `tightOn`, let go | "Moves your pinned block" |
+| Move a fixed block | A pinned or frozen block of another item before `tight_on`, let go | "Moves your pinned block" |
 | Shorten | The lightest item with a need by then that can lose the whole shortage and keep 25 | "worth 2%", or "weight not known" |
 | Skip | Only if nothing can be shortened: the lightest item whose whole need covers it | The same |
 | Leave these out | Always: exactly what the plan does now. The estimates fall by the missing minutes. | Names them |
@@ -584,9 +586,9 @@ export function clearDayLimit(db: OwnerDb, on: string, now: Date): void;        
 
 - If no single raise is enough, the best one is offered with what would still be missing.
 - **Why "start earlier" is rare**: the planner already starts earlier by itself whenever there is room (04a, steps c and d). What is left to offer is time the student has closed.
-- **IMPLEMENT**: an answer runs the change through `day_limit`, `setUserValue` or `setPinned`, then replans, with one undo. The option holds what was offered, such as `raise:2026-10-07:270`, and the handler refuses any other value.
+- **IMPLEMENT**: an answer runs the change through `day_limit`, `set_user_value` or `set_pinned`, then replans, with one undo. The option holds what was offered, such as `raise:2026-10-07:270`, and the handler refuses any other value.
 - **IMPLEMENT**, if the student ignores it: the plan already is the best one inside the limits, by weight. The missing part stays under "Not in the plan" on Today and in the task's panel, and Section 5 puts it in the Sunday message. If room appears, the next plan uses it and the question goes. When the day has passed, both go quietly. Nothing is dropped from the task list, and the limit is never broken.
-- **IMPLEMENT**, no nagging: `evidenceHash` is the day and each item with its minutes rounded up to 30. So 5 minutes more do not ask again, another item does.
+- **IMPLEMENT**, no nagging: `evidence_hash` is the day and each item with its minutes rounded up to 30. So 5 minutes more do not ask again, another item does.
 - **Example**, from example 2 in 04a (90 too much before Wednesday night). All were worked out and checked:
 
 | Choice | Result |
@@ -599,15 +601,15 @@ export function clearDayLimit(db: OwnerDb, on: string, now: Date): void;        
 - **VALIDATE**: this table; two overloaded days (two questions); days without any free time (no raise offered); ignored for a week; answered "myself", then a new item (asks again); a hand-made option value (refused).
 
 #### 04b, Task 7: Learning real times (S4-12, S)
-- **ACTION**: Build `learn-times.ts` and `learned-estimate.ts`.
+- **ACTION**: Build `learn_times.rs` and `learned_estimate.rs`.
 - **IMPLEMENT**: when an item becomes `work_done` and has at least one answered block, a `time_sample` is stored: task, course, kind of work (the rows of 04a, Task 2, with midterm and final apart), minutes in all, `units` (pages, or 250-word parts), day. The student is shown "It took 2 h 10 in all. [Change]", because work outside of blocks counts too. No question, no pop-up.
-- **IMPLEMENT**, `learnedEstimate(samples, units)`, pure: the same course and kind, the last 5, **at least 3**. The middle value (with 4: the average of the middle two), rounded up to 5. For readings and essays with a known length, the middle of minutes per unit, times the units. No averages over courses, no weights, no trend.
+- **IMPLEMENT**, `learned_estimate(samples, units)`, pure: the same course and kind, the last 5, **at least 3**. The middle value (with 4: the average of the middle two), rounded up to 5. For readings and essays with a known length, the middle of minutes per unit, times the units. No averages over courses, no weights, no trend.
 - **IMPLEMENT**: shown as "Your chem problem sets take about 2 h 30 (last 4: 2 h, 2 h 20, 2 h 40, 3 h)". It is used only for items on which no time was spent, and never over the student's own value. [Forget these times] in Settings.
 - **GOTCHA**: samples under 10 minutes are left out: a tap on "done" is not a measurement.
 - **VALIDATE**: 2 samples (starting value); 120, 140, 160, 180 (150); one night of 600 among five (does not matter); pages; another course is not mixed in; undo of "done" removes the sample.
 
 #### 04b, Task 8: Steps for big assignments (S4-08, S)
-- **ACTION**: Build `propose-steps.ts` (pure), `project-steps.ts`, and the question `project_steps`.
+- **ACTION**: Build `propose_steps.rs` (pure), `project_steps.rs`, and the question `project_steps`.
 - **What is code and what is AI**: all of it is code. The only AI part exists already: 02c reads a description, and the student accepts dates such as "outline due Friday". Those are child tasks and are used as they are. A small model asked to invent steps for an essay would give the same three words as a fixed list, but slower and sometimes wrong.
 - **IMPLEMENT**: asked once for an item of type project or assignment with an estimate of 5 hours or more, at least 7 days until its deadline, and no child tasks:
 
@@ -618,7 +620,7 @@ export function clearDayLimit(db: OwnerDb, on: string, now: Date): void;        
 | Anything else | First part 35%, second part 40%, finish and check 25% |
 
 - **IMPLEMENT**, dates: from today to `target`, each step is due at the end of the day at which its running share is reached, rounded down, and at least one day after the step before. The last step is the assignment itself, with its real deadline.
-- **IMPLEMENT**, the question shows the steps with dates: [Use these steps] [Keep it whole]. Yes calls `addTask` for each step but the last, with `parent_task_id`, its date, its estimate and the parent's type, in one undo. They are the student's own items: each can be changed or hidden, "your own step" stands next to them, and they are never "not handed in".
+- **IMPLEMENT**, the question shows the steps with dates: [Use these steps] [Keep it whole]. Yes calls `add_task` for each step but the last, with `parent_task_id`, its date, its estimate and the parent's type, in one undo. They are the student's own items: each can be changed or hidden, "your own step" stands next to them, and they are never "not handed in".
 - **Example**: today Mon Oct 5, history essay due Mon Oct 19, 11:59 pm, 8 hours. Target Sun Oct 18, 13 days away. Outline (25%): 3.25 days, so Thu Oct 8, 2 h. Draft (75%): 9.75 days, so Wed Oct 14, 4 h. The essay keeps 2 h, due Oct 19.
 - **VALIDATE**: this example; 5 hours exactly and just under; a child accepted from a description (not asked); declined (never again); the parent's deadline moves by a week (steps stay, and the question offers new dates once); undo.
 
@@ -657,9 +659,9 @@ export function clearDayLimit(db: OwnerDb, on: string, now: Date): void;        
 Section 4 has no L items.
 
 ### Validation Commands
-As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run check`, `npm test`, `npm run build`, `npm run test:e2e`, `npm audit --omit=dev`. No test needs the internet or Ollama.
+As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run check`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run audit`. No test needs the internet or Ollama.
 
-`architecture.test.ts` also covers `plan_request` and `time_sample`, as 04a does for its tables.
+`architecture.rs` also covers `plan_request` and `time_sample`, as 04a does for its tables.
 
 ### Acceptance Criteria
 - [ ] Every trace row passes, and the hand check is written down with its dates and minutes
@@ -675,8 +677,8 @@ As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run che
 | Learned times are wrong because work happened elsewhere | Medium | Low | The total is shown and can be changed, at least 3 samples, middle value |
 
 ### Notes
-- **For Section 5**: use `listBlocks`, `readShort`, `answerBlock`, `skipBlock`, `moveBlock`, and the area `plan` to redo the queue. Snooze is `moveBlock`, which pins.
-- **For Section 7**: undoing "missed" gives the old plan back through Task 2. "Sick Monday to Wednesday" is `clearDays` plus attendance.
-- **For Section 8**: every action here is one function. "Push tonight to tomorrow" is `skipBlock` or `moveBlock`, with the warnings as the answer.
+- **For Section 5**: use `list_blocks`, `read_short`, `answer_block`, `skip_block`, `move_block`, and the area `plan` to redo the queue. Snooze is `move_block`, which pins.
+- **For Section 7**: undoing "missed" gives the old plan back through Task 2. "Sick Monday to Wednesday" is `clear_days` plus attendance.
+- **For Section 8**: every action here is one function. "Push tonight to tomorrow" is `skip_block` or `move_block`, with the warnings as the answer.
 - **For Section 10**: "was the study time right?" after an exam writes a `time_sample`.
 - **Confidence**: 8 out of 10. The rules are plain. Whether two hours, half a limit and one move feel right is only known after the real week.
