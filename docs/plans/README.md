@@ -59,6 +59,6 @@ Soonest first. Everything else has a safe default, listed under "Needs the user"
 2. Start one new chat for the section and say: "Build Section 1." It works on its own branch, cut from `develop`.
 3. When it is merged into `develop`, read its entry in the [build log](../BUILD-LOG.md). It also says how to undo it.
 4. Plan files stay where they are. Later sections still need them.
-5. Do the checks marked "by the user" yourself. A section is finished only when its "Done when" list in the PRD is ticked.
+5. Do the checks marked "by the user" yourself. They don't hold up the next section, but a section is finished only when its "Done when" list in the PRD is ticked.
 
 **Section 0 is different.** Most of it is your own work. An AI may write the small scripts, but only you run the ones that touch Canvas, and you never paste a token or private results into a chat. If something turns out different from a plan, fix the plan first and note it in SHARED.md.

@@ -452,7 +452,7 @@ STUDY (from the message, or Today)            PC IS OFF
 | Touchpoint | Behavior |
 |---|---|
 | Message "Block starting" | Tap or [Study]: the study screen. [Material]: Canvas directly, also with the PC off. [Later]: the study screen with "Later" open. |
-| Bottom bar | "Study": the block that runs now, else the next one today, else "No block today" |
+| Bottom bar | Study takes the place of "+", which moves to the top of the page (DESIGN.md, Navigation). "Study": the block that runs now, else the next one today, else "No block today" |
 
 **Taps, from the message**: start = message, [Start]. Finish = message, [Done]. Snooze = [Later], a time. Two each (S5-30). Unlocking the phone is not counted.
 
@@ -536,7 +536,7 @@ anything that changes data     network only, NEVER kept or queued   error "offli
 #### 05b, Task 1: Open it from the phone (S5-01, S5-02)
 - **ACTION**: Write the manifest, icons and `PhoneSetup.tsx`.
 - **MIRROR**: 01a, Tasks 6 and 10. Tailscale Serve and the guard exist already.
-- **IMPLEMENT**: `name` "Study assistant", `short_name` "Study", `start_url` `/`, `scope` `/`, `display` `standalone`, colors of the app.
+- **IMPLEMENT**: `name` and `short_name` "Project COM", `start_url` `/`, `scope` `/`, `display` `standalone`, colors of the app.
 - **IMPLEMENT**, steps in Settings, each with a check mark the app sets itself where it can: 1. Tailscale on both devices. 2. HTTPS on, `tailscale serve` running. 3. Open the address on the phone, [Allow] on the PC. 4. Home screen: the steps for iPhone or Android. 5. Keep Tailscale on: iPhone, VPN On Demand; Android, Always-on VPN. 6. ntfy (05a, Task 8).
 - **IMPLEMENT**: messages need the phone's address for their links: it is the one approved in step 3. Until then they have no link and say "Open the app".
 - **GOTCHA**: on an iPhone a link in a message opens the browser, not the app on the home screen. Both show the same, but each keeps its own offline copy, so both must have been opened once. Settings says so.
@@ -649,6 +649,6 @@ As in [part 01a](01-canvas-connection.plan.md#part-01a-foundation): `npm run che
 ### Notes
 - **For Section 6**: add slides to the `links` of `StudyBlockView`, first in the list. The study screen and [Material] then show them. Use the Canvas address, so it works with the PC off.
 - **For Section 7**: "unless the user is already looking at the screen". Set the candidate's `sendAt` a few minutes after the change, and drop it once the page has shown the result: the page reports that, as it does for `opened`.
-- **For Section 8**: Chat is the last place in the bottom bar.
+- **For Section 8**: Chat comes after Study in the bottom bar, before More.
 - **For Section 10**: pause and extend need columns of their own on `study_block`; the timer then subtracts the pauses. The area `src/server/study` exists.
 - **Confidence**: 8 out of 10. The offline copy and the two-tap paths are plain web technology. Tailscale on campus and links on the user's phone are known only after 0D.

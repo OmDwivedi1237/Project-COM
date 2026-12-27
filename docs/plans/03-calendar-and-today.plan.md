@@ -430,7 +430,7 @@ The app knows 80 items and has open questions on five course pages -> one screen
 ```
 PHONE, 360 px                              DESKTOP
 +--------------------------------+         +------------------------------------------------------+
-| Tuesday, Oct 6                 |         | Study assistant  Today  Calendar  Needs you (1)  ... |
+| Tuesday, Oct 6                 |         | Project COM      Today  Calendar  Needs you (1)  ... |
 | Synced 12 min ago              |         | Tuesday, Oct 6                     Synced 12 min ago |
 |                                |         | [ Add: "bio quiz friday"                    ] [Add]  |
 | NEXT                           |         +--------------------------------+---------------------+
@@ -466,7 +466,7 @@ NEEDS YOU                                       QUICK ADD: check before saving
 | Touchpoint | Behavior |
 |---|---|
 | Start page | `/` is Today. With nothing connected it is 02b's "three ways in". |
-| Navigation | Desktop: a row on top. Phone: a bar at the bottom with Today, Calendar, Needs you, and a "+" for quick add; the rest is under a menu. Sections 5 and 8 put Study and Chat there. |
+| Navigation | Desktop: a row on top. Phone: a bar at the bottom with Today, Calendar, Needs you, and a "+" for quick add; the rest is under a menu. Sections 5 and 8 put Study and Chat there, in the place of "+" and Needs you: see DESIGN.md, Navigation. |
 | Order on a phone | As drawn. NEXT comes right after the date, and never needs scrolling. |
 
 ### Mandatory Reading

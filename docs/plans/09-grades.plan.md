@@ -251,7 +251,7 @@ need for 87 = (87 - 46.33) / 0.45 = 90.38..., shown as 90.4
 
 - **IMPLEMENT**, splitting between items: the student fixes any of them, and "need" is worked out for the others. The page shows one such line by itself: the next open item with a date, at the average of its group so far, rounded to 5 ("If you get 85% on midterm 3, ..."). No line if only one item is open.
 - **IMPLEMENT**, open extra credit counts as 0 here, since nobody should rely on it. A missing item counts as 0 too, and says "Handing it in would help" if that is still possible (09b).
-- **IMPLEMENT**, what-if: the page already has the `GradeInput`. `WhatIf.tsx` makes a copy with the tried scores and calls the same functions **in the browser**. There is no route that takes a what-if score, so none can be saved by mistake. Leaving the page clears it, the box has another color and the words "nothing here is saved".
+- **IMPLEMENT**, what-if: the page already has the `GradeInput`. `WhatIf.tsx` makes a copy with the tried scores and calls the same functions **in the browser**. There is no route that takes a what-if score, so none can be saved by mistake. Leaving the page clears it, the box has a dashed `--control-edge` border and the words "nothing here is saved".
 - **IMPLEMENT**, target: a letter of the course's cutoffs or a percent, through `setCourseGrading`, with undo. A letter moves with the cutoffs. A pass/fail course has "Pass", and asks once for the percent that passes.
 - **GOTCHA**: "need" speaks about the average of points on what is left, not about each item. The words say "an average of".
 - **VALIDATE**: examples 1, 2, 4, 6, 7; the tried scores equal to "need" give the target; a search of the database and all requests after a what-if finds no tried number.

@@ -306,7 +306,11 @@ After "Done", the button becomes "Undo" in the same place, the row gets `.soft`,
 
 `.shell` > `.shell-inner` > `.app-name` and `.nav`. Mark the current page with `aria-current="page"`: the text turns brighter and bolder and gets a 3px line. `.count` shows how many questions wait. Start every page with the skip link, `<a class="skip" href="#content">`.
 
-On phones the same `.nav` becomes a fixed bar at the bottom, with an icon over each word: Today, Calendar, Needs you, Add, More. Items with `.desktop-only` leave the bar, and items with `.phone-only` appear only there. Every item in the bar needs an `.icon`. Check the bar at 320px when you add one. `.page` leaves 6rem free below, so nothing hides behind the bar.
+On phones the same `.nav` becomes a fixed bar at the bottom, with an icon over each word: Today, Calendar, Needs you, Add, More. Items with `.desktop-only` leave the bar, and items with `.phone-only` appear only there. Every item in the bar needs an `.icon`. Check the bar at 320px when you add one.
+
+The bar never has more than five items. In the end they are Today, Calendar, Study, Chat, More. When Study arrives (Section 5), it takes the place of Add, which becomes a "+" button in `.page-head` on phones. When Chat arrives (Section 8), it takes the place of Needs you, which moves under More with its `.count` on More.
+
+`.page` leaves 6rem free below, so nothing hides behind the bar.
 
 ### Lists
 

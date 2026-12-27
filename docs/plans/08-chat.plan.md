@@ -64,7 +64,7 @@ CHAT                                    [New chat] [History]     CHAT
 ```
 | Touchpoint | Behavior |
 |---|---|
-| Bottom bar, top row | Chat is the last place (05b) |
+| Bottom bar, top row | Chat comes after Study, before More (05b). On the phone it takes the place of Needs you, which moves under More and shows its count there. |
 | While it works | "Reading your message..." at once, and [Stop] |
 | An answer | Text, its source with quote, page and link, and [Open] for the page it came from |
 | A change | One line for each part, each with a tick. [Apply], [Cancel]. Afterwards [Undo]. |

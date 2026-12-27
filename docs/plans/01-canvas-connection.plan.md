@@ -15,9 +15,9 @@ Inside a part, "this plan" means that part, and "Task 3" means that part's Task 
 | # | Decision | Default until you say otherwise |
 |---|---|---|
 | 1 | Install **Node 26** (the current long-term version). Not needed to start: the project brings its own through `node@26`. The app that starts with your PC should use an installed one. Node 22 stops getting security fixes on 30 April 2027, in the middle of this project. | The plan is written for Node 26. Nothing is installed without you: `winget install OpenJS.NodeJS.LTS`, then check `node -v`. |
-| 2 | The old code must be gone first (Section 0, Task 3). | Task 1 waits for your OK. |
+| 2 | The old code must be gone first (Section 0, Task 3). | **Answered: yes.** It is gone, so Task 1 can start. |
 | 3 | Turn on Windows **device encryption** (Settings, Privacy & security, Device encryption). The app's key file sits on this disk, so this is what protects it if the PC is stolen. | The app works without it, and Settings recommends it. |
-| 4 | Start before sign-in, using a startup task that stores no Windows password. | Yes, if test 0D-5 passed. See "What Section 0 decides". |
+| 4 | Start before sign-in, using a startup task that stores no Windows password. | Yes. If test 0D-5 fails later, see "What Section 0 decides". |
 | 5 | A second backup folder, such as a cloud drive. Backups hold course data and scores, unencrypted. | Off. Backups stay on the PC. |
 
 ### For part 01b
@@ -55,7 +55,7 @@ Section 0 has no results yet. The design below is the default, and only these pa
 ### UX Design
 ```
 +--------------------------------------------------------------+
-| Study assistant   Courses  Activity*  Settings               |
+| Project COM       Courses  Activity*  Settings               |
 | [!] status line: working / needs you, always in words        |
 +--------------------------------------------------------------+
 | Settings                                                     |
@@ -393,9 +393,10 @@ restore: check manifest, hashes, integrity_check, and schema_version not newer t
 
 #### 01a, Task 10: Start with the PC, and reach it from the phone (S1-30, S1-33)
 - **ACTION**: Write `ops/windows/install.ps1` and `uninstall.ps1`.
-- **IMPLEMENT**, run once as administrator:
+- **IMPLEMENT**, run once as administrator. It stops with a clear message if the installed Node is older than 26, because Windows starts the app with that one:
 ```powershell
 $repo = Split-Path (Split-Path $PSScriptRoot)
+if ([int]((node -p "process.versions.node").Split(".")[0]) -lt 26) { throw "Install Node 26 first: winget install OpenJS.NodeJS.LTS" }
 $action = New-ScheduledTaskAction -Execute (Get-Command node).Source -Argument "src\server\main.ts" -WorkingDirectory $repo
 $who = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U
 $when = @((New-ScheduledTaskTrigger -AtStartup),
@@ -785,7 +786,7 @@ The same as in [part 01a](#part-01a-foundation): `npm run check`, `npm test`, `n
 - [ ] All tasks done, and every trace row has a passing test
 - [ ] The six "Done when" lines in the PRD are ticked, with the real-course check done by the user, or Section 1 stays "waiting for 0E"
 - [ ] Nothing outside `src/server/canvas` knows how the login works. `architecture.test.ts` checks that no other folder imports `login`, `token-login` or `client`.
-- [ ] The private-words check from Section 0, Task 2 passes before every commit
+- [ ] The private-words check from Section 0, Task 2 passes before every commit. Without your private list it cannot run: then only made-up data is used, and the debrief says so.
 
 ### Risks
 | Risk | Likelihood | Impact | Mitigation |

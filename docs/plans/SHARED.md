@@ -6,7 +6,7 @@ Every plan in this folder follows this file. If a plan needs something different
 
 | Topic | Decision | Why |
 |---|---|---|
-| Starting point | The old repo code is stale and will be removed with the user's OK. No plan may read it, copy it or build on it. | User's instruction |
+| Starting point | The old repo code was stale and is gone (tag `old-app-before-purge`). No plan may read it, copy it or build on it. | User's instruction |
 | Language | TypeScript everywhere, strict mode | One language for server, web and shared types |
 | Runtime | Node 26, for the app (Section 1 on). Section 0's scripts run on the installed 22.17. | Node 22 ends 2027-04-30. Node 26 is supported until 2029-04-30, and runs TypeScript directly. |
 | Shape | One package, one server process that serves both the API and the built web app | Smallest thing that also moves to a cloud server |
@@ -40,7 +40,7 @@ docs/design/       the look, as two pages to open in a browser
 5. Secrets never reach the browser, logs, AI or notifications. One exception: the ntfy topic, shown in Settings after a tap (05a, Task 8).
 6. Each code file stays under 500 lines.
 7. No unneeded abstraction. The five boundaries in PRD part 9 are the only planned ones.
-8. Each task names its test. A section is finished only when its PRD "Done when" list is.
+8. Each task names its test. A section is finished only when its PRD "Done when" list is. It can be merged earlier, with the user's own checks still open: see the [build rules](../../.claude/build-rules.md).
 9. Sketches in the plans show what is on a screen and in which order. DESIGN.md decides how it looks. New parts are added to `styles.css` and `states.html`, not to a style of their own.
 
 ## Plan format
@@ -194,7 +194,6 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 0 | `experiments/` uses plain `.mjs` with no packages, an exception to "TypeScript everywhere" | Throwaway, nothing to install, deleted after Section 0 |
 | 0 | The test token is encrypted for the Windows account, and only the user runs scripts that touch Canvas, never an AI agent | PRD part 11, and Canvas policy section 3(j) |
 | 0, 1 | The app is built first, against a fake Canvas. Test 0A runs with the user's own token once 01b is ready for it, without waiting for the school. | The user's decision, 26 December 2026. A "no" from the school still stops the real connection. |
-| 1 | Until the user installs Node 26, the code must run on the installed 22.17 too: `--experimental-strip-types`, no `Temporal` | Nothing is installed without the user, and building need not wait for it |
 | 0 | 0B and 0C come after 0A, and course files come through the token instead of being saved by hand | The user's decision. By hand stays the fallback for blocked files. |
 | 0 | First models to test: `qwen3.5:9b`, `qwen3.5:4b`, `gemma4:e4b`. No model is chosen until 0C has results. | Sizes suit the PC and its 33 GB of free disk |
 | 0 | Every Ollama call sets `num_ctx`, and treats a cut-off answer as an error | The default is 4k tokens on this PC, which cuts long syllabi |
@@ -298,6 +297,8 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 11 | ntfy is replaced by web push on the server. `web-push` and `yazl` are added. | ntfy's limit is for one internet address, so for all students together. Encrypting and ZIP are no place for own code. |
 | 11 | Outside answers (school, Instructure, law, costs) are questions with an owner and evidence | Nothing is guessed, and an open one blocks its task |
 | All | The look was designed before Section 1, as real CSS with no framework: a transit timetable with one flat color for each course, and no gradients | The user wants it clean and modern, and not like a generated template |
+| All | The app is called "Project COM" for now. It is written in one place in the code. | The name is not final |
+| All | On the phone, the bottom bar ends up as Today, Calendar, Study, Chat, More. Until Sections 5 and 8 add theirs, it also has Needs you and Add. | PRD part 7 wants these four one tap away, and five is what fits at 320 px |
 | All | Until the user installs Node 26, the project brings its own as the dev dependency `node@26` | Nothing is installed on the PC, and `npm run` uses it. Tried on 27 December 2026: 26.15.1, with `node:sqlite`. |
 | All | One plan file for each section. The former files 01a, 01b and so on are now parts inside it, with the same labels. | The user asked for it. Labels such as "05a, Task 8" still work. |
 
