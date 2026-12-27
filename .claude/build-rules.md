@@ -1,0 +1,96 @@
+# Build rules
+
+The owner's instructions of 27 December 2026, for every chat that builds a section. The owner may be asleep: don't ask, decide, and write the decision down.
+
+## How the work is split
+
+- **One chat for each section.** A chat builds one plan file from `docs/plans`, all its parts in order, and nothing from a later section.
+- **Never two things at once.** One section, one chat, and one implementer at a time.
+- **The coordinating chat starts the next section.** A section chat never starts another chat. It ends when its section is merged, and its last message is the debrief.
+- Section 0 is the owner's own testing. Section 11 needs a school's approval. Don't build either.
+
+## Branches
+
+| Branch | Rule |
+|---|---|
+| `main` | The owner's. Never commit, push or merge to it. The owner merges `develop` into it at the end. |
+| `develop` | Stands in for main. Changes arrive only through a merged pull request. |
+| `feat/NN-name` | One for each section, cut from the latest `develop`, such as `feat/01-canvas-connection` |
+
+- Pushing section branches and `develop`, opening pull requests into `develop`, and merging them there are approved. Always pass the base: `gh pr create --base develop`.
+- Merge with `gh pr merge --merge`, so the merge commit stands for the whole section and `git revert -m 1 <merge commit>` undoes it. Then tag it `section-NN` and push the tag.
+- Never force-push, rewrite pushed history, delete a branch or a tag, or change git config.
+
+## Commits
+
+- A few meaningful commits for each part, about 4 to 8, each one working and with its checks passing. Group small tasks. Not one for every little fix, and never 50 for a plan.
+- The last commit of a section, `feat(section-NN): complete ...`, updates the status table in `docs/PRD.md`, the build log, and any plan that turned out wrong.
+- Conventional commit messages that say why. No `Co-Authored-By` line.
+- The repo is public. Never commit real course data, names, grades, tokens, `.env` files or personal paths.
+
+## How to build a section
+
+1. Check `git status`, the branch and the log. Unknown changes are the owner's: look into them, and never discard them.
+2. Use **`superpowers:subagent-driven-development`** to carry out the plan. This skill is required. The plans are finished, so don't write new ones.
+3. Its scripts expect headings like `Task 01a.7`. Give them a converted copy, never the plan itself:
+   ```bash
+   mkdir -p .superpowers/plans
+   sed -E 's/^(#+) ([0-9]{2}[a-z]?), Task ([0-9]+)/\1 Task \2.\3/' docs/plans/01-canvas-connection.plan.md > .superpowers/plans/01-canvas-connection.plan.md
+   ```
+   Keep `.superpowers/` out of git. After a compaction, trust its ledger and `git log`.
+4. Test first: see the test fail, then make it pass. For a bug, find the cause before changing anything.
+5. Before calling a part done, run everything in the plan's "Validation Commands" and read the output.
+6. When a plan is wrong, fix the plan first and add a row to SHARED.md. Then build.
+
+## The manager
+
+- **Every task is checked by a second agent** that didn't write it, against the plan and for quality. Serious findings are fixed and checked again before the next task.
+- **Every section gets one more review of the whole branch** by a fresh agent on the strongest model, before the pull request is merged. Screens also get `impeccable:impeccable-finish-reviewer`.
+- Never tell a reviewer what to ignore. Findings that stay open go into the build log.
+
+## Skills
+
+Use any skill or command that helps, without asking. These are expected:
+
+| When | Skill |
+|---|---|
+| Always | `ponytail:ponytail` at level `ultra`: the least code that fully solves it |
+| Carrying out the plan | `superpowers:subagent-driven-development`, `superpowers:test-driven-development` |
+| Something fails | `superpowers:systematic-debugging` |
+| Any screen | `impeccable:impeccable`, with DESIGN.md. Its look is settled: extend it, never invent a new one. |
+| Login, secrets, files or text from outside | `ecc:security-review` |
+| Branches and pull requests | `ecc:git-workflow` |
+| A skill for the language or library at hand | `ecc:typescript-patterns`, `ecc:react-patterns`, `ecc:e2e-testing` |
+| Before saying "done" | `superpowers:verification-before-completion` |
+
+## Screens
+
+- `src/web/core/styles.css` is the real stylesheet, already built and checked. `docs/design/today.html` and `docs/design/states.html` show it in use. Extend it, and keep DESIGN.md true.
+- Clean, modern and calm. No gradients, glow, glass, stat tiles or walls of cards.
+- Look at every screen in a browser, light and dark, at 1280, 390 and 320 px, before calling it done.
+
+## What needs the owner
+
+Do safe, reversible work without asking. Some things only the owner can do, so build around them:
+
+- **Never** use a real Canvas account or token, run the scripts in `experiments/`, install programs, change Windows settings, register startup tasks, spend money, or send messages to anyone. Write the script, test what can be tested without it, and leave running it to the owner.
+- **Node 26** comes from the project's own packages: `node@26` as a dev dependency, so `npm run` uses it. Nothing is installed on the PC.
+- **The AI model** isn't chosen. Use the plan's fake model in tests, and keep the real one switched off.
+- For each row under a plan's "Needs the user", take its written default.
+- Checks marked "by the user" stay open. Never tick them, and never invent a result.
+- Stuck after three real attempts: write down what is known, leave that piece out cleanly, and go on with what doesn't need it.
+- Stop only if going on would destroy something or make every path a guess.
+- If a usage limit interrupts the work, continue afterwards from the ledger.
+
+## The debrief
+
+At the end of a section, add an entry to [docs/BUILD-LOG.md](../docs/BUILD-LOG.md) and give the same as the last message:
+
+1. What changed: the files by area, with everything created, modified or deleted
+2. What was run, with the real results
+3. What passed, what failed, and what is not verified
+4. Decisions made for the owner, risks and unfinished work
+5. What the owner has to do or answer
+6. How to undo it
+
+Be honest. Never claim something works without having checked it.

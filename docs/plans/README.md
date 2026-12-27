@@ -1,6 +1,6 @@
 # The implementation plans
 
-This folder says how to build the study assistant, step by step: one implementation plan for each PRD section. They are ready to build from, so no further plan is needed on top. Nothing is built yet. **What** the app should do is in the [main PRD](../PRD.md) and `docs/prd/`. **How** to build it is here. [SHARED.md](SHARED.md) holds the rules, the shared names, the decisions and every mistake found so far.
+This folder says how to build the study assistant, step by step: one implementation plan for each PRD section. They are ready to build from, so no further plan is needed on top. The [build log](../BUILD-LOG.md) says what is built. How it looks is in [DESIGN.md](../../DESIGN.md). **What** the app should do is in the [main PRD](../PRD.md) and `docs/prd/`. **How** to build it is here. [SHARED.md](SHARED.md) holds the rules, the shared names, the decisions and every mistake found so far.
 
 ## Build order
 
@@ -53,12 +53,12 @@ Soonest first. Everything else has a safe default, listed under "Needs the user"
 - **10a, 10b, 10c:** use the cards for two weeks. Rate the topics of one real exam. Ask if your professors allow AI study tools. Judge 50 questions, about an hour.
 - **11a, 11b:** do you want to run a service for others, and what may it cost? You need written answers from the school, Instructure and a legal expert, and an outside security review.
 
-## How to build one part
+## How to build one section
 
-1. Commit this folder, then make a new branch for the part, such as `feat/01a-foundation`.
-2. Settle the part's "Needs the user" list and read its "What Section 0 decides".
-3. Start a new session and type: `/ecc:prp-implement docs/plans/01-canvas-connection.plan.md`
-4. Add this sentence: **"Build only part 01a. Follow docs/plans/SHARED.md, stop after each task, and do not move the plan file at the end."** The command normally moves a finished plan to another folder. That would break the links, and later parts still need it.
+1. Read the [build rules](../../.claude/build-rules.md). Every new chat loads them by itself: branches, commits, skills, reviews, and what only you can do.
+2. Start one new chat for the section and say: "Build Section 1." It works on its own branch, cut from `develop`.
+3. When it is merged into `develop`, read its entry in the [build log](../BUILD-LOG.md). It also says how to undo it.
+4. Plan files stay where they are. Later sections still need them.
 5. Do the checks marked "by the user" yourself. A section is finished only when its "Done when" list in the PRD is ticked.
 
 **Section 0 is different.** Most of it is your own work. An AI may write the small scripts, but only you run the ones that touch Canvas, and you never paste a token or private results into a chat. If something turns out different from a plan, fix the plan first and note it in SHARED.md.

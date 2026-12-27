@@ -19,3 +19,5 @@ experiments/output/
 answer.json
 lectures.csv
 .claude-flow/
+.superpowers/
+.impeccable/hook.cache.json
