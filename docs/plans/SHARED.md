@@ -2,46 +2,210 @@
 
 Every plan in this folder follows this file. If a plan needs something different, change this file first and say why in the decision log. Product rules live in the [main PRD](../PRD.md); they win over everything here.
 
+**The shape, decided by the owner on 27 December 2026:** one Tauri desktop app with everything inside it. No separate Node program, no helper program, and nothing to open in a browser on the PC. The reasons and the evidence for each choice below are under [Architecture](#architecture).
+
 ## Fixed decisions
 
 | Topic | Decision | Why |
 |---|---|---|
-| Starting point | The old repo code was stale and is gone (tag `old-app-before-purge`). No plan may read it, copy it or build on it. | User's instruction |
-| Language | TypeScript everywhere, strict mode | One language for server, web and shared types |
-| Runtime | Node 26, for the app (Section 1 on). Section 0's scripts run on the installed 22.17. | Node 22 ends 2027-04-30. Node 26 is supported until 2029-04-30, and runs TypeScript directly. |
-| Shape | One package, one server process that serves both the API and the built web app | Smallest thing that also moves to a cloud server |
-| Web | React with Vite | Simple, no server framework needed |
-| Look | [DESIGN.md](../../DESIGN.md) and `src/web/core/styles.css`, shown in `docs/design/today.html` and `states.html`. Every screen uses and extends them. | One look for all sections, chosen and checked once |
-| Data | One SQLite database file plus one files folder, both under a single data folder set by configuration | Backup and moving are a copy |
+| Starting point | The old repo code was stale and is gone (tag `old-app-before-purge`). No plan may read it, copy it or build on it. | User's instruction. It was a Tauri app too, which changes nothing. |
+| Shape | One Tauri 2 app for Windows: one program file, one process of ours that holds the database, the jobs, the rules, the window and the tray icon | The owner's choice |
+| Language | **Rust** for everything that decides, stores or connects. **TypeScript** with React only draws screens. | One copy of every rule, and it runs with no window open. See [A1](#a1-what-lives-where) |
+| Inner interface | One set of routes (`axum`). The window calls it inside the process, the phone over HTTP. | One set of screens, one copy of the logic. See [A2](#a2-one-interface-for-window-and-phone) |
+| Web side | React with Vite, built into the app. Node (22 is installed) is only a build tool, never needed to run the app. | |
+| Look | **Being redone with the owner.** The first look was rejected. No screen is built until `DESIGN.md` is replaced and the owner has approved it. The plans say what is on a screen and in which order, never colors, shapes or layout style. | The owner's decision, 27 December 2026 |
+| Data | One SQLite file plus one files folder, both under a single data folder | Backup and moving are a copy |
 | AI | Ollama on the PC, behind one internal boundary | PRD part 9 |
-| Notifications / phone access | ntfy / Tailscale Serve, each behind one boundary, pending test 0D | PRD part 9 |
-| Tests | Vitest, plus Playwright for a few whole-app checks | |
-| Libraries | Picked in [part 01a](01-canvas-connection.plan.md#part-01a-foundation), "Chosen libraries": Fastify, Zod, React Router, built-in SQLite, Biome. Later plans reuse them, and add one only with a reason in the decision log. | Avoid drift |
+| Notifications / phone access | ntfy / the app's own small HTTP listener behind Tailscale Serve, pending test 0D | PRD part 9 |
+| Tests | `cargo test` for rules, database and fake Canvas; Playwright for whole-app checks in the installed Edge; a short list by hand | See [A8](#a8-tests) |
+| Libraries | Picked in [part 01a](01-canvas-connection.plan.md#part-01a-foundation), "Chosen libraries". Later plans reuse them, and add one only with a reason in the decision log. | Avoid drift |
+
+## Architecture
+
+Checked on 27 December 2026 against the linked pages. "Unverified" means that no official page said it, or that nothing was tried. **No line of this has been built yet.** Part 01a, Task 1 proves the shape with the smallest real app before anything is stacked on it.
+
+### A1. What lives where
+
+```
+one program (Project COM)
++-- src-tauri          window, tray, start with Windows, one running copy, one command. Thin. The only Windows-only code.
+|     +-- web side     React screens inside the program. Draw, format times, nothing else.
++-- crates/engine      database, routes, jobs, Canvas, files, AI, messages, phone listener. Knows no window.
++-- crates/rules       pure rules: dates, planner, counts, grades, matching. No database, clock, network or files.
+```
+
+| Option for the rules | For | Against |
+|---|---|---|
+| **Rust (chosen)** | One copy, used by jobs, window and phone. Runs with the window closed. Tested without a window. The compiler catches a missing case or a wrong type in the planner and the grades. | A harder language to read than TypeScript. Slower to build. |
+| TypeScript in the window | Easier to read | Nothing runs when the window is closed ([A2](#a2-one-interface-for-window-and-phone), [A3](#a3-background-work)), and the phone would run its own copy on its own data |
+| Both | - | Two copies of the planner that drift apart |
+| TypeScript inside Rust, by an embedded JavaScript engine | One readable copy | One more engine to maintain, without time zone support of its own. Nobody else builds like this. |
+
+What this costs the owner: rules can't be changed without knowing a little Rust, or asking an AI to. To soften that, `crates/rules` uses plain functions and plain data, no traits, macros or lifetimes of its own unless the compiler demands one, and each rule stands beside a table of examples in words.
+
+- **Types** for the web side are generated from the Rust structs with [`ts-rs`](https://docs.rs/ts-rs/latest/ts_rs/), written by a test. So a changed field breaks the web build, and nobody writes a type twice.
+- **Purity is held by the compiler**: `crates/rules/Cargo.toml` lists no database, network, clock or Tauri crate, and `tests/architecture.rs` checks that list and the use of `std::time`, `std::fs` and `std::net`.
+
+### A2. One interface for window and phone
+
+The engine has one [`axum`](https://docs.rs/axum/latest/axum/) `Router` with the routes that the plans name (`GET /api/today`, `POST /api/attendance`). A `Router` can be called without a network ([its own test example](https://github.com/tokio-rs/axum/blob/main/examples/testing/src/main.rs) says so), and that is how the window uses it.
+
+| | Window | Phone |
+|---|---|---|
+| Way in | The one Tauri command `api`: method, path and bytes in, bytes out ([raw requests and answers](https://v2.tauri.app/develop/calling-rust/) are supported) | HTTP to `127.0.0.1:8787`, through Tailscale Serve |
+| Who is it | `Caller::Window`, set by the command | `Caller::Phone`, set by the listener after the access guard |
+| Screens | The same React app. `callApi()` picks the way in with `isTauri()`. Nothing else in the web side knows the difference. | The same files, sent by the listener |
+| Not allowed | - | Routes marked `pc_only`: Canvas token, restore, delete everything, approving a phone, start with Windows, opening addresses or folders on the PC |
+
+- `Caller` is put into the request by the way in, after any value from outside was removed. No header can claim to be the window.
+- **`GET` never changes anything**, and every request that changes something goes through one layer that also makes the plan again (04b). Both ways in pass that layer.
+- **No streams.** A Tauri command answers once, and whether Tailscale passes a stream on unchanged is unverified. The one place that wants words as they are written (08b) asks for the growing text every 250 ms, the same way on both.
+- Rejected: opening `http://127.0.0.1` inside the window. The port would have to be open all the time, and any program or web page on the PC could knock on it. Rejected too: one Tauri command for each action. The phone would need a second list of the same things.
+
+### A3. Background work
+
+**Jobs run in Rust, inside the program, on Tauri's own async runtime. The web side has no job, timer or retry that matters.**
+
+- Evidence against jobs in a hidden window: Microsoft says of a hidden WebView2 that Chromium "throttles activities on the page" and that some tasks "are run less frequently" ([IsVisible](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2controller.isvisible)); suspending "pauses WebView script timers" ([TrySuspendAsync](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2.trysuspendasync)); Chromium checks some timers of a hidden page only [once a minute](https://developer.chrome.com/blog/timer-throttling-in-chrome-88).
+- **Closing the window really closes it**, and the program goes on in the tray. This gives the memory of the web view back to the PC. When the last window closes, Tauri raises [`ExitRequested`](https://docs.rs/tauri/latest/tauri/enum.RunEvent.html) without a code, and the app answers `prevent_exit()`. [Quit] in the tray menu ends it for real, with the words "No syncs and no reminders until you open it again". Unverified until 01a, Task 1: that nothing else ends the program then.
+- **Tray**: [built in](https://v2.tauri.app/learn/system-tray/). Open, Sync now, last sync, Quit.
+- **One running copy**: the official [single-instance plugin](https://v2.tauri.app/plugin/single-instance/), registered first. A second start opens the window of the first.
+- **Start with Windows**: the official [autostart plugin](https://v2.tauri.app/plugin/autostart/), with the argument `--hidden`. It is a per-user entry, needs no administrator, and runs **after signing in**. On by default in the installed app, a switch in Settings, never set by a development build.
+- **Sleep**: one ticker each minute. A gap of more than 3 minutes means that the PC slept or the program stood still: everything that is due runs once.
+- **Crashes**: a panic inside a job or a request is caught, logged and counted as a failure of that job only. If the whole program dies, it stays off until it is opened or the student signs in again. Windows' own restart for crashed programs only [offers](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-registerapplicationrestart) a restart, so it is not used. The student is told by the message that waits at ntfy ("Canvas was last checked at...", 05a).
+- **What is lost against the Node plan**: nothing runs before the student signs in to Windows. After an update that restarts the PC at night, Windows can [sign the user in and lock the screen](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/component-updates/winlogon-automatic-restart-sign-on--arso-) by itself. Whether it does on Windows 11 Home is unverified, and is part of 0D's test 5.
+
+### A4. The database
+
+- **Only the engine opens it**, with [`rusqlite`](https://docs.rs/crate/rusqlite/latest) and its bundled SQLite (3.55, compiled with [FTS5](https://github.com/rusqlite/rusqlite/blob/master/libsqlite3-sys/build.rs)). There is no SQL plugin and no path from the web side to the file.
+- **One connection behind one lock.** A request or job takes the lock for its database work and never holds it across a network call or a wait. So what the plans call "one transaction, without a pause" stays true. Database work runs on `spawn_blocking` threads, so a long query doesn't stop the phone listener.
+- **Owner**: every table has `owner_id`, and `OwnerDb` is the only type with query functions. It binds `:owner_id` itself and refuses SQL without it (01a, REPOSITORY_PATTERN).
+- **Migrations**: numbered SQL files built into the program, run at start, each in a transaction, after a copy of the database. `PRAGMA user_version` holds the number. A database from a newer version is refused with words, never opened.
+- **Backup** is `VACUUM INTO` plus the files. **Restore** unpacks and checks the backup in a new folder, swaps the folders at the next start, and restarts the program by itself. The old folder stays until the restored one has opened.
+- **Data folder**: `STUDY_HOME`, default `%LOCALAPPDATA%\Project COM`. Never a synced folder: a cloud drive that touches an open database can break it.
+
+### A5. Secrets
+
+- The Canvas token and the ntfy topic go into the **Windows Credential Manager**, through [`keyring-core`](https://docs.rs/keyring-core/latest/keyring_core/) with [`windows-native-keyring-store`](https://docs.rs/windows-native-keyring-store/latest/windows_native_keyring_store/). Windows encrypts them for this Windows account. Persistence is set to `Local`, since the default (`Enterprise`) may copy them to other PCs. One entry holds at most [2,560 bytes](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw).
+- This replaces the key file and the encrypted table of the Node plan. That design was needed because the server ran before signing in. The new app never does.
+- So a backup, an export or a copied data folder holds no secret by construction, and a restore on another PC asks for the token once.
+- **What it doesn't stop**: another program running as the same Windows user can ask for the entry. That was true of the key file too.
+- `Secret` is a type that prints as `[secret]`, has no `Serialize`, and is only opened inside the Canvas and ntfy senders. The log scrubber is a second net. The token goes in through one `pc_only` route and never comes out of any. Tests use the crate's mock store, and a development build uses other entry names than the installed app.
+
+### A6. The phone
+
+- The program answers the phone itself: a small HTTP listener (the same `axum` router plus the access guard) on `127.0.0.1:8787`, started only while "Phone access" is on. [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) carries it to the student's own devices with HTTPS. Tailscale's own advice is to listen on localhost only.
+- **Login**: Serve adds `Tailscale-User-Login` and removes a copy that came from outside. The guard accepts only the approved login, the approved host name, and `Origin` plus JSON for changes. A new device is approved **in the PC window**. Requests through Funnel (public) [carry no identity](https://tailscale.com/docs/features/tailscale-serve), so they are refused. No cookie and no pairing code: an iPhone keeps the storage of Safari and of an app on the home screen apart.
+- **Accepted, as before**: another program on this PC could knock on the port with a made-up header. It would already run as the student.
+- **Screens on the phone** are the same web files, put on the home screen (manifest and service worker). The service worker is registered only outside the Tauri window.
+- **PC asleep or off**: the phone shows the app from its own copy and the last Today with its time, and says "Can't reach your PC". Messages planned ahead still arrive, because they wait at ntfy (05a). Nothing typed on the phone is kept for later.
+- **Tauri on the phone itself: not used.** iOS builds need [Xcode on a Mac](https://v2.tauri.app/start/prerequisites/) and a paid Apple account to [hand them out](https://v2.tauri.app/distribute/app-store/); app stores are out of scope in the PRD; and the phone app would still have to ask this PC for everything over the same HTTP listener. It would add an app and remove nothing.
+
+### A7. Files, AI and messages, without Node
+
+| Job | Way | Notes |
+|---|---|---|
+| Reading a PDF: text with positions, and drawing a page | [`pdfium-render`](https://docs.rs/pdfium-render/latest/pdfium_render/) with a `pdfium.dll` that ships with the app, the [build without V8](https://github.com/bblanchon/pdfium-binaries), so it can run no script | The DLL's version and SHA-256 are written in the repo and checked at build time and at start |
+| PowerPoint and Word | [`zip`](https://docs.rs/zip/latest/zip/) and [`quick-xml`](https://docs.rs/quick-xml/latest/quick_xml/), with our own size limits. Neither page promises protection against ZIP bombs. | `quick-xml` reports a `DOCTYPE` as its own event and answers unknown entities with an error. A file with a `DOCTYPE` is refused. |
+| Web pages | [`scraper`](https://docs.rs/scraper/latest/scraper/) (html5ever) | |
+| Photos and scanned pages | [`ocrs`](https://github.com/robertknight/ocrs) with its two model files shipped along | Pure Rust, but its authors call it "an early preview", Latin letters only. Tried first on made-up scans (02a). Fallback: `tesseract.js` in the open window. Windows' own OCR is out: Microsoft says it needs an [app package](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr), which our installer doesn't make. |
+| Calendar files | [`icalendar`](https://docs.rs/icalendar/latest/icalendar/) reads, [`rrule`](https://docs.rs/rrule/latest/rrule/) repeats | Moved single events and Outlook's zone names are ours to handle and test (02b). Unverified in both crates. |
+| Days and time zones | [`jiff`](https://docs.rs/jiff/latest/jiff/) | Brings the time zone list along on Windows. Skipped and doubled hours follow the "compatible" rule by default, as the plans want. |
+| Ollama, Canvas, ntfy, calendar links | [`reqwest`](https://docs.rs/reqwest/latest/reqwest/) over HTTPS; Ollama at `127.0.0.1:11434` | Forms: [`schemars`](https://docs.rs/schemars/latest/schemars/) makes the JSON Schema from the same struct that `serde` then checks the answer with |
+
+**Untrusted files are read in a child process**: the same program file started with `--read-file`, which gets the bytes, gives back text or a picture, and ends. A Windows job object limits its memory and ends it with the parent, and a timer ends it when it hangs. A crash in PDFium then costs one file, not the app. This is not a second program to install, and it lives for seconds. It is no full sandbox: a hole in PDFium would still run as the student. The branch for `--read-file` comes before the single-instance check. `src-tauri` hands the engine the way to start and limit this child, so the engine has no Windows code in it.
+
+### A8. Tests
+
+| Kind | Tool | Covers | Can't cover |
+|---|---|---|---|
+| Rules | `cargo test`, no window, no database | Planner, dates, grades, counts, matching | |
+| Engine | `cargo test` with a temporary folder, the router called directly, and a fake Canvas, ntfy and Ollama on local ports | Database, routes, jobs, imports, two owners | |
+| Whole app in a browser | Playwright with the [installed Edge](https://playwright.dev/docs/browsers) against `test-app`, a test-only program that runs the engine with fakes and a clock that can be moved | All screens, keyboard, axe, phone width, offline copy, stories over days. Edge and WebView2 share their engine. | The Tauri command, the tray |
+| Real window | Playwright connected to the built app through [WebView2's debugging port](https://playwright.dev/docs/webview2) | A handful of checks: window opens, `api` answers, CSP holds, an outside link does not open inside | Anything outside the web page |
+| By hand | A list in 01a and 05b | Tray menu, start with Windows, sleep and wake, installer, SmartScreen, a real phone, real Canvas, real Ollama | |
+
+Tauri's [WebDriver route](https://v2.tauri.app/develop/tests/webdriver/) also works on Windows, but needs `tauri-driver` and an Edge driver of exactly the installed version. It isn't used.
+
+### A9. Permissions, CSP and what the web side may do
+
+- [By default](https://v2.tauri.app/security/capabilities/) every command of an app may be called from every window. So `build.rs` lists the only command (`AppManifest::new().commands(&["api"])`), and one capability gives `allow-api` to the window `main`. No plugin permission and no core permission is given to the web side. `withGlobalTauri` stays off.
+- CSP in `tauri.conf.json`: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; frame-src 'none'`. Tauri [adds its own hashes](https://v2.tauri.app/security/csp/) at build time. The phone gets the same policy as a header, with `connect-src 'self'`.
+- The window never goes anywhere else: every navigation away from the app's own address is stopped. An outside `https` link goes to a `pc_only` route, which checks it and opens the student's normal browser.
+- Course text is never shown as HTML.
+
+### A10. Installer, versions and updates
+
+- **Installer**: Tauri's NSIS `-setup.exe`, [for the current user, without administrator rights](https://v2.tauri.app/distribute/windows-installer/). No MSI. WebView2 is [part of Windows 11](https://v2.tauri.app/start/prerequisites/). The first installer build downloads the NSIS tools by itself (from general knowledge, unverified).
+- **Not signed.** A certificate costs money each year. If the file came from a browser, Windows shows ["Windows protected your PC"](https://v2.tauri.app/distribute/sign/windows/): More info, then Run anyway. An installer that was built on this PC normally shows nothing. If **Smart App Control** is on, Windows blocks unknown unsigned programs, and [there is no exception for a single app](https://learn.microsoft.com/windows/apps/develop/smart-app-control/overview). On this PC the registry says that it is off.
+- **Updates**: run the newer `-setup.exe`. It closes the app and replaces it, and the data folder is untouched. Tauri's updater is not used: it [must have a signing key](https://v2.tauri.app/plugin/updater/) that can never be lost, and an address to ask, for one PC that builds its own app. Section 11 reopens this.
+- **Version**: one number in the root `Cargo.toml`, `0.<section>.<fix>`. Without a number of its own, Tauri [takes Cargo's](https://v2.tauri.app/reference/config/). It is shown in Settings, in the log and in each backup.
+
+### A11. Section 11 when everything is a desktop app
+
+A rented server for many students no longer fits: it would be a second product with its own shell, login, database folders and duty hours. So **each student installs the app on their own PC**. That removes most of the old plan, because no student's data ever reaches the owner of the project: no student folders, sessions, server, status monitoring, far backups or AI bill. What stays: the gates, the school's written yes, the official Canvas login, the privacy notice, the outside review, help, the pilot. What is new: a signed installer and updates that arrive by themselves, since the owner can no longer walk over to the PC.
+
+The hard point is the login. A secret shipped inside an app [is no secret](https://datatracker.ietf.org/doc/html/rfc8252#section-8.5), and whether a school's Canvas gives out logins without one (PKCE) is **unknown**. It is a question to the school and to Instructure, never read out of Canvas's docs by a chat. If the answer is no, a small login service would be needed, and the owner decides again.
+
+The road to a server is not closed: the engine has no window in it and every row has an owner. It is not built, tested or promised either.
+
+### A12. What Part 01a, Task 1 has to prove
+
+Nothing else starts before these hold in a real build on this PC:
+
+1. `npm run tauri build` works with the tools that are here, and gives a `-setup.exe`.
+2. The window shows a value that Rust read from a SQLite table through the command `api`.
+3. After the window is closed, the process goes on and a test job still ticks each minute. [Quit] ends it.
+4. A second start opens the first one's window.
+5. `cargo test` runs the same route without a window.
+6. The CSP blocks an inline script, and a link to another address doesn't open in the window.
+
+If one fails, the plan is corrected here first.
+
+### What the PC needs to build it
+
+| Needed | On this PC, checked 27 December 2026 (looked at, nothing installed) |
+|---|---|
+| Microsoft C++ Build Tools with "Desktop development with C++" | There: Build Tools 2022 with MSVC 14.44 and Windows SDK 10.0.22621 |
+| WebView2 runtime | There: 159 |
+| Rust, MSVC version | There: 1.92. The official Tauri plugins now ask for [1.94](https://github.com/tauri-apps/plugins-workspace). Either the owner runs `rustup update stable` (recommended), or 01a pins the newest older plugin versions that accept 1.92. |
+| Node as a build tool | There: 22.17 |
+| Free disk | 29 GB. A Rust build folder can take 5 to 10 GB (estimate). `cargo clean` gives it back. |
+
+If the C++ tools were missing, the owner would run `winget install Microsoft.VisualStudio.2022.BuildTools` and tick "Desktop development with C++". Whether a build really works is first tried in 01a, Task 1.
 
 ## Folder layout
 
 ```
-src/shared/        types and pure rules used by both sides
-src/server/<area>/ core, backup, sources, canvas, documents, ai, knowledge, calendar, planner, notify, materials, attendance, chat, grades, study, service (Section 11 only)
-src/web/<area>/    screens: core, settings, canvas, course, activity, then the same area names
-tests/             mirrors src, plus support/ (test app, fake Canvas), fixtures/ (made up) and e2e/
-ops/windows/       the only Windows-only code
-ops/server/        Section 11 only: the rented server
-experiments/       Section 0 only, throwaway
-docs/design/       the look, as two pages to open in a browser
+Cargo.toml               the workspace, the version number, shared lint rules
+crates/rules/src/<area>/ pure rules and the types they use
+crates/engine/src/<area>/ core, backup, sources, canvas, documents, ai, knowledge, calendar, planner, notify, materials, attendance, chat, grades, study
+crates/engine/migrations/ 0001-core.sql and so on
+src-tauri/               the Tauri program: window, tray, command, capabilities, installer settings. The only Windows-only code.
+src/web/<area>/          screens: core, settings, canvas, course, activity, then the same area names
+src/web/api-types/       TypeScript types, generated from Rust. Never edited.
+tests/                   one crate: rules/, engine/, architecture.rs, support/ (test app, fake Canvas), fixtures/ (made up); and e2e/ for Playwright
+experiments/             Section 0 only, throwaway, stays on Node
+docs/design/             the rejected first look, until it is replaced
 ```
 
 ## Rules for every plan
 
-1. Code decides, AI reads. Scheduling, dates, counts and grades are pure functions with no AI, no clock and no database inside; the current time is passed in.
+1. Code decides, AI reads. Scheduling, dates, counts and grades are pure functions in `crates/rules` with no AI, no clock and no database inside; the current time is passed in.
 2. Every table has an owner column, and every query filters by owner.
 3. Times are stored in UTC, and shown in the school's time zone.
-4. No Windows-only code outside one clearly named place.
-5. Secrets never reach the browser, logs, AI or notifications. One exception: the ntfy topic, shown in Settings after a tap (05a, Task 8).
+4. Windows-only code stays in `src-tauri`. The engine builds and passes its tests without a window and without Tauri.
+5. Secrets never reach the web side, logs, AI or notifications. One exception: the ntfy topic, shown in Settings after a tap (05a, Task 8).
 6. Each code file stays under 500 lines.
 7. No unneeded abstraction. The five boundaries in PRD part 9 are the only planned ones.
 8. Each task names its test. A section is finished only when its PRD "Done when" list is. It can be merged earlier, with the user's own checks still open: see the [build rules](../../.claude/build-rules.md).
-9. Sketches in the plans show what is on a screen and in which order. DESIGN.md decides how it looks. New parts are added to `styles.css` and `states.html`, not to a style of their own.
+9. Sketches in the plans show what is on a screen and in which order, never how it looks. No screen is built before the new `DESIGN.md` is approved.
+10. The web side decides nothing. It draws what a route answers, formats times and counts down. A rule that is needed on a screen is a route.
+11. No `unwrap()` or `expect()` outside tests, except where the line above says why it can't fail. No `unsafe` outside `src-tauri`.
+
+## Names in two languages
+
+Rust writes `snake_case` for functions, fields and files, and `PascalCase` for types. JSON and the generated TypeScript keep the Rust field names unchanged. So `due_at` is `due_at` in the database, in Rust, in an answer and on a screen, and one search finds all of them. Only the web side's own functions and components keep TypeScript's `camelCase` and `PascalCase`.
 
 ## Plan format
 
@@ -199,13 +363,9 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 0 | Every Ollama call sets `num_ctx`, and treats a cut-off answer as an error | The default is 4k tokens on this PC, which cuts long syllabi |
 | 0 | Old code is removed only after the user's explicit OK, by a normal commit, with the tag `old-app-before-purge` | Keeps history and can be undone |
 | 1 | Split into 01a (foundation) and 01b (Canvas), built in that order | Each can be checked alone, and both stay under 500 lines |
-| 1 | Node 26 instead of Node 22 | Node 22 loses security fixes in April 2027. Needs the user to install it. |
-| 1 | The token is encrypted with a key file outside the data folder, not with Windows account encryption | Windows encryption depends on being signed in, and the app starts before that. The same code works on a server. |
-| 1 | Startup is a Windows task without a saved password (S4U), tried again every 5 minutes | Survives crashes. Whether it has internet before sign-in is tested in 0D-5. |
 | 1 | A sync writes only `source_record`. User corrections and AI findings are `fact` rows. | No sync can overwrite a correction (PRD rule 5) |
 | 1 | An item counts as removed only when its whole list was read | A failed page must not look like deleted work |
 | 1 | The simulated official login lives in `tests/`, not in the app | PRD part 9: unused versions are not built |
-| 1 | No Vite dev server. The web app is rebuilt on change and served by our server. | One address, one access guard |
 | 1 | Canvas facts not in Section 0's table are marked "confirm in 0A", and Canvas's docs were not fetched again | Canvas policy section 3(j) |
 | 2 | Split into 02a (reading), 02b (facts, calendar link), 02c (review, coverage), built in that order | Each can be checked alone, and 02b is useful without any AI |
 | 2 | The AI copies the words ("Week 5"), and code works out the date. The AI's own guess is only a second opinion. | PRD rule 1 |
@@ -214,7 +374,8 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 2 | What the AI read waits in `reading_item`. It becomes a `fact` only when the student accepts it. | A misread date can't reach the plan |
 | 2 | An accepted announcement or description becomes the student's own value, with the quote | The PRD ranks it as a suggestion only |
 | 2 | If two sources agreed and Canvas then changed, the Canvas date is taken over. Every other disagreement asks. | Joins S2-22 with PRD part 4 |
-| 2 | New libraries: `pdfjs-dist`, `mammoth`, `parse5`, `ical.js`; for photos only: `tesseract.js`, `@tesseract.js-data/eng`, `@napi-rs/canvas` | Each does something we should not write ourselves. Licences are in 02a and 02b. |
+| 1 | The web side is rebuilt on change (`vite build --watch`) and loaded from the program. No Vite dev server. | One address and one CSP, the same as in the installed app |
+| 2 | New libraries: `pdfium-render` with a pinned `pdfium.dll`, `zip`, `quick-xml`, `scraper`, `icalendar`, `rrule`; for photos and scans only: `ocrs` | Each does something we should not write ourselves. See A7. |
 | 2 | Photos are read by OCR, not by the AI model | An AI could invent the sentence it quotes |
 | 2 | An Ollama model that runs on another computer is refused | It can be called through the local address, and would send course text away |
 | 3 | Split into 03a (time, classes, calendar) and 03b (Today, Needs you, quick add), built in that order | Each can be checked alone, and 03b stands on 03a's records |
@@ -223,7 +384,7 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 3 | A break named in one course is asked about for the others, not copied | It may be one professor's day off |
 | 3 | Repeating busy times are a rule, worked out when read | Nothing hangs on a single one |
 | 3 | We build the calendar views ourselves. FullCalendar 7 (MIT) is the fallback. | They only show things, a phone needs a list, and the server already does the time zones |
-| 3 | All time zone work is on the server. The browser gets days, minutes and finished words. | Older phones lack `Temporal`, and a phone abroad must show the school's time |
+| 3 | All time zone work is in Rust. Screens get days, minutes and finished words. | A phone abroad must show the school's time |
 | 3 | A personal calendar enters through `importRecords` as `personal_event`, and never becomes a task. All-day events don't block time. | One way in for outside data |
 | 3 | Quick add uses fixed rules, not AI | Works at once, and the same line always gives the same item |
 | 3 | New test library `@axe-core/playwright` (MPL-2.0) | Checks contrast and labels on every screen |
@@ -247,7 +408,6 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 5 | A "Canvas was last checked..." message always waits at ntfy, and each sync pushes it on | It is the only way to be told that the PC itself is off |
 | 6 | Split into 06a (library, built whatever 0B says) and 06b (lectures). Migrations `0010` and `0011`. | 06a is useful alone, and only 06b depends on 0B |
 | 6 | Search is SQLite's own FTS5, with its own copy of the text | Nothing to install. Pointing at another table's rowid breaks when a backup rewrites the file. |
-| 6 | New libraries: `yauzl` and `saxes`, only in the reading worker | A PowerPoint file is a ZIP of XML from strangers. `jszip` unpacks without a limit. |
 | 6 | Course files are never shown in an `iframe` or as HTML. The app shows its own text, and PDF pages drawn without scripts or links. | Files are untrusted |
 | 6 | At most 4 GB of course files, and nothing fetched by itself below 10 GB free. The app deletes no original by itself. | 33 GB were free, and backups double each file |
 | 6 | A lecture number counts only after the count was proven by a date or a tap | In a trial with made-up courses the looser rule confirmed wrong files, the strict one none |
@@ -274,7 +434,7 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 9 | Group weights count in full as soon as the group has a score; "need" is worked out from the final total | Believed to be Canvas's way, so a difference has a reason. To be confirmed in 0A. |
 | 9 | Dropped scores: the set that leaves the best result, not the lowest percentages | With different points the two differ (67.5% against 50% in the example). Checked against every combination on 5,000 courses. |
 | 9 | A missing item counts as 0 unless the student switches it off | The safer number, as in the PRD's example, and always said beside it |
-| 9 | What-if is worked out in the browser and has no route and no table | What is never sent can't be mixed up with real scores |
+| 9 | What-if is a route that only calculates and answers. It writes nothing, and no table for tried scores exists. | One calculation in one language. What is never stored can't be mixed up with real scores. |
 | 9 | A difference from Canvas is explained by trying each reason, at most two together. None fits: "I don't know why". | With more reasons, chance fits too |
 | 9 | The push is a second pass into free time, 30 to 60 minutes, at most 3 courses, never today, days under three quarters of the limit | It can't cost other work anything. On 5,000 weeks no other block changed. |
 | 9 | A grade message names the course only, not the item | S9-23, and the text passes through ntfy, Apple and Google |
@@ -290,17 +450,20 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 10 | The app asks "Are you taking it now?" while an online quiz is open | It can't see whether a quiz was started |
 | 10 | Formulas are plain text, and the slide shows the original. No math library. | Slide text has lost its raised digits anyway. KaTeX is the fallback. |
 | 10 | The phone also keeps today's review cards, to read only | The rule "changes are never kept on the phone" stays |
-| 11 | Split into 11a (gates, outside questions, audit, login, server, the user's move) and 11b (AI limit, running, privacy, review, pilot) | The user can live on the server and stop there, before anyone else's data is on it |
-| 11 | One folder with its own database for each student. The owner column stays as a second lock. | A forgotten filter finds nothing of others, and export, deletion and restore are one folder. SQLite's own docs describe this use. |
-| 11 | No change to another database engine | `OwnerDb` answers at once, database servers don't, so every caller would change. Whole student folders move to a second server first. |
-| 11 | Sessions in a `__Host-` cookie with `SameSite=Lax`, and a leave code for students whose school ended the login | Message links must open signed in. Export and deletion must work without Canvas. |
-| 11 | ntfy is replaced by web push on the server. `web-push` and `yazl` are added. | ntfy's limit is for one internet address, so for all students together. Encrypting and ZIP are no place for own code. |
-| 11 | Outside answers (school, Instructure, law, costs) are questions with an owner and evidence | Nothing is guessed, and an open one blocks its task |
-| All | The look was designed before Section 1, as real CSS with no framework: a transit timetable with one flat color for each course, and no gradients | The user wants it clean and modern, and not like a generated template |
 | All | The app is called "Project COM" for now. It is written in one place in the code. | The name is not final |
 | All | On the phone, the bottom bar ends up as Today, Calendar, Study, Chat, More. Until Sections 5 and 8 add theirs, it also has Needs you and Add. | PRD part 7 wants these four one tap away, and five is what fits at 320 px |
-| All | Until the user installs Node 26, the project brings its own as the dev dependency `node@26` | Nothing is installed on the PC, and `npm run` uses it. Tried on 27 December 2026: 26.15.1, with `node:sqlite`. |
 | All | One plan file for each section. The former files 01a, 01b and so on are now parts inside it, with the same labels. | The user asked for it. Labels such as "05a, Task 8" still work. |
+
+| All | **One Tauri app with everything inside it, instead of a Node server and a browser** | The owner's decision, 27 December 2026. Shape and evidence: [Architecture](#architecture). |
+| All | Rules, database, jobs and connections in Rust, screens in TypeScript | A1 and A3: jobs must run with the window closed, and window and phone must share one copy |
+| All | One `axum` router for both. The window calls it in memory through one command, `api`. | Every route in the plans stays as it was, and the phone needs no second list of actions |
+| All | The pure rules are a crate of their own | The compiler then keeps the database, the network and the clock out of them |
+| All | Secrets in the Windows Credential Manager, no key file, no `secret` table | The app only runs while the student is signed in, so the reason for the key file is gone |
+| All | Start at sign-in instead of before it, no restart every 5 minutes | A window and a tray icon need a signed-in user. The loss is written down in A3. |
+| All | No streams between engine and screen | A Tauri command answers once, and Tailscale's behavior is unverified |
+| All | JSON keeps Rust's `snake_case` names | One name for one thing |
+| All | The trials described in the plans ("Tried with a throwaway version") ran in JavaScript | They prove the rules and the numbers, not the Rust code. The same tables and generated cases are the tests of the Rust version. |
+| All | The first look is rejected. The owner chooses a new one before any screen is built. | The owner's words, 27 December 2026 |
 
 ## Discrepancy log
 
