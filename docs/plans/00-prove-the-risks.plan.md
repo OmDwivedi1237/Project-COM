@@ -7,8 +7,8 @@ Each row has a safe default, so work can start without waiting.
 
 | # | Decision | Default until you say otherwise |
 |---|---|---|
-| 1 | OK to remove the old code (Task 3)? | Nothing is removed. The tests don't need it gone. |
-| 2 | Run 0A before the school replies? Canvas's policy requires authorization and does not mention personal student tools. | Wait for the reply. After two weeks of silence, you decide. |
+| 1 | OK to remove the old code (Task 3)? | **Answered: yes.** Done on 26 December 2026. |
+| 2 | Run 0A before the school replies? Canvas's policy requires authorization and does not mention personal student tools. | **Answered: yes, with your own token.** The 0E message still goes out. If the school says no, stop and delete the token. |
 | 3 | The GitHub repo is **public**. Keep it public? | Treat everything committed as visible to anyone. |
 | 4 | iPhone or Android? | Steps cover both |
 | 5 | Is the PC on most of the day, and with you during the semester? | Assume yes, and record the real answer |
@@ -24,15 +24,14 @@ As the student who will rely on this app, I want its five riskiest guesses teste
 | When | You | Scripts | Waits for the school? |
 |---|---|---|---|
 | First, 10 minutes | **0E**: send the message (Task 1) | - | Starts the wait |
-| Same day | Save syllabi and slides **now**, because last semester's courses may close (Task 4) | Ignore rules (Task 2) | No |
-| Same week | **0B** by hand (Task 5) | - | No |
+| Now | **0A** (Tasks 11, 12) | Canvas probe | No, you decided to go ahead |
+| After 0A | **0B** by hand, in Canvas (Task 5) | - | No |
 | Same week | **0D** at home (Tasks 9, 10) | Phone scripts | No |
-| Same week | **0C** answer lists, then model runs (Tasks 6 to 8) | AI scripts | No |
-| After the reply, or your decision | **0A** (Tasks 11, 12) | Canvas probe | **Yes** |
+| After 0A | **0C**: course files through the token (Task 4), answer lists, then model runs (Tasks 6 to 8) | AI scripts | No |
 | Back on campus | 0D step 3, campus wifi part | - | No |
 | Last | Read results, decide (Task 13) | - | Needs all tests |
 
-0B and 0C use files you open and save yourself in the browser, so they need no token.
+0A comes first, because its table shows whether past courses are still open and which files the token can read. Nothing has to be saved by hand before it.
 
 ## Mandatory Reading
 Read `docs/prd/00-prove-the-risks.md` (pass rules) and `docs/plans/SHARED.md` (rules, contracts) first. Then `docs/PRD.md` parts 11, 13 and 15 (privacy, risks, facts). For what reuses the results: `docs/prd/02-course-knowledge.md` and `06-materials-and-lectures.md`.
@@ -101,11 +100,11 @@ Courses are always written as **Course A, Course B** in the repo. No school, pro
 | File | Action | Justification |
 |---|---|---|
 | `.gitignore` | UPDATE | Second lock against leaking data |
-| `experiments/lib.mjs` | CREATE | `privateDir()`, JSON writing |
+| `experiments/lib.mjs` | CREATE | `privateDir()`, private files, one-line errors |
 | `experiments/0a-save-token.ps1`, `0a-run-probe.ps1` | CREATE | Encrypt the token, and pass it to one process |
-| `experiments/0a-canvas-probe.mjs` | CREATE | 0A |
+| `experiments/0a-canvas-client.mjs`, `0a-canvas-probe.mjs`, `0a-canvas-probe.test.mjs` | CREATE | 0A |
 | `experiments/0c-run-models.mjs`, `0c-score.mjs`, `0c-score.test.mjs` | CREATE | 0C |
-| `experiments/0d-phone-server.mjs`, `0d-notify.mjs` | CREATE | 0D |
+| `experiments/0d-phone-server.mjs`, `0d-notify.mjs`, `0d-phone.test.mjs` | CREATE | 0D |
 | `docs/results/00-results.md` | CREATE | The written answers |
 | Old app files | DELETE, gated | Task 3 |
 
@@ -181,8 +180,8 @@ After the OK:
 - **VALIDATE**: `git ls-files` shows only `.gitignore`, `docs/` and any `experiments/`, and `git show old-app-before-purge:README.md` still prints the old file.
 - **Undo**: `git revert <commit>`.
 
-### Task 4: Save the course material now
-**You do**, in the browser, for last semester's courses first:
+### Task 4: Collect the course material (after 0A)
+**No longer by hand first.** 0A already keeps syllabus pages, descriptions and announcements in `probe\raw`. When 0C starts, a small script fetches the syllabus and slide files the same way. By hand is the fallback for whatever 0A shows as blocked, and the list below says what is needed:
 1. Make a folder for each document in `canvas-private\scoring-set`: `syllabus-01` to `syllabus-04` or more.
 2. Save each syllabus there as `source.pdf`. If it is Word, use File, Save As, PDF. If it is a Canvas page, press Ctrl+P and choose Save as PDF.
 3. Choose **different styles**: one with a table, one mostly text, one long, one messy. At least 4.
@@ -291,7 +290,7 @@ for each folder in scoring-set, where the answer list is checked:
   num_ctx = the smallest of 8192, 16384, 32768 that holds text length / 3 + 4096
             stop with an error if none does
   POST http://127.0.0.1:11434/api/chat
-       { model, messages, stream: false, think: false,
+       { model, messages, stream: true, think: false,   (Node gives up on a silent answer after 5 minutes)
          format: schema, options: { temperature: 0, num_ctx } }
   stop with an error if done_reason is "length": the answer was cut off
   save the raw answer, timings and model ID to model-runs/
@@ -338,7 +337,7 @@ A model that flags most items as uncertain passes on paper but is no use, so rep
 ### Task 9: Set up the phone test (0D)
 **Script work:**
 - `0d-phone-server.mjs`: listens on `127.0.0.1:8787` only. `GET /` shows "It works", the PC's time, when it started, and "internet: yes" or "no", from one request to `https://ntfy.sh` made while the page loads. `POST /tap` adds a line to `phone\log.txt`. Nothing else.
-- `0d-notify.mjs`: `setup` makes two random 32-character topic names, one for messages and one for replies, and saves them in `phone\topics.json`. Other commands: `later <minutes>`, `cancel`, `replace`, `buttons`, `listen`, `pending`. Messages say only "Test 1" and so on. It publishes JSON to `https://ntfy.sh/` with `topic`, `message`, `delay`, `sequence_id` and `actions`.
+- `0d-notify.mjs`: `setup` makes two random 32-character topic names, one for messages and one for replies, and saves them in `phone\topics.json`. Other commands: `later <minutes>`, `cancel`, `replace`, `buttons <page address>`, `listen`, `pending`. Messages say only "Test 1" and so on. It publishes JSON to `https://ntfy.sh/` with `topic`, `message`, `delay`, `sequence_id` and `actions`.
 
 **You do:**
 1. Install the **ntfy** app on the phone and allow notifications. Run `node experiments/0d-notify.mjs setup`, open `topics.json`, and subscribe the phone to the message topic. Never share these names: anyone who has one can read and send.
@@ -383,7 +382,7 @@ Register-ScheduledTask -TaskName "canvas-phone-test" -Action $action -Principal 
 - **GOTCHA**: a sleeping PC can't show the page. That is expected, and is not a failure of test 3.
 
 ### Task 11: Make and store the token (0A)
-**Starts only when** the school says yes, or the user decides after two weeks without an answer.
+**May start now:** the user decided on 26 December 2026 to test with their own token. A "no" from the school (0E) still stops it.
 
 **You do:**
 1. Run `powershell -ExecutionPolicy Bypass -File experiments\0a-save-token.ps1`. It asks for your Canvas address first, then waits for the token.
@@ -422,7 +421,7 @@ files: also collect file IDs from module items and from links in pages, the syll
 links: count links by kind: recording, homework site, other outside link
 save raw data and the alias list privately; print the table with aliases only
 ```
-**You do:** run `powershell -ExecutionPolicy Bypass -File experiments\0a-run-probe.ps1`. Then compare one course with what you see in Canvas: number of assignments, one due date, one submission status, your score. For each course, write one line on how the professor organizes it. For Section 1, note the answer to each "confirm in 0A" item in the [connection plan](01-canvas-connection.plan.md#part-01b-canvas-connection).
+**You do:** run `powershell -ExecutionPolicy Bypass -File experiments\0a-run-probe.ps1`. Then open the private `probe\compare.md` and compare one course with what you see in Canvas: number of assignments, one due date, one submission status, your score. For each course, write one line on how the professor organizes it. For Section 1, note the answer to each "confirm in 0A" item in the [connection plan](01-canvas-connection.plan.md#part-01b-canvas-connection).
 
 **Result template** (R = readable with count, B = blocked, E = empty):
 
@@ -477,16 +476,16 @@ Use one row for each of these: course details and term dates; syllabus page; ass
 The Section 0 file has no M or S requirement IDs.
 
 ## Testing and validation
-Only the scorer has logic worth a unit test (Task 8), because a wrong scorer would pick the wrong model. The hand steps check the other scripts. Each script must also handle these, with a clear message: a scan with no text, a document too long for the model, no internet or a refused token, and a private folder set inside the repo (it refuses to run).
+The scorer is tested because a wrong one would pick the wrong model, and the Canvas client because it holds a real token. The phone scripts have a few tests that send nothing. Each script must also handle these, with a clear message: a scan with no text, a document too long for the model, no internet or a refused token, and a private folder set inside the repo (it refuses to run).
 
-Run `node --test experiments/0c-score.test.mjs` (expect: all pass), `node experiments/0c-score.mjs check` (expect: every answer list valid), and the two checks in Task 2. No type check, build or database step applies: there is no app yet.
+Run `node --test "experiments/*.test.mjs"` (expect: all pass), `node experiments/0c-score.mjs check` (expect: every answer list valid), and the two checks in Task 2. No type check, build or database step applies: there is no app yet.
 
 **Accepted when:** all 13 tasks are done, the three "Done when" lines are true, no private data is in any commit, and the token is deleted from Canvas and the PC.
 
 ## Risks
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| Last semester's courses close before slides are saved | High | Medium | Task 4 comes on day one |
+| Last semester's courses close before their files are read | High | Medium | Run 0A soon. Closed courses show as "closed", and the new semester is used instead. |
 | Private data reaches the public repo | Medium | High | Data lives outside it, ignore rules, word check |
 | School never gives a clear answer | High | High | Two-week limit, then the user decides |
 | Small models miss something, and the rule allows no misses | High | High | "Uncertain" counts as found, larger model, then the user decides |

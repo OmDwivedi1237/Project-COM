@@ -23,7 +23,7 @@ Inside a part, "this plan" means that part, and "Task 3" means that part's Task 
 ### For part 01b
 | # | Decision | Default until you say otherwise |
 |---|---|---|
-| 1 | May the app connect to the real Canvas? This follows test 0E: the school's answer, or your own decision after two weeks. | Built and tested against a fake Canvas only. No real token until you decide. |
+| 1 | May the app connect to the real Canvas? You said yes to testing 0A with your own token. | Built and tested against a fake Canvas first. It connects to the real one if 0A worked and the school has not said no. |
 | 2 | Pictures for the setup steps | Simple drawings. Real screenshots could show private data in a public repo. |
 | 3 | When a new course appears in Canvas | The app shows it and asks. It never follows one by itself. |
 | 4 | Largest file to download | 100 MB. Videos and audio are always linked, never downloaded. |

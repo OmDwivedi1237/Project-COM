@@ -38,8 +38,8 @@ Go from top to bottom. Each row only needs the ones above it. A large section ha
 
 Soonest first. Everything else has a safe default, listed under "Needs the user" at the top of each plan.
 
-- **Today, before anything else:** send the school the 0E message, since the answer can take two weeks. Save last semester's syllabi and slides before those courses close.
-- **00:** say if the old code may be removed, and if the GitHub repo stays public. iPhone or Android? Is the PC on most of the day? Find the slides of 10 lectures by hand, and write the answer lists. Install Ollama, ntfy and Tailscale (rename the PC first if its name contains yours). Make the 7-day Canvas token yourself, and only after the school answers or you decide. Read the five results and say go or stop.
+- **Now:** send the school the 0E message, since the answer can take two weeks. Make a 7-day Canvas token and run the Canvas test yourself: [Tasks 11 and 12](00-prove-the-risks.plan.md). Do it soon, because last semester's courses may close.
+- **00, after the Canvas test:** iPhone or Android? Is the PC on most of the day? Does the GitHub repo stay public? Find the slides of 10 lectures by hand, and write the answer lists. Install Ollama, ntfy and Tailscale (rename the PC first if its name contains yours). Read the five results and say go or stop.
 - **01a:** install Node 26. Turn on Windows device encryption. Choose a second backup folder, or none.
 - **01b:** decide if the app may use the real Canvas. Compare two courses with Canvas by hand.
 - **02a, 02b, 02c:** choose the AI model from the 0C results. Confirm term dates and breaks. Write down DormWay's mistakes, and all graded items of each course, to compare.
