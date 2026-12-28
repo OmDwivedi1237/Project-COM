@@ -6,7 +6,7 @@ To undo a whole entry, on a new branch from `develop`: `git revert -m 1 <merge c
 
 ## Section 1: Foundation and Canvas connection, 28 December 2026
 
-**Branch** `feat/01-canvas-connection`, tag `section-01`. The app itself: a window, a tray icon, its data, backups, access for the phone, and Canvas. It was built and tested against a made-up Canvas only. **The real one has never been asked**, and the installer was built but never run.
+**Branch** `feat/01-canvas-connection`, tag `section-01`, merge commit `984cc8e`. The app itself: a window, a tray icon, its data, backups, access for the phone, and Canvas. It was built and tested against a made-up Canvas only. **The real one has never been asked**, and the installer was built but never run.
 
 **What changed**
 
@@ -70,6 +70,13 @@ Nothing was deleted.
 - After "Delete everything" without the backups, a backup folder that was renamed by hand and can't be read stays, without a word.
 - One file at a time is downloaded. Section 2 has to know this when it reads many (02c).
 - For Section 11: a login that was renewed while the answer got lost was not tried.
+
+**Small points, also open**
+- Backup and restore: if `data` is a link to another folder, damaged data behind it isn't named. The reason of a failed restore is lost if the app is stopped again right after it. If the database couldn't be read at a restore, "Start with Windows" comes back on.
+- Settings: the fields can still be changed while it says "Deleting...". "Missing logins" doesn't name a token that belongs to another address, but the Canvas row does.
+- App: [Quit] can still let a job begin at the very last moment, which may be cut off. An empty folder `io.github.project-com.desktop` appears in `%LOCALAPPDATA%`. When a page changes, the old data can show for one frame.
+- Canvas: a course whose only linked file always fails is asked in full at every sync. A link to a folder with a preview isn't found as a file. Past midnight, a wrong expiry day empties the token field. After a clock that was ahead, one sync can come late. A chosen course that was never read counts in "Synced" up to a minute late. Two requests can overlap for a moment while a new token is checked. A login refused during a download shows everywhere only at the next sync.
+- Not tried: a long error message above "Save courses" on a narrow phone.
 
 **What a different result of Section 0 would change**
 - Other field names: `canvas/map_records.rs` and the made-up Canvas.
