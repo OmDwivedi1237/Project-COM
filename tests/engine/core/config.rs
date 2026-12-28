@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use engine::core::config::{Config, check_config};
+use engine::core::config::{Config, check_config, read_config};
 use engine::core::errors::Result;
 use support::make_test_app::TestFolder;
 
@@ -49,6 +49,12 @@ fn only_the_installed_app_with_its_own_data_may_start_with_windows() {
         let config = check(environment, is_development).unwrap();
         assert_eq!(config.is_installed, is_installed, "{environment:?}");
     }
+}
+
+#[test]
+fn a_program_without_its_uninstaller_beside_it_is_not_installed() {
+    // This test program, or a release build that was never installed.
+    assert!(!read_config(false).unwrap().is_installed);
 }
 
 #[test]

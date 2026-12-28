@@ -81,7 +81,6 @@ impl Network {
         Client::builder()
             .no_proxy()
             .redirect(redirect::Policy::none())
-            .referer(false)
             .dns_resolver(PublicOnly(self.clone()))
             .user_agent(concat!("study-app/", env!("CARGO_PKG_VERSION")))
             .build()

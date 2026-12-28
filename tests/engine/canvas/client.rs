@@ -182,6 +182,10 @@ async fn an_answer_that_is_not_from_canvas_is_offline_and_never_an_empty_list() 
         FakeAnswer::redirect("/login"),
         FakeAnswer::redirect("https://wifi.example/sign-in"),
         FakeAnswer::status(400, "{}"),
+        // Taken as the last page, they would make the rest of the list look removed.
+        FakeAnswer::json("[]").with("link", "</p2?q=\u{e9}>; rel=\"next\"".to_owned()),
+        FakeAnswer::json("[]").with("link", "</p2; rel=\"next\"".to_owned()),
+        FakeAnswer::json("[]").with("link", "/p2; rel=\"next\"".to_owned()),
     ] {
         let canvas = FakeServer::start().await;
         canvas.on("/login", [FakeAnswer::json("[]")]);

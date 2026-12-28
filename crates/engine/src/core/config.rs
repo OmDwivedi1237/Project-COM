@@ -13,12 +13,16 @@ pub struct Config {
     pub home: PathBuf,
     /// Where the phone listener answers.
     pub port: u16,
-    /// Not a development build, and no data folder of its own by `STUDY_HOME`. Only this one starts with Windows.
+    /// Put on the PC by the installer, and no data folder of its own by `STUDY_HOME`. Only this one starts with Windows.
     pub is_installed: bool,
 }
 
 pub fn read_config(is_development: bool) -> Result<Config> {
-    check_config(|name| std::env::var_os(name), is_development)
+    let mut config = check_config(|name| std::env::var_os(name), is_development)?;
+    // The installer puts it beside the program. A release build that was only built has none.
+    let uninstaller = std::env::current_exe()?.with_file_name("uninstall.exe");
+    config.is_installed &= uninstaller.is_file();
+    Ok(config)
 }
 
 pub fn check_config(

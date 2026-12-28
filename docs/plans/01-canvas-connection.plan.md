@@ -95,7 +95,7 @@ Checked 27 December 2026. The pages behind the decisions are linked in SHARED's 
 ### Chosen libraries
 | Library | For | Why this one |
 |---|---|---|
-| `tauri` 2, `tauri-build`, plugins `single-instance`, `autostart`, `opener` | Window, tray, installer, one copy, start with Windows, the student's browser | The owner's choice, and the official plugins |
+| `tauri` 2, `tauri-build`, plugins `single-instance`, `opener`; `windows-registry` for start with Windows | Window, tray, installer, one copy, start with Windows, the student's browser | The owner's choice, and the official plugins |
 | `axum`, `tower-http`, `tokio` | Routes, for window and phone | Can be called without a port. `tokio` is Tauri's runtime already. |
 | `rusqlite` with `bundled`; `serde_rusqlite` | Database; a row to a struct by column names | SQLite inside the program, full-text search included. The second one also turns [0 and 1 into `bool`](https://docs.rs/serde_rusqlite/latest/serde_rusqlite/). |
 | `serde`, `serde_json`, `ts-rs` with `jiff-impl` | Data in and out, types for the web side | One struct gives the check, the JSON and the TypeScript type |
@@ -461,7 +461,7 @@ at the next start, before the database is opened:
 #### 01a, Task 11: Installer, start with Windows, and the phone (S1-30, S1-33)
 - **ACTION**: Finish the installer settings, start with Windows, and the steps for the owner in `docs/results/01-results.md`.
 - **IMPLEMENT**: [A3](SHARED.md#a3-background-work): the autostart entry with `--hidden`, written again at every start of the installed app while the switch `start_with_windows` is on. Not in a development build, and not with `STUDY_HOME` set.
-- **IMPLEMENT**: the installer as in [A10](SHARED.md#a10-installer-versions-and-updates): current user, English, no question about data on update. Uninstalling leaves the data folder, and Settings says where it is.
+- **IMPLEMENT**: the installer as in [A10](SHARED.md#a10-installer-versions-and-updates): current user, English. A newer installer opened by hand asks whether to uninstall first, and its box about data means only the web view's folder: the owner picks "Do not uninstall". Uninstalling leaves the data folder, and Settings says where it is.
 - **GOTCHA**: Ollama also starts only after signing in, maybe after us. Section 2 must treat "AI not running yet" as normal.
 - **By the owner**, in this order, each with a line for the result:
   1. Run the `-setup.exe`. Note what Windows says.

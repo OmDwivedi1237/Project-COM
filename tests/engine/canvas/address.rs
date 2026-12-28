@@ -32,6 +32,8 @@ fn anything_that_is_no_public_school_address_is_refused_with_words() {
         "canvas.localhost",
         "canvas.localhost.",
         "school",
+        // Another origin than the one in Canvas's own addresses.
+        "school.instructure.com.",
         "127.0.0.1",
         "https://127.1",
         "https://0x7f000001",

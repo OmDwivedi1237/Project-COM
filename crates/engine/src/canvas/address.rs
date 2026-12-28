@@ -27,9 +27,11 @@ pub fn normalize_address(typed: &str, network: &Network) -> Result<String> {
     if url.scheme() != "https" {
         return Err(refuse("The address must start with https://."));
     }
-    let host = url.host_str().unwrap_or_default().trim_end_matches('.');
-    // `localhost` has no dot, and `app.localhost` is this PC too.
-    if read_ip(&url).is_some() || !host.contains('.') || host.ends_with(".localhost") {
+    let host = url.host_str().unwrap_or_default();
+    // `localhost` has no dot, and `app.localhost` is this PC too. With a dot at the end it is another origin than the one
+    // in Canvas's own addresses.
+    let is_school = host.contains('.') && !host.ends_with('.') && !host.ends_with(".localhost");
+    if read_ip(&url).is_some() || !is_school {
         return Err(refuse(&format!(
             "This is not the address of a school. {EXAMPLE}"
         )));

@@ -4,11 +4,13 @@ use std::time::Duration;
 
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue, LINK, RETRY_AFTER};
 use reqwest::{Response, Url};
-use rules::canvas::judge_answer::{Verdict, choose_wait_s, find_next_page, judge_answer};
+use rules::canvas::judge_answer::{
+    Verdict, choose_wait_s, find_next_page, is_whole_link, judge_answer,
+};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::sync::Mutex;
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 
 use super::login::CanvasLogin;
 use crate::core::errors::{AppError, ErrorCode, Result};
@@ -18,6 +20,8 @@ use crate::core::public_fetch::{
 
 const WHO_AM_I: &str = "/api/v1/users/self";
 const TIMEOUT: Duration = Duration::from_secs(30);
+/// For all pages of a list with all waits. The next sync tries again.
+const LONGEST_LIST: Duration = Duration::from_secs(15 * 60);
 const PAUSE_BEFORE_RETRY: Duration = Duration::from_secs(1);
 const MOST_RETRIES: usize = 2;
 /// Far more than a page of 100 items needs.
@@ -26,7 +30,8 @@ const LARGEST_ANSWER_BYTES: usize = 32 * 1024 * 1024;
 const MOST_PAGES: usize = 200;
 const MOST_REDIRECTS: usize = 5;
 
-/// One for each connection. It asks one thing at a time, and Canvas slows down no one who does that.
+/// One for each connection. It asks one thing at a time, and Canvas slows down no one who does that. Only the bytes of an
+/// opened file may still come in during the next question.
 pub struct CanvasClient {
     origin: Url,
     login: Arc<dyn CanvasLogin>,
@@ -81,6 +86,11 @@ impl CanvasClient {
 
     /// Every page of a list, or an error: a half-read one is never given back.
     pub async fn read_list<T: DeserializeOwned>(&self, path: &str) -> Result<CanvasList<T>> {
+        let list = timeout(LONGEST_LIST, self.read_pages(path)).await;
+        list.unwrap_or_else(|_| Err(unreadable("a list that takes too long")))
+    }
+
+    async fn read_pages<T: DeserializeOwned>(&self, path: &str) -> Result<CanvasList<T>> {
         let mut list = CanvasList {
             items: Vec::new(),
             skipped: 0,
@@ -106,7 +116,7 @@ impl CanvasClient {
                     }
                 }
             }
-            match find_next(&answer.headers) {
+            match find_next(&answer.headers)? {
                 None => return Ok(list),
                 Some(next) => url = self.make_url(&next)?,
             }
@@ -270,10 +280,16 @@ fn is_json(body: &[u8]) -> bool {
     serde_json::from_slice::<serde::de::IgnoredAny>(body).is_ok()
 }
 
-fn find_next(headers: &HeaderMap) -> Option<String> {
-    let links = headers.get_all(LINK).iter();
-    let mut links = links.filter_map(|link| link.to_str().ok());
-    links.find_map(find_next_page).map(str::to_owned)
+/// A header that can't be read is an error: taken as the last page, it would make the rest of the list look removed.
+fn find_next(headers: &HeaderMap) -> Result<Option<String>> {
+    for link in headers.get_all(LINK) {
+        let link = link.to_str().ok().filter(|link| is_whole_link(link));
+        let link = link.ok_or_else(|| unreadable("a next page that can't be read"))?;
+        if let Some(next) = find_next_page(link) {
+            return Ok(Some(next.to_owned()));
+        }
+    }
+    Ok(None)
 }
 
 /// Only a number gets into the log. Everything else in an item is text of the course.

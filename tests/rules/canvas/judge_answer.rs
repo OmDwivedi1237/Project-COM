@@ -1,4 +1,6 @@
-use rules::canvas::judge_answer::{Verdict, choose_wait_s, find_next_page, judge_answer};
+use rules::canvas::judge_answer::{
+    Verdict, choose_wait_s, find_next_page, is_whole_link, judge_answer,
+};
 
 #[test]
 fn every_status_has_one_meaning() {
@@ -63,5 +65,20 @@ fn the_next_page_is_found_wherever_it_stands() {
         "https://school.example/9; rel=\"next\"",
     ] {
         assert_eq!(find_next_page(link), None, "{link}");
+    }
+}
+
+#[test]
+fn a_broken_link_header_is_not_taken_for_the_last_page() {
+    for (link, is_whole) in [
+        ("", true),
+        ("<https://school.example/next>; rel=\"last\"", true),
+        (
+            "<https://school.example/1>; rel=\"first\", <https://school.example/9; rel=\"next\"",
+            false,
+        ),
+        ("https://school.example/9; rel=\"next\"", false),
+    ] {
+        assert_eq!(is_whole_link(link), is_whole, "{link}");
     }
 }

@@ -7,6 +7,7 @@ use engine::canvas::client::CanvasClient;
 use engine::canvas::login::{CanvasLogin, LoginKind};
 use engine::canvas::token_login::TokenLogin;
 use engine::core::errors::{AppError, ErrorCode, Result};
+use engine::core::public_fetch::Network;
 use engine::core::secret::Secret;
 use serde_json::{Value, json};
 use support::fake_canvas::server::{FakeAnswer, FakeServer, allow_only};
@@ -136,6 +137,32 @@ async fn a_login_that_can_be_renewed_gets_one_more_try() {
     canvas.on(ME, [FakeAnswer::json("{}")]);
     assert_eq!(read(&client).await.unwrap_err().code, ErrorCode::Blocked);
     assert_eq!(canvas.asked_addresses()[2..], [LIST, LIST, ME]);
+}
+
+/// Nothing ever comes back from it.
+struct StuckLogin;
+
+#[async_trait]
+impl CanvasLogin for StuckLogin {
+    fn kind(&self) -> LoginKind {
+        LoginKind::OfficialLogin
+    }
+
+    async fn get_access(&self) -> Result<Secret> {
+        std::future::pending().await
+    }
+
+    async fn renew_after_refusal(&self) -> Result<bool> {
+        Ok(false)
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_list_that_takes_too_long_ends_as_offline() {
+    let network = Network::closed();
+    let client = CanvasClient::new("https://school.example", Arc::new(StuckLogin), network);
+    let error = read(&client.unwrap()).await.unwrap_err();
+    assert_eq!(error.code, ErrorCode::Offline);
 }
 
 #[tokio::test]

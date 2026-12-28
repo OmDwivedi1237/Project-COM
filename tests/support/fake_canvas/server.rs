@@ -171,7 +171,7 @@ async fn answer(State(memory): State<Shared>, request: Request) -> Response {
     }
     let mut response = Response::builder().status(answer.status);
     for (name, value) in answer.headers {
-        response = response.header(name, value);
+        response = response.header(name, value.into_bytes());
     }
     response.body(Body::from(answer.body)).expect("an answer")
 }
