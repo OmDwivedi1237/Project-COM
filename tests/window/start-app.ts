@@ -5,16 +5,34 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type Browser, chromium, expect, type Page } from "@playwright/test";
 
-const PROGRAM = resolve("target/debug/study-app.exe");
-export const OWN_ADDRESS = "http://tauri.localhost/";
+type WindowState = Record<
+  "hasSizingEdge" | "hasMaximizeBox" | "hasMinimizeBox" | "isMinimized" | "isMaximized",
+  boolean
+> &
+  Record<"minWidth" | "minHeight", number>;
 
-export const makeHome = () => mkdtempSync(join(tmpdir(), "study-app-window-"));
+const PROGRAM = resolve("target/debug/study-app.exe");
+const OWN_ADDRESS = "http://tauri.localhost/";
+/** Where `/` leads to. */
+export const FIRST_SCREEN = `${OWN_ADDRESS}settings`;
+
+/** Refuses first, so that nothing is left behind. */
+export function makeHome() {
+  checkDesktop();
+  return mkdtempSync(join(tmpdir(), "study-app-window-"));
+}
+
+function checkDesktop() {
+  if (process.env.ON_HIDDEN_DESKTOP) return;
+  throw new Error("Use `npm run test:window`, so that no window opens on the screen of the person at this PC.");
+}
 
 /** Starts the development build with data and browser files in a temporary folder. */
-export const startApp = (...args: string[]) => startAppIn(makeHome(), ...args);
+export const startApp = (...args: string[]) => startAppIn(makeHome(), {}, ...args);
 
-/** The same with a folder that the test has filled. `stop` removes it. */
-export async function startAppIn(home: string, ...args: string[]) {
+/** The same with a folder that the test has filled, and more environment. `stop` removes the folder. */
+export async function startAppIn(home: string, moreEnv: NodeJS.ProcessEnv, ...args: string[]) {
+  checkDesktop();
   const port = await findFreePort();
   const phonePort = await findFreePort();
   const env = {
@@ -23,6 +41,7 @@ export async function startAppIn(home: string, ...args: string[]) {
     STUDY_PORT: String(phonePort), // never the one of an app that the student uses
     WEBVIEW2_USER_DATA_FOLDER: join(home, "webview"),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+    ...moreEnv,
   };
   const first = spawn(PROGRAM, args, { env, stdio: "ignore" });
   let browser: Browser | undefined;
@@ -42,7 +61,7 @@ export async function startAppIn(home: string, ...args: string[]) {
       }).toPass({ timeout: 30_000 });
       const page = browser?.contexts()[0]?.pages()[0];
       if (!page) throw new Error("the window has no page");
-      await page.waitForURL(OWN_ADDRESS);
+      await page.waitForURL(FIRST_SCREEN);
       return page;
     },
 
@@ -58,6 +77,13 @@ export async function startAppIn(home: string, ...args: string[]) {
 
     /** What the X of the window does. */
     closeWindow: () => askWindows(first, "-Close"),
+
+    /** What Windows lets a person do with the one window, and how it is now. */
+    describeWindow: (): WindowState => JSON.parse(askWindows(first, "-Describe").join("")),
+
+    /** Without the mouse. Windows doesn't hold the smallest size here, only while a person drags. */
+    resizeWindow: (width: number, height: number) =>
+      askWindows(first, "-Width", String(width), "-Height", String(height)),
 
     async stop() {
       await browser?.close(); // only the connection

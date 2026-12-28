@@ -215,11 +215,12 @@ record_activity(db, Activity { actor: Actor::User, area: "courses", kind: "cours
 // crates/engine/src/core/jobs.rs
 #[async_trait] pub trait Job: Send + Sync {
     fn name(&self) -> &'static str;
+    fn title(&self) -> &'static str;   // for the student: "The backup"
     fn is_due(&self, db: &OwnerDb, at: JobMoment) -> Result<bool>;   // { now, last_started_at, last_finished_at, has_woken_up, has_just_started }
     async fn run(&self, engine: &Engine, owner: &Id, now: Timestamp) -> Result<()>;   // with_db for each step, never across a wait
 }
 ```
-One ticker in the engine checks all jobs for each owner each minute. More than 3 minutes between two checks means that the PC slept, so `has_woken_up` is true. This needs no Windows code. A job never overlaps itself, each run is its own task, and a failure or panic is stored in `job_run` and shown, never swallowed. Five days off means one run, not five. `last_finished_at` is the last run that worked, `last_started_at` the last try. A job that failed is due again at the next check, so a job that could do harm by trying each minute looks at `last_started_at` and waits.
+One ticker in the engine checks all jobs for each owner each minute. More than 3 minutes between two checks means that the PC slept, so `has_woken_up` is true. This needs no Windows code. A job never overlaps itself, each run is its own task, and a failure or panic is stored in `job_run` and shown, never swallowed. Five days off means one run, not five. `last_finished_at` is the last run that worked, `last_started_at` the last try. A job that failed is due again at the next check, so a job that could do harm by trying each minute looks at `last_started_at` and waits. The message of a failed job is shown as it is, so it is whole sentences that say what broke and one way to fix it: "The backup didn't work. The folder is full. Free some space." An error without words of its own gets them from the job's `title`.
 
 #### PLATFORM
 ```rust
@@ -392,7 +393,7 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 #### 01a, Task 7: Routes, and private access from the phone (S1-33)
 - **ACTION**: Build `http.rs`, `caller.rs`, `phone_listener.rs`, `access_guard.rs` and the core's `routes.rs`.
 - **MIRROR**: SERVICE_AND_ROUTE_PATTERN
-- **IMPLEMENT**: one `Router` with, from outside to inside: catch a panic, log (method, route pattern, status, time; never the address with its values), body limit, `Caller`, `pc_only`, the route. 25 MB are set on routes named as uploads. An unknown address under `/api/` answers `not_found` in our error shape, and everything else is a web file from `read_asset`, with `index.html` for screens.
+- **IMPLEMENT**: one `Router` with, from outside to inside: catch a panic, the phone's guard, which also sets `Caller`, log (method, route pattern, status, time; never the address with its values), body limit, `pc_only`, the route. The guard stands before the log, so that refused visitors can't fill it: each reason is logged once. 25 MB are set on routes named as uploads. An unknown address under `/api/` answers `not_found` in our error shape, and everything else is a web file from `read_asset`, with `index.html` for screens.
 - **IMPLEMENT**: `phone_listener` runs only while the setting `phone_access` is on, on `127.0.0.1` only. Port in use: the status line says so, and the app goes on. It ends and starts without a restart of the app.
 - **The guard, before every request of the phone:**
 
@@ -415,6 +416,7 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 - **IMPLEMENT**: `show-time.ts` shows a moment in a given time zone, using `Intl`. It decides nothing. Exactly midnight reads "Mon Oct 5, 12:00 am (midnight tonight)", dated to the evening it ends, never as the next morning.
 - **IMPLEMENT**: the look, the parts and their class names come from `DESIGN.md` and the pages in `docs/design/`. The shell is the title bar and `.nav`, with only the screens that exist. The title bar brings its five window permissions ([A9](SHARED.md#a9-permissions-csp-and-what-the-web-side-may-do)). On the phone it is left out. The command box comes with quick add (Section 3). In any case there is a "skip to content" link, visible focus, real buttons and labels, nothing told by color alone, and use at 320 px width.
 - **IMPLEMENT**: an outside link is one component, `OutsideLink.tsx`: in the window it calls `/api/open`, on the phone it is a plain link with `rel="noopener noreferrer"`.
+- **IMPLEMENT**: one error boundary around everything. The window has no frame of its own, so without it an error while drawing would leave an empty window without a Close button. It shows the title bar, "This screen stopped working." and a button that loads the page again.
 - **GOTCHA**: the CSP blocks `style="..."` in HTML and styles that a script adds as text. React's `style` property is allowed, since it sets each value through the page's own script.
 - **VALIDATE**: Playwright opens Settings with the keyboard only, at phone and desktop width, as window and as phone (no `pc_only` part is shown). `show-time.ts` for 11:59 pm, midnight, a clock change and a PC in another time zone. `test:window`: the real window shows Settings, and an outside link opens nothing inside.
 

@@ -1,15 +1,18 @@
 //! The engine with fakes, on a free port of this PC, for Playwright: `test-app --as window|phone`.
 //! It needs `STUDY_HOME`, and its first line says where it answers.
 //! `POST /test/clock` with a moment as text moves the clock, and lets the jobs look at it as each minute does.
+//! `POST /test/visit` with `{ login, host }` lets somebody knock as a phone does.
 use std::error::Error;
 
+use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, header};
 use axum::middleware::{Next, from_fn};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use engine::app::{Engine, Parts, answer};
+use engine::core::access_guard::PhoneLogin;
 use engine::core::caller::Caller;
 use engine::core::config::read_config;
 use engine::core::errors::{AppError, Result};
@@ -51,6 +54,7 @@ async fn main() -> std::result::Result<(), Box<dyn Error>> {
     };
     let router = Router::new()
         .route("/test/clock", post(move_clock))
+        .route("/test/visit", post(knock_as_phone))
         .fallback(answer_as_engine)
         .with_state(app);
     let router = match caller {
@@ -77,6 +81,18 @@ fn read_caller(args: Vec<String>) -> std::result::Result<Caller, &'static str> {
 async fn move_clock(State(app): State<TestApp>, Json(now): Json<Timestamp>) -> Result<()> {
     app.clock.move_to(now);
     run_due_jobs(&app.engine).await
+}
+
+/// The answer is that of the guard.
+async fn knock_as_phone(State(app): State<TestApp>, Json(visitor): Json<PhoneLogin>) -> Response {
+    let request = Request::get("/")
+        .header(header::HOST, visitor.host)
+        .header("tailscale-user-login", visitor.login)
+        .body(Body::empty());
+    match request {
+        Ok(request) => answer(app.engine.router(Caller::Phone), request).await,
+        Err(error) => AppError::internal(error).into_response(),
+    }
 }
 
 /// Waits for them, so that a test sees what they did.

@@ -69,6 +69,7 @@
 [hidden] { display: none !important; }
 body {
   height: 100dvh;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); /* the camera of a phone held sideways */
   display: grid;
   grid-template: 40px minmax(0, 1fr) / 212px minmax(0, 1fr);
   background: var(--frame);
@@ -90,6 +91,7 @@ p { max-width: 70ch; text-wrap: pretty; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 .soft { color: var(--ink-soft); }
+.rows ~ p { margin-top: 8px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: absolute; top: 6px; left: 6px; z-index: 5; padding: 8px 14px; border-radius: var(--radius-control); background: var(--ink); color: var(--on-ink); }
 .skip:not(:focus) { transform: translateY(-200%); }
@@ -97,7 +99,9 @@ p { max-width: 70ch; text-wrap: pretty; }
 .phone-only { display: none !important; }
 
 /* Shell */
-.titlebar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding-left: 18px; color: var(--ink-soft); }
+.titlebar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding-left: 18px; background: var(--frame); color: var(--ink-soft); }
+body:not(:has(> .titlebar)) { grid-template-rows: minmax(0, 1fr); } /* a phone held sideways */
+body:not(:has(> .nav)) > main { grid-column: 1 / -1; } /* a screen that broke */
 .app-name { width: 114px; color: var(--ink); font-weight: 600; white-space: nowrap; }
 .command { flex: 0 1 440px; min-width: 0; overflow: hidden; white-space: nowrap; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--radius-control); background: var(--surface); font-size: var(--text-small); }
 .command:hover { border-color: var(--control-edge); }
@@ -185,8 +189,10 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 .rows > li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); }
 .rows > li:last-child { border-bottom: 0; }
 .rows > li > div:not(.actions) { flex: 1; min-width: 0; }
+.rows > li:has(> .actions) { flex-wrap: wrap; } /* two buttons go below the words when these get under 180px */
+.rows > li:has(> .actions) > div:not(.actions) { flex-basis: 180px; }
 .rows b { display: block; font-weight: 500; overflow-wrap: anywhere; }
-.rows small { display: flex; align-items: center; gap: 5px; color: var(--ink-soft); font-size: var(--text-small); }
+.rows small { display: flex; align-items: center; gap: 5px; color: var(--ink-soft); font-size: var(--text-small); overflow-wrap: anywhere; }
 .rows small .icon { width: 14px; height: 14px; }
 .rows .actions { margin: 0; }
 .quote { padding: 10px 12px; border-radius: var(--radius-control); background: var(--raised); font-size: var(--text-small); line-height: 1.45; }
@@ -254,6 +260,10 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
   .rows > li { min-height: 56px; }
   .page:has(> .split) { flex: 1 0 auto; min-height: 0; }
   .split { display: block; margin-top: 14px; border: 0; }
+}
+
+@media (pointer: coarse) {
+  .button, .input, .nav a { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

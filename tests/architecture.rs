@@ -2,6 +2,8 @@
 //! A rule is a function over the path and the text of one file, and gives back what is wrong.
 use std::path::Path;
 
+use serde_json::{Value, json};
+
 type Rule = fn(path: &str, text: &str) -> Vec<String>;
 
 const RULES: [Rule; 7] = [
@@ -100,6 +102,38 @@ fn git_takes_documents_from_the_fixtures_only_and_env_files_from_nowhere() {
         let path = format!("tests/fixtures/{made_up}");
         assert!(!is_ignored(&path), "{path}");
     }
+}
+
+fn read_json(path: &str) -> Value {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    serde_json::from_str(&std::fs::read_to_string(root.join(path)).unwrap()).unwrap()
+}
+
+/// A9 in SHARED.md: the one command, and what a title bar of our own needs.
+#[test]
+fn the_web_side_may_do_exactly_what_is_written_here() {
+    let files = std::fs::read_dir(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../src-tauri/capabilities"
+    ));
+    assert_eq!(files.unwrap().count(), 1);
+    let capability = read_json("src-tauri/capabilities/main.json");
+    assert_eq!(capability["windows"], json!(["main"]));
+    assert_eq!(capability["remote"], Value::Null);
+    let permissions = json!([
+        "allow-api",
+        "core:window:allow-start-dragging",
+        "core:window:allow-internal-toggle-maximize",
+        "core:window:allow-minimize",
+        "core:window:allow-toggle-maximize",
+        "core:window:allow-close",
+    ]);
+    assert_eq!(capability["permissions"], permissions);
+
+    let app = &read_json("src-tauri/tauri.conf.json")["app"];
+    assert_eq!(app["security"]["capabilities"], json!(["main"]));
+    assert_eq!(app["windows"][0]["decorations"], false);
+    assert_eq!(app["withGlobalTauri"], Value::Null);
 }
 
 fn keep_files_short(path: &str, text: &str) -> Vec<String> {

@@ -631,6 +631,9 @@ Filled in by each agent when it checks the plan before its own. Rows up to "Fina
 | 01a | 01a, Task 2 | `--no-dev-server` can't be built into `npm run tauri dev` | `npm run dev` |
 | SHARED, A2 | 01a, Task 3 | If an answer gets lost, Tauri sends the same call again by itself, so a change could happen twice | An id on every call that changes something. The second one is refused (01a, Task 7). |
 | 01a | Review of 01a, Task 6 | A job saw neither its last try nor the database. A failed backup or sync would have been tried again every minute, and the sync could not see its deadlines. | `is_due` gets the database and `last_started_at` |
+| 01a | Review of 01a, Task 7 | Every refused visitor wrote lines into the log, so anybody who knocks could fill it | The guard stands before the log, and each reason is logged once |
+| 01a | Review of 01a, Task 8 | The status line could not say which job failed, and an error while drawing left an empty window without a Close button | A job has a `title`, and its message is whole sentences that name the thing; one error boundary with the title bar |
+| SHARED, A9 | 01a, Task 8, tried in the real window | Open question: is our own title bar worse than a normal one? | It stays. Dragging, resizing by the edges, the smallest width, double-click and dragging out of the maximized state work like a normal window. Snapping with the mouse is still checked by the owner. |
 | 01a | Review of all plans | The newest `jiff` doesn't fit the newest `ts-rs` | Versions named, and proven in 01a, Task 2 |
 | 02b | Review of all plans | A question's `kind` was a fixed text, which can't be read back from the database (found while fixing) | `String` |
 | All | Review of all plans | Nothing said what a chat does while the look isn't approved | Rule 12 |

@@ -1,34 +1,39 @@
-import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import type { Health } from "./api-types/Health.ts";
+import type { Me } from "./api-types/Me.ts";
+import { AppShell } from "./core/AppShell.tsx";
 import { callApi } from "./core/call-api.ts";
+import { CallerContext, LIKELY_CALLER } from "./core/caller.ts";
+import { ErrorBoundary } from "./core/ErrorBoundary.tsx";
+import { useApi } from "./core/use-api.ts";
+import { Settings } from "./settings/Settings.tsx";
+import "./core/styles.css";
+import "./core/screens.css";
 
 // The tests of the real window call routes through this. The installer build leaves the line out.
 if (import.meta.env.MODE === "window-test") Object.assign(window, { callApi });
 
-function LastJob() {
-  const [lastJobAt, setLastJobAt] = useState<string | null>(null);
-  const [problem, setProblem] = useState("");
-
-  useEffect(() => {
-    readLastJob().then(setLastJobAt, (error: unknown) => setProblem(String(error)));
-  }, []);
-
-  if (problem) return <p role="alert">{problem}</p>;
-  return <p>Last job: {lastJobAt ? <time dateTime={lastJobAt}>{lastJobAt}</time> : "none yet"}</p>;
+function App() {
+  const me = useApi<Me>("/api/me");
+  const health = useApi<Health>("/api/health");
+  return (
+    <CallerContext value={me.data?.caller ?? LIKELY_CALLER}>
+      <AppShell health={health}>
+        <Routes>
+          <Route path="/settings" element={<Settings health={health} />} />
+          <Route path="*" element={<Navigate to="/settings" replace />} />
+        </Routes>
+      </AppShell>
+    </CallerContext>
+  );
 }
 
-async function readLastJob(): Promise<string | null> {
-  const answer = await callApi("/api/health");
-  const body = await answer.json();
-  if (!answer.ok) throw new Error(body.error.message);
-  return (body as Health).last_job_at;
-}
-
-const root = document.getElementById("root");
-if (!root) throw new Error("index.html has no #root");
-createRoot(root).render(
-  <main>
-    <LastJob />
-  </main>,
+// Into `body` itself, because it is the grid of the shell.
+createRoot(document.body).render(
+  <BrowserRouter>
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
+  </BrowserRouter>,
 );

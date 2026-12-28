@@ -11,6 +11,7 @@ use rules::ids::Id;
 use serde::Deserialize;
 use serde_json::json;
 use support::make_test_app::{RunningApp, TestApp, make_test_app_with};
+use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep};
 
 use super::log::ThreadLog;
@@ -64,6 +65,10 @@ impl Job for TestJob {
         self.name
     }
 
+    fn title(&self) -> &'static str {
+        "The made-up job"
+    }
+
     fn is_due(&self, db: &OwnerDb, at: JobMoment) -> Result<bool> {
         let behavior = *self.behavior.lock().unwrap();
         assert!(behavior != Behavior::PanicsWhenAsked, "on purpose");
@@ -84,7 +89,10 @@ impl Job for TestJob {
         let behavior = *self.behavior.lock().unwrap();
         match behavior {
             Behavior::Fails | Behavior::FailsAndPauses => {
-                let mut error = AppError::new(ErrorCode::Offline, "Made up. Try again.");
+                let mut error = AppError::new(
+                    ErrorCode::Offline,
+                    "The made-up copy didn't work. Try again.",
+                );
                 error.context.push(("step", "copy".into()));
                 return Err(error);
             }
@@ -106,6 +114,13 @@ async fn make_app(jobs: &[&Arc<TestJob>]) -> RunningApp {
         parts.jobs = jobs.iter().map(|job| Arc::clone(job) as _).collect();
     })
     .await
+}
+
+/// A job that goes on holds the database open, and then the folder of the test can't be removed.
+async fn end_all(jobs: Vec<JoinHandle<()>>) {
+    for job in jobs {
+        job.await.unwrap();
+    }
 }
 
 #[derive(Debug, PartialEq, Deserialize)]
@@ -172,11 +187,16 @@ async fn a_job_that_fails_or_panics_is_stored_and_the_others_still_run() {
     let app = make_app(&[&fails, &panics, &panics_early, &fails_early, &works]).await;
     app.run_due_jobs().await;
 
-    let general = "Something went wrong in the app. Try again.";
+    // An error without words of its own still says which job it was.
+    let general = "The made-up job didn't work. Something went wrong in the app. If this stays here, quit the app and open it again.";
     assert_eq!(
         list_runs(&app).await,
         [
-            make_run("a_fails", None, Some("Made up. Try again.")),
+            make_run(
+                "a_fails",
+                None,
+                Some("The made-up copy didn't work. Try again.")
+            ),
             make_run("b_panics", None, Some(general)),
             make_run_without_start("c_panics_when_asked", general),
             make_run_without_start("d_fails_when_asked", general),
@@ -224,7 +244,10 @@ async fn a_problem_keeps_the_moment_of_the_last_good_run() {
     let run = list_runs(&app).await.remove(0);
     assert_eq!(run.last_started_at.as_deref(), Some("2026-10-07T12:00:00Z"));
     assert_eq!(run.last_finished_at.as_deref(), Some(START));
-    assert_eq!(run.last_error.as_deref(), Some("Made up. Try again."));
+    assert_eq!(
+        run.last_error.as_deref(),
+        Some("The made-up copy didn't work. Try again.")
+    );
 }
 
 #[tokio::test]
@@ -308,6 +331,7 @@ async fn the_ticker_checks_each_minute_and_survives_a_panic() {
     assert!(!ticker.is_finished());
     assert_eq!(job.count_starts(), 6);
     ticker.abort();
+    let _ = ticker.await; // so that it lets go of the database
 }
 
 #[tokio::test(start_paused = true)]
@@ -324,7 +348,7 @@ async fn quitting_waits_for_a_running_job_but_never_longer_than_five_seconds() {
         app.engine.finish_jobs().await;
         assert_eq!(asked_at.elapsed().as_secs(), waits_seconds);
         assert_eq!(job.count_ends(), ended);
-        drop(running);
+        end_all(running).await;
     }
 }
 
@@ -333,16 +357,18 @@ async fn no_job_starts_while_the_app_is_quitting() {
     let slow = TestJob::new("slow", Behavior::Takes(Duration::from_secs(4)));
     let late = TestJob::new("late", Behavior::Fails);
     let app = make_app(&[&slow, &late]).await;
-    let _first = app.engine.check_jobs().await.unwrap();
+    let first = app.engine.check_jobs().await.unwrap();
     while late.count_starts() == 0 || slow.count_starts() == 0 {
         tokio::task::yield_now().await;
     }
     let engine = app.engine.clone();
     let quitting = tokio::spawn(async move { engine.finish_jobs().await });
     sleep(Duration::from_secs(1)).await;
-    let _second = app.engine.check_jobs().await.unwrap();
+    let second = app.engine.check_jobs().await.unwrap();
     sleep(Duration::from_secs(1)).await;
     assert_eq!(late.count_starts(), 1);
     quitting.await.unwrap();
     assert_eq!(slow.count_ends(), 1);
+    end_all(first).await;
+    end_all(second).await;
 }

@@ -104,6 +104,26 @@ async fn nothing_but_an_https_address_is_opened() {
 }
 
 #[tokio::test]
+async fn a_web_address_may_have_2000_bytes_but_not_one_more() {
+    let app = make_test_app(TestApp::default()).await;
+    let start = "https://example.com/";
+    let longest = format!("{start}{}", "a".repeat(2000 - start.len()));
+    let answer = open(&app, json!({ "url": format!("{longest}a") })).await;
+    assert_eq!(answer.status, StatusCode::BAD_REQUEST);
+    assert_eq!(answer.json()["error"]["code"], "bad_request");
+    assert!(
+        answer.problem().contains("too long"),
+        "{}",
+        answer.problem()
+    );
+    assert_eq!(app.asked.list(), [""; 0]);
+
+    let answer = open(&app, json!({ "url": longest })).await;
+    assert_eq!(answer.status, StatusCode::OK);
+    assert_eq!(app.asked.list(), [format!("open_url {longest}")]);
+}
+
+#[tokio::test]
 async fn the_folders_of_backups_and_exports_open_by_name_once_they_are_there() {
     let app = make_test_app(TestApp::default()).await;
     for name in ["backups", "exports"] {

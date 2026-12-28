@@ -1,13 +1,13 @@
 //! Answers the phone, only while phone access is on. It listens on this PC alone, and Tailscale Serve brings the
 //! requests of the phone here.
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde::Serialize;
 use tokio::net::TcpListener;
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 use tokio::task::JoinHandle;
 use ts_rs::TS;
 
@@ -28,6 +28,8 @@ pub struct PhoneAccess {
     /// Held while it is switched, so that two switches come one after the other.
     running: tokio::sync::Mutex<Option<RunningListener>>,
     memory: Mutex<Memory>,
+    /// Says that somebody lost access. It ends every request that the guard let in before.
+    access_change: watch::Sender<()>,
 }
 
 struct RunningListener {
@@ -38,10 +40,14 @@ struct RunningListener {
 #[derive(Default)]
 struct Memory {
     address: Option<SocketAddr>,
+    /// Switched off, even if the setting still says that it is on because that could not be saved.
+    is_closed: bool,
     /// The words for the student.
     problem: Option<String>,
     /// Who was refused and could be allowed, the newest last. Gone after a restart: whoever comes again is asked for again.
     waiting: VecDeque<PhoneLogin>,
+    /// The reasons of the guard that are in the log already.
+    logged_reasons: BTreeSet<&'static str>,
 }
 
 /// The part of Settings about the phone.
@@ -60,6 +66,7 @@ impl PhoneAccess {
             port,
             running: tokio::sync::Mutex::default(),
             memory: Mutex::default(),
+            access_change: watch::Sender::default(),
         }
     }
 
@@ -71,18 +78,33 @@ impl PhoneAccess {
         self.memory().problem.clone()
     }
 
+    /// To be asked after `watch_access`, so that no switch falls between the two.
+    pub fn is_closed(&self) -> bool {
+        self.memory().is_closed
+    }
+
+    pub fn watch_access(&self) -> watch::Receiver<()> {
+        self.access_change.subscribe()
+    }
+
+    pub fn is_new_reason(&self, reason: &'static str) -> bool {
+        self.memory().logged_reasons.insert(reason)
+    }
+
+    /// One place for each login, with the address that it used last.
     pub fn remember(&self, visitor: PhoneLogin) {
         let waiting = &mut self.memory().waiting;
         if waiting.contains(&visitor) {
             return;
         }
+        waiting.retain(|other| other.login != visitor.login);
         if waiting.len() == MOST_WAITING {
             waiting.pop_front();
         }
         waiting.push_back(visitor);
     }
 
-    pub fn forget(&self, visitor: &PhoneLogin) {
+    fn forget(&self, visitor: &PhoneLogin) {
         self.memory().waiting.retain(|other| other != visitor);
     }
 
@@ -96,7 +118,10 @@ impl Engine {
     pub async fn start_phone_access(&self) {
         let mut running = self.phone.running.lock().await;
         match self.read_phone_state().await {
-            Ok(state) if state.is_on && running.is_none() => *running = self.listen().await,
+            // Closed already means that the student was faster, and that it could not be saved.
+            Ok(state) if state.is_on && !self.phone.is_closed() && running.is_none() => {
+                *running = self.listen().await;
+            }
             Ok(_) => {}
             Err(error) => {
                 tracing::error!(code = ?error.code, cause = error.describe_cause(), "phone access was not read");
@@ -107,16 +132,27 @@ impl Engine {
     pub async fn switch_phone_access(&self, is_on: bool) -> Result<()> {
         let mut running = self.phone.running.lock().await;
         let owner = self.owner_of(&Caller::Phone);
-        // First, because from then on the guard refuses everybody.
-        self.with_db(&owner, move |db| save_setting(db, &PHONE_ACCESS, &is_on))
-            .await?;
+        let saved = self
+            .with_db(&owner, move |db| save_setting(db, &PHONE_ACCESS, &is_on))
+            .await;
         if is_on {
+            saved?;
             if running.is_none() {
                 *running = self.listen().await;
             }
             return Ok(());
         }
-        *self.phone.memory() = Memory::default();
+        // Closed in any case, also if it could not be saved.
+        let problem = saved.is_err().then(|| {
+            "Phone access is closed for now, but the app couldn't save that. Turn it off again in Settings."
+                .to_owned()
+        });
+        *self.phone.memory() = Memory {
+            is_closed: true,
+            problem,
+            ..Memory::default()
+        };
+        self.phone.access_change.send_replace(());
         if let Some(listener) = running.take() {
             // An error only means that it has already ended.
             let _ = listener.stop.send(());
@@ -129,7 +165,7 @@ impl Engine {
                 );
             }
         }
-        Ok(())
+        saved
     }
 
     /// A port in use is told in the status line, and the app goes on.
@@ -148,6 +184,13 @@ impl Engine {
                 return None;
             }
         };
+        // Before the first answer, or the guard would still refuse it.
+        {
+            let mut memory = self.phone.memory();
+            memory.address = Some(address);
+            memory.problem = None;
+            memory.is_closed = false;
+        }
         let (stop, stopped) = oneshot::channel();
         let server = axum::serve(listener, self.router(Caller::Phone))
             .with_graceful_shutdown(async { drop(stopped.await) });
@@ -156,9 +199,6 @@ impl Engine {
                 tracing::error!(cause = %error, "the phone listener ended");
             }
         });
-        let mut memory = self.phone.memory();
-        memory.address = Some(address);
-        memory.problem = None;
         Some(RunningListener { stop, task })
     }
 
@@ -177,6 +217,27 @@ impl Engine {
         })
         .await?;
         self.phone.forget(&visitor);
+        // The one that was allowed before is out.
+        self.phone.access_change.send_replace(());
+        Ok(())
+    }
+
+    /// Whoever waits goes off the list, and whoever was allowed loses access.
+    pub async fn refuse_phone(&self, visitor: PhoneLogin) -> Result<()> {
+        self.phone.forget(&visitor);
+        let owner = self.owner_of(&Caller::Phone);
+        let take_back = move |db: &OwnerDb| {
+            db.transaction(|| {
+                let is_approved = read_setting(db, &APPROVED_PHONE)?.as_ref() == Some(&visitor);
+                if is_approved {
+                    save_setting(db, &APPROVED_PHONE, &None)?;
+                }
+                Ok(is_approved)
+            })
+        };
+        if self.with_db(&owner, take_back).await? {
+            self.phone.access_change.send_replace(());
+        }
         Ok(())
     }
 

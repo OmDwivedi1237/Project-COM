@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 use support::make_test_app::{Answer, RunningApp, TestApp, make_test_app};
 use support::phone::{HOST, LOGIN, ORIGIN, approve_phone, from_phone};
 
+use super::log::ThreadLog;
+
 async fn make_app() -> RunningApp {
     let app = make_test_app(TestApp::default()).await;
     approve_phone(&app.engine).await.unwrap();
@@ -57,6 +59,76 @@ async fn the_approved_phone_gets_in_and_can_change_something() {
     let with_charset = Some("application/json; charset=utf-8");
     let answer = send(&app, with(change(), "content-type", with_charset)).await;
     assert_eq!(answer.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn the_approved_phone_may_ask_for_the_head_of_an_answer_only() {
+    let app = make_app().await;
+    let head = from_phone("HEAD", "/api/me").body(Body::empty()).unwrap();
+    let answer = send(&app, head).await;
+    assert_eq!(answer.status, StatusCode::OK);
+    assert_eq!(answer.content_type, "application/json");
+    assert!(answer.body.is_empty());
+}
+
+#[tokio::test]
+async fn a_refused_page_is_plain_words_and_a_refused_route_is_json() {
+    let app = make_app().await;
+    let page = || from_phone("GET", "/settings").body(Body::empty()).unwrap();
+    for (name, value, words) in [
+        ("tailscale-user-login", "alex@example.com", "press Allow"),
+        ("tailscale-funnel-request", "?1", "The app refused this"),
+    ] {
+        let answer = send(&app, with(page(), name, Some(value))).await;
+        assert_eq!(answer.status, StatusCode::FORBIDDEN);
+        assert_eq!(answer.content_type, "text/plain; charset=utf-8");
+        let text = String::from_utf8(answer.body).unwrap();
+        assert!(text.contains(words) && !text.contains('{'), "{text}");
+
+        let answer = send(&app, with(visit(), name, Some(value))).await;
+        assert_eq!(answer.content_type, "application/json");
+        assert!(answer.problem().contains(words));
+    }
+}
+
+#[tokio::test]
+async fn refused_visitors_can_not_fill_the_log() {
+    let app = make_app().await;
+    let log = ThreadLog::start();
+    for _ in 0..20 {
+        assert_refused(&send(&app, with(visit(), "host", None)).await, "no host");
+        let stranger = with(visit(), "tailscale-user-login", Some("alex@example.com"));
+        assert_refused(&send(&app, stranger).await, "a stranger");
+        // Also not by what is checked before a route.
+        let large = with(change(), "origin", Some("https://example.com"));
+        let large = large.map(|_| Body::from(vec![b' '; 1024 * 1024 + 1]));
+        assert_refused(&send(&app, large).await, "a large body of a stranger");
+    }
+    let text = log.read();
+    let lines: Vec<Value> = text
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(lines.len(), 3, "{text}");
+    for line in lines {
+        assert_eq!(line["level"], "WARN", "{line}");
+        assert!(line["reason"].is_string(), "{line}");
+    }
+    assert!(!text.contains("example.com"));
+}
+
+#[tokio::test]
+async fn a_made_up_method_is_not_written_to_the_log() {
+    let app = make_app().await;
+    let log = ThreadLog::start();
+    for method in ["PRIVATE-WORDS", "PUT"] {
+        let request = from_phone(method, "/api/me").body(Body::empty()).unwrap();
+        send(&app, request).await;
+    }
+    let text = log.read();
+    assert!(!text.contains("PRIVATE"), "{text}");
+    assert!(text.contains(r#""method":"other""#), "{text}");
+    assert!(text.contains(r#""method":"PUT""#), "{text}");
 }
 
 #[tokio::test]

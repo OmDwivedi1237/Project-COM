@@ -33,6 +33,10 @@ impl Job for TestBeat {
         "test_beat"
     }
 
+    fn title(&self) -> &'static str {
+        "The made-up job"
+    }
+
     fn is_due(&self, _db: &OwnerDb, _at: JobMoment) -> Result<bool> {
         Ok(true)
     }

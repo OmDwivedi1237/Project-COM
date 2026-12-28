@@ -1,0 +1,56 @@
+import type { Health } from "../api-types/Health.ts";
+import type { Settings as SettingsData } from "../api-types/Settings.ts";
+import { useCaller } from "../core/caller.ts";
+import { ReadProblem } from "../core/Problem.tsx";
+import { type Loaded, useApi } from "../core/use-api.ts";
+import { PhoneSettings } from "./PhoneSettings.tsx";
+
+export function Settings({ health }: { health: Loaded<Health> }) {
+  const isWindow = useCaller() === "window";
+  const settings = useApi<SettingsData>("/api/settings");
+  return (
+    <>
+      {/* If the whole app doesn't answer, the status line says it. */}
+      {settings.error && !health.error && (
+        <ReadProblem loaded={settings} role="alert">
+          Your settings can't be read.
+        </ReadProblem>
+      )}
+      <div className="page">
+        <title>Settings - Project COM</title>
+        <header className="page-head">
+          <div>
+            <h1>Settings</h1>
+            <p>{isWindow ? "Changes are saved at once." : "Phone access can only be changed in the app on your PC."}</p>
+          </div>
+        </header>
+        <div className="column">
+          {health.data && <ThisPc title={isWindow ? "This PC" : "Your PC"} version={health.data.version} />}
+          {settings.data?.phone && <PhoneSettings phone={settings.data.phone} />}
+          {settings.loading && (
+            <div role="status" aria-label="Loading your settings">
+              <div className="waiting" />
+              <div className="waiting" />
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ThisPc({ title, version }: { title: string; version: string }) {
+  return (
+    <section aria-labelledby="this-pc-title">
+      <h2 id="this-pc-title">{title}</h2>
+      <ul className="rows">
+        <li>
+          <div>
+            <b>Project COM</b>
+            <small>Version {version}</small>
+          </div>
+        </li>
+      </ul>
+    </section>
+  );
+}

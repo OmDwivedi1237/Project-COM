@@ -10,7 +10,7 @@
     "test": "cargo test --workspace",
     "build": "vite build && cargo build --workspace",
     "test:e2e": "vite build && cargo build -p tests --bin test-app && playwright test --project e2e",
-    "test:window": "vite build --mode window-test && cargo build -p study-app --features test-routes && playwright test --project window",
+    "test:window": "vite build --mode window-test && cargo build -p study-app --features test-routes && powershell -NoProfile -ExecutionPolicy Bypass -File tests/window/hidden-desktop.ps1 \"node node_modules/@playwright/test/cli.js test --project window\"",
     "audit": ".tools\\cargo-deny.exe check && npm audit --omit=dev",
     "setup": "node scripts/setup.mjs",
     "dev": "tauri dev --no-dev-server",
@@ -19,7 +19,8 @@
   "dependencies": {
     "@tauri-apps/api": "2.13.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-router": "7.18.8"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

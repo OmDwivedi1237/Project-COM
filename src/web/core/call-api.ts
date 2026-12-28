@@ -31,3 +31,47 @@ export async function callApi(path: string, init?: RequestInit): Promise<Respons
     headers: head.content_type ? { "Content-Type": head.content_type } : {},
   });
 }
+
+const LONGEST_READ_MS = 15_000;
+const NO_ANSWER = isTauri()
+  ? "The app isn't answering. Choose Quit at its icon beside the clock, then open it again."
+  : "Your PC isn't answering. Check that it is on, awake and online.";
+
+/** Reads what a route gives. The message of an error is for the student. */
+export async function readApi<T>(path: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const isTooLate = new Promise<never>((_, fail) => {
+    timer = setTimeout(() => fail(new Error(NO_ANSWER)), LONGEST_READ_MS);
+  });
+  try {
+    return await Promise.race([ask(path).then(readJson<T>), isTooLate]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Something between the phone and the app may answer with a page of its own. */
+const readJson = <T>(answer: Response): Promise<T> =>
+  answer.json().catch((cause: unknown) => {
+    throw new Error(NO_ANSWER, { cause });
+  });
+
+/** Changes something, without a limit in time: nobody could say then whether it happened. */
+export async function changeApi(path: string, body: object): Promise<void> {
+  await ask(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
+async function ask(path: string, init?: RequestInit): Promise<Response> {
+  let answer: Response;
+  try {
+    answer = await callApi(path, init);
+  } catch (cause) {
+    throw new Error(NO_ANSWER, { cause });
+  }
+  if (answer.ok) return answer;
+  // Not our error shape if something between the phone and the app answered, such as Tailscale.
+  const body: { error?: { message?: string } } | null = await answer.json().catch(() => null);
+  throw new Error(body?.error?.message ?? NO_ANSWER);
+}
+
+export const explain = (error: unknown) => (error instanceof Error ? error.message : String(error));

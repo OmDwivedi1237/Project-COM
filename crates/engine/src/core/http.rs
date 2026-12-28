@@ -37,14 +37,15 @@ pub fn build_router(engine: Engine, routes: Router<Engine>, caller: Caller) -> R
     let router = routes
         .method_not_allowed_fallback(refuse_unknown_address)
         .fallback(send_web_file);
+    let router = router
+        .layer(from_fn(limit_body))
+        .layer(from_fn(log_request));
+    // Before the log of requests, so that strangers can't fill it.
     let router = match caller {
         Caller::Window => router.layer(Extension(caller)),
         Caller::Phone => router.layer(from_fn_with_state(engine.clone(), guard_phone)),
     };
-    let router = router
-        .layer(from_fn(limit_body))
-        .layer(from_fn(log_request))
-        .layer(CatchPanicLayer::custom(answer_panic));
+    let router = router.layer(CatchPanicLayer::custom(answer_panic));
     let router = match caller {
         Caller::Window => router,
         Caller::Phone => router.layer(from_fn(add_phone_headers)),
@@ -84,13 +85,28 @@ async fn log_request(request: Request, next: Next) -> Response {
     let route = request.extensions().get::<MatchedPath>().cloned();
     let response = next.run(request).await;
     tracing::info!(
-        method = method.as_str(),
+        method = name_method(&method),
         route = route.as_ref().map_or("none", MatchedPath::as_str),
         status = response.status().as_u16(),
         ms = started.elapsed().as_millis() as u64,
         "request"
     );
     response
+}
+
+/// A caller can make up a method, and write into the log by that.
+fn name_method(method: &Method) -> &str {
+    let is_known = matches!(
+        *method,
+        Method::GET
+            | Method::HEAD
+            | Method::POST
+            | Method::PUT
+            | Method::PATCH
+            | Method::DELETE
+            | Method::OPTIONS
+    );
+    if is_known { method.as_str() } else { "other" }
 }
 
 pub(super) fn is_upload(request: &Request) -> bool {

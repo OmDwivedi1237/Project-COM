@@ -1,15 +1,33 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use tauri::{AppHandle, Manager, WebviewWindowBuilder};
+
+use crate::stop::{show_message, stop_with_message};
 
 const LABEL: &str = "main";
 const OWN_ADDRESS: &str = "http://tauri.localhost/";
+
+/// Whether there ever was a window, or a message that there can't be one.
+static HAS_ANSWERED: AtomicBool = AtomicBool::new(false);
 
 /// The one way to the window: at the start, from the tray and at a second start.
 /// As a task, because building a window inside an event handler deadlocks on Windows.
 pub fn open_window(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        if let Err(error) = show_or_build(&app) {
+        let result = show_or_build(&app);
+        let is_first = !HAS_ANSWERED.swap(true, Ordering::Relaxed);
+        if let Err(error) = result {
             tracing::error!(cause = %error, "the window did not open");
+            let product_name = app.package_info().name.clone();
+            if is_first {
+                let reason = format!("Windows didn't open its window: {error}");
+                stop_with_message(&product_name, &reason);
+            }
+            let words = "The app still runs, but Windows didn't open its window. Choose Open at its icon beside the clock to try again.";
+            let words = format!("{words}\n\n{error}");
+            // It waits for the student, and the rest of the app doesn't wait with it.
+            tauri::async_runtime::spawn_blocking(move || show_message(&product_name, &words));
         }
     });
 }

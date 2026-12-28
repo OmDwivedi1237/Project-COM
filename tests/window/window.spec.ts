@@ -1,10 +1,10 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import type { callApi as CallApi } from "../../src/web/core/call-api.ts";
 import development from "../../src-tauri/tauri.dev.conf.json" with { type: "json" };
-import { type App, makeHome, OWN_ADDRESS, startApp, startAppIn } from "./start-app.ts";
+import { type App, FIRST_SCREEN, makeHome, startApp, startAppIn } from "./start-app.ts";
 
 declare global {
   interface Window {
@@ -35,6 +35,10 @@ function askAsPhone(path: string): Promise<{ status?: number; type?: string; bod
   });
 }
 
+/** When a job last ended, as the engine read it from the database. */
+const readLastJob = (page: Page): Promise<string> =>
+  page.evaluate(async () => (await (await window.callApi("/api/health")).json()).last_job_at);
+
 test.afterEach(() => app.stop());
 
 test.describe("the open window", () => {
@@ -45,9 +49,15 @@ test.describe("the open window", () => {
     page = await app.findPage();
   });
 
-  test("shows a value that Rust read from the database", async () => {
-    await expect(page.locator("time")).toHaveText(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
-    expect(page.url()).toBe(OWN_ADDRESS);
+  test("shows Settings with what the engine says, also after the page was loaded again", async () => {
+    for (let count = 0; count < 2; count++) {
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+      await expect(page.getByText(/^Version \d+\.\d+\.\d+$/)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Turn on" })).toBeVisible();
+      await page.reload();
+    }
+    expect(await readLastJob(page)).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+    expect(page.url()).toBe(FIRST_SCREEN);
     expect(app.findWindows()).toEqual([TITLE]);
   });
 
@@ -233,15 +243,15 @@ test.describe("the open window", () => {
     await page.evaluate((href) => location.assign(href), outside);
     await page.waitForTimeout(1500);
 
-    expect(page.url()).toBe(OWN_ADDRESS);
+    expect(page.url()).toBe(FIRST_SCREEN);
     expect(page.context().pages()).toHaveLength(1);
-    await expect(page.locator("time")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 });
 
 test("the app goes on without its window, and a second start opens it again", async () => {
   app = await startApp();
-  await (await app.findPage()).locator("time").waitFor();
+  await app.findPage();
 
   const closed_at = Date.now();
   expect(app.closeWindow()).toEqual([TITLE]);
@@ -253,9 +263,9 @@ test("the app goes on without its window, and a second start opens it again", as
   const opened_at = Date.now();
   await app.startAgain();
   await expect.poll(app.findWindows).toEqual([TITLE]);
-  const last_job_at = await (await app.findPage()).locator("time").textContent();
-  expect(Date.parse(last_job_at ?? "")).toBeGreaterThan(closed_at);
-  expect(Date.parse(last_job_at ?? "")).toBeLessThan(opened_at);
+  const last_job_at = Date.parse(await readLastJob(await app.findPage()));
+  expect(last_job_at).toBeGreaterThan(closed_at);
+  expect(last_job_at).toBeLessThan(opened_at);
 });
 
 test("started with --hidden there is no window, and the tray's Open and Quit do what they say", async () => {
@@ -266,7 +276,7 @@ test("started with --hidden there is no window, and the tray's Open and Quit do 
 
   // Nobody can click the tray in a test, so a second start hands the same names to the tray's handler.
   await app.startAgain("--test-tray=open");
-  await expect((await app.findPage()).locator("time")).toBeVisible();
+  await expect((await app.findPage()).getByRole("heading", { level: 1 })).toBeVisible();
   expect(app.closeWindow()).toEqual([TITLE]);
   await expect.poll(app.findWindows).toEqual([]);
 
@@ -277,7 +287,7 @@ test("started with --hidden there is no window, and the tray's Open and Quit do 
 test("an app that can't start says why in a message box, and ends with it", async () => {
   const home = makeHome();
   writeFileSync(join(home, "data"), "a file where the folder should be");
-  app = await startAppIn(home);
+  app = await startAppIn(home, {});
   await expect.poll(app.findWindows, { timeout: 20_000 }).toEqual([TITLE]);
 
   // The box is still the only window after a second start.
@@ -289,3 +299,53 @@ test("an app that can't start says why in a message box, and ends with it", asyn
   app.closeWindow(); // the X of a box that only has an OK means OK
   await expect.poll(app.isRunning, { timeout: 10_000 }).toBe(false);
 });
+
+test("an app whose window can't be built says why in one message box, and ends with it", async () => {
+  const home = makeHome();
+  app = await startAppIn(home, { WEBVIEW2_BROWSER_EXECUTABLE_FOLDER: join(home, "no-browser-here") });
+  const waitForFailures = (count: number) =>
+    expect(() => expect(app.readLog().match(/the window did not open/g)).toHaveLength(count)).toPass({
+      timeout: 45_000,
+    });
+  await waitForFailures(1);
+  await app.startAgain();
+  await waitForFailures(2);
+  await expect.poll(app.findWindows).toEqual([TITLE]);
+
+  app.closeWindow();
+  await expect.poll(app.isRunning, { timeout: 10_000 }).toBe(false);
+});
+
+test("a later window that can't be built is told too, and the app goes on", async () => {
+  const home = makeHome();
+  // A link to the installed browser, so that it can go missing while the app runs.
+  const browserLink = join(home, "browser");
+  const linkBrowser = () => symlinkSync(findInstalledBrowser(), browserLink, "junction");
+  linkBrowser();
+  app = await startAppIn(home, { WEBVIEW2_BROWSER_EXECUTABLE_FOLDER: browserLink });
+  await app.findPage();
+  app.closeWindow();
+  await expect.poll(app.findWindows).toEqual([]);
+  unlinkSync(browserLink); // only the link
+
+  await app.startAgain();
+  // The log first: the window itself, with the same title, is there for a moment before its page fails.
+  await expect.poll(app.readLog, { timeout: 20_000 }).toContain("the window did not open");
+  await expect.poll(app.findWindows).toEqual([TITLE]);
+  app.closeWindow();
+  await expect.poll(app.findWindows).toEqual([]);
+  expect(app.isRunning()).toBe(true);
+
+  linkBrowser();
+  await app.startAgain();
+  await expect((await app.findPage()).getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+/** WebView2 is part of Windows 11 and keeps each version in a folder of its own. */
+function findInstalledBrowser() {
+  const folder = "C:/Program Files (x86)/Microsoft/EdgeWebView/Application";
+  const versions = readdirSync(folder).filter((name) => /^\d+(\.\d+){3}$/.test(name));
+  const version = versions.sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1);
+  if (!version) throw new Error(`no WebView2 in ${folder}`);
+  return join(folder, version);
+}

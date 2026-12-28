@@ -13,7 +13,7 @@ use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
 use ts_rs::TS;
 
-use super::errors::{AppError, Result};
+use super::errors::{AppError, GENERAL_WORDS, Result};
 use super::owner_db::OwnerDb;
 use crate::app::Engine;
 
@@ -27,9 +27,13 @@ const LONGEST_WAIT_AT_QUIT: Duration = Duration::from_secs(5);
 pub trait Job: Send + Sync {
     fn name(&self) -> &'static str;
 
+    /// What the student calls it, as a sentence begins: "The backup".
+    fn title(&self) -> &'static str;
+
     /// Asked each minute, but not while the job still runs. An error is stored like a run that failed.
     fn is_due(&self, db: &OwnerDb, at: JobMoment) -> Result<bool>;
 
+    /// The message of an error is shown as it is: whole sentences that say what broke and one way to fix it.
     /// Uses `with_db` for each step, and never keeps it across a wait.
     async fn run(&self, engine: &Engine, owner: &Id, now: Timestamp) -> Result<()>;
 }
@@ -121,6 +125,7 @@ impl Engine {
     async fn watch_job(self, job: Arc<dyn Job>, owner: Id, moment: JobMoment) {
         let _running = self.jobs.running.read().await;
         let name = job.name();
+        let title = job.title();
         // A task of its own, because that is what catches a panic.
         let run = tokio::spawn(self.clone().run_if_due(job, owner.clone(), moment));
         let result = match run.await {
@@ -129,7 +134,14 @@ impl Engine {
         };
         if let Err(error) = result {
             log_failure(name, &error);
-            let words = error.message;
+            // The general words would not say which job it was.
+            let words = if error.message == GENERAL_WORDS {
+                format!(
+                    "{title} didn't work. Something went wrong in the app. If this stays here, quit the app and open it again."
+                )
+            } else {
+                error.message
+            };
             let stored = self.with_db(&owner, move |db| save_problem(db, name, &words));
             if let Err(error) = stored.await {
                 log_failure(name, &error);

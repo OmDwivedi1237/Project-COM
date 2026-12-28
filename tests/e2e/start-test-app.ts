@@ -23,12 +23,13 @@ export async function startTestApp(caller: "window" | "phone") {
 
     /** Moves the clock, and lets the jobs look at it. */
     async moveClock(now: string) {
-      const answer = await fetch(`${address}/test/clock`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(now),
-      });
+      const answer = await post(`${address}/test/clock`, now);
       if (!answer.ok) throw new Error(`the clock didn't move: ${await answer.text()}`);
+    },
+
+    /** Somebody opens the app's address on a phone. Gives back the status that the guard answers with. */
+    async knock(login: string, host: string) {
+      return (await post(`${address}/test/visit`, { login, host })).status;
     },
 
     async stop() {
@@ -38,5 +39,8 @@ export async function startTestApp(caller: "window" | "phone") {
     },
   };
 }
+
+const post = (address: string, body: unknown) =>
+  fetch(address, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export type TestApp = Awaited<ReturnType<typeof startTestApp>>;

@@ -297,7 +297,7 @@ The window draws its own title bar: the name, the command box in the middle, and
 
 ### Lists and quotes
 
-`ul.rows` for every list of things: a `div` with `b` and `small`, then a dot or one button. `.quote` with a `cite` shows where a fact comes from. `.course` is a dot and the course's name, above a title.
+`ul.rows` for every list of things: a `div` with `b` and `small`, then a dot, one button, or `.actions` with two. Two buttons go below the words when there is no room beside them. `.quote` with a `cite` shows where a fact comes from. `.course` is a dot and the course's name, above a title.
 
 ### Messages, empty and loading
 

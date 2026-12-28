@@ -10,6 +10,9 @@ use serde::Serialize;
 use serde_json::json;
 use ts_rs::TS;
 
+/// The message of an error that has no words of its own.
+pub const GENERAL_WORDS: &str = "Something went wrong in the app. Try again.";
+
 /// Each area adds its own here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -50,10 +53,7 @@ impl AppError {
     pub fn internal(source: impl Into<Box<dyn Error + Send + Sync>>) -> Self {
         Self {
             source: Some(source.into()),
-            ..Self::new(
-                ErrorCode::Internal,
-                "Something went wrong in the app. Try again.",
-            )
+            ..Self::new(ErrorCode::Internal, GENERAL_WORDS)
         }
     }
 

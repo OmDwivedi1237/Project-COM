@@ -15,6 +15,9 @@ use super::owner_db::OwnerDb;
 use super::phone_listener::PhoneState;
 use crate::app::Engine;
 
+/// Windows' command line, where the address ends up, has a limit too.
+const LONGEST_URL_BYTES: usize = 2000;
+
 pub fn routes() -> Router<Engine> {
     Router::new()
         .route("/api/me", get(read_me))
@@ -103,8 +106,11 @@ async fn allow_phone(
     engine.allow_phone(visitor).await
 }
 
-async fn refuse_phone(State(engine): State<Engine>, Input(visitor): Input<PhoneLogin>) {
-    engine.phone.forget(&visitor);
+async fn refuse_phone(
+    State(engine): State<Engine>,
+    Input(visitor): Input<PhoneLogin>,
+) -> Result<()> {
+    engine.refuse_phone(visitor).await
 }
 
 /// `{ "url": "https://example.com/" }` or `{ "folder": "backups" }`.
@@ -130,6 +136,10 @@ async fn open_target(State(engine): State<Engine>, Input(target): Input<OpenTarg
     let open = move || {
         let platform = &engine.services.platform;
         match target {
+            OpenTarget::Url(url) if url.len() > LONGEST_URL_BYTES => Err(AppError::new(
+                ErrorCode::BadRequest,
+                "This web address is too long for the app to open.",
+            )),
             OpenTarget::Url(url) if is_safe_url(&url) => (platform.open_url)(&url),
             OpenTarget::Url(_) => Err(AppError::new(
                 ErrorCode::BadRequest,
