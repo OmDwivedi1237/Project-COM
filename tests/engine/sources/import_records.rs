@@ -216,6 +216,40 @@ async fn an_item_that_a_list_names_twice_is_one_item_and_the_later_one_counts() 
 }
 
 #[tokio::test]
+async fn a_text_that_the_source_holds_back_stays_as_it_is_known() {
+    let app = make_test_app(TestApp::default()).await;
+    let course = plant_course(&app, "ana", "canvas_api").await;
+    let mut record = make_full_record("1", "Essay");
+    import(&app, &course, &[record.clone()], true).await;
+    let Payload::Assignment(assignment) = &mut record.payload else {
+        unreachable!();
+    };
+    let text = assignment.description_html.take();
+    let bare = record.clone();
+    let summary = import(&app, &course, std::slice::from_ref(&bare), true).await;
+    assert_eq!(summary, ImportSummary::default());
+    let sql = "SELECT payload FROM source_record WHERE owner_id = :owner_id";
+    let stored = &read(&app, "ana", sql).await[0]["payload"];
+    let stored: Value = serde_json::from_str(stored.as_str().unwrap()).unwrap();
+    assert_eq!(stored["description_html"], json!(text));
+
+    // An emptied text is news, and so is a date that is gone.
+    let Payload::Assignment(assignment) = &mut record.payload else {
+        unreachable!();
+    };
+    assignment.description_html = Some(String::new());
+    let summary = import(&app, &course, &[record], true).await;
+    assert_eq!(summary.changes[0].new_value, Some(json!("")));
+    let undated = RecordInput {
+        due_at: None,
+        ..bare
+    };
+    let summary = import(&app, &course, &[undated], true).await;
+    assert_eq!(summary.changes[0].field.as_deref(), Some("due_at"));
+    assert_eq!(summary.changes.len(), 1);
+}
+
+#[tokio::test]
 async fn another_course_and_another_source_keep_their_items() {
     let app = make_test_app(TestApp::default()).await;
     let first = plant_course(&app, "ana", "canvas_api").await;

@@ -16,8 +16,11 @@ pub mod backup {
 }
 pub mod canvas {
     pub mod address;
+    pub mod canvas_source;
     pub mod client;
+    mod endpoints;
     pub mod login;
+    pub mod map_records;
     pub mod token_login;
 }
 pub mod core {

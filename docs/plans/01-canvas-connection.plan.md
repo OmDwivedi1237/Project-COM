@@ -552,7 +552,7 @@ An empty app -> followed courses that sync hourly, keep every change, and say wh
 | 0A: how Canvas answers for blocked pages | Task 2 asks "does the login still work?" and does not rely on 401 or 403 alone. Only the fake's examples change. |
 | 0A: field names differ | The mapping file in Task 4, and the fake |
 
-**Confirm in 0A** (unverified, not looked up again because Canvas's policy also covers its documentation): `/users/self` and its fields; which code a blocked page returns; `time_zone` on courses; `access_restricted_by_date`; the `Retry-After` and rate headers; whether file downloads redirect to another host; the address of the token page (`/profile/settings`).
+**Confirm in 0A** (unverified, not looked up again because Canvas's policy also covers its documentation): `/users/self` and its fields; which code a blocked page returns; `time_zone` on courses; `access_restricted_by_date`; the `Retry-After` and rate headers; whether file downloads redirect to another host; the address of the token page (`/profile/settings`); whether a locked page or assignment has the text `null`; whether `updated_at` moves by itself; whether course texts link files as `/files?preview=ID`; the fields of a closed course.
 
 ### UX Design
 ```
@@ -591,6 +591,7 @@ This plan adds three, also **planned, not yet real code**.
 #### CANVAS_BOUNDARY
 ```rust
 // crates/engine/src/canvas/canvas_source.rs - what the rest of the app may use
+// Built as a struct: there is one Canvas source, and what differs is the login behind it.
 #[async_trait] pub trait CanvasSource: Send + Sync {
     async fn who_am_i(&self) -> Result<CanvasPerson>;                          // { external_id, name, time_zone }
     async fn list_courses(&self) -> Result<Vec<CourseInput>>;
@@ -724,10 +725,12 @@ stop at max_bytes while reading. Errors name the host only, never the path or qu
 
 #### 01b, Task 4: Read every kind of data (S1-10)
 - **ACTION**: Build `endpoints.rs`, `map_records.rs`, `canvas_source.rs`.
-- **IMPLEMENT**: endpoints exactly as in the Section 0 table, with 100 items a page. Syllabus and term dates come with the course. Submission status comes with the assignment. Module items are stored inside their module. Both calendar event types are read; an event that is really an assignment is skipped, because the assignment is already there.
+- **IMPLEMENT**: endpoints exactly as in the Section 0 table, with 100 items a page. Syllabus and term dates come with the course. Submission status comes with the assignment. Module items are stored inside their module. Of the calendar only `type=event` is read; an event that is really an assignment is skipped, because the assignment is already there. Scores of a whole course are asked for only in 09a.
 - **IMPLEMENT**: if the file list is blocked, collect file ids from module items and from links in pages, the syllabus, descriptions and announcements, and read each one. This list is never `is_complete`.
 - **IMPLEMENT**: only the assignment list and the course list decide hand-in status and scores. Scores are stored, never logged, and not shown until Section 9.
-- **GOTCHA**: announcements need a **fixed** start date: the term start, or 180 days before the course was first seen. A start date that moves with today would make old announcements look removed.
+- **GOTCHA**: announcements need a **fixed** start date: 3650 days before the course was first seen. One that moves with today, or with a term that the school changes, would make old announcements look removed.
+- **GOTCHA**: a text that Canvas holds back (`null`) never replaces the stored one. An emptied one (`""`) does.
+- **GOTCHA**: one read of one kind takes 15 minutes at most, or a slow Canvas would keep all other courses waiting.
 - **GOTCHA**: a finished or locked course may answer with almost no fields. Mark the course "closed", keep its data, and change nothing else.
 - **VALIDATE**: for both logins, every kind arrives with the right count and fields, and a missing field becomes null.
 
@@ -768,7 +771,7 @@ for each followed course that is due, nearest deadline first; for each kind:
     read -> import_records in its own transaction -> save the outcome in sync_part
 finish: ok | partial (names what failed) | failed; then one activity entry per course
 ```
-- **IMPLEMENT**, timing (pure): every `sync_minutes` (60); every 30 when the course has something due within 72 hours. At once after waking, after starting, or on demand, if the last run is over 10 minutes old. A blocked kind is tried again once a day.
+- **IMPLEMENT**, timing (pure): every `sync_minutes` (60); every 30 when the course has something due within 72 hours. At once after waking, after starting, or on demand, if the last run is over 10 minutes old. A blocked kind is tried again once a day, and so is a file list that had to be collected out of texts (up to 300 single questions). "Sync now" reads both.
 - **IMPLEMENT**, summary (pure): 5 or more changes of the same field in one course become one line: "Bio: 30 due dates moved, all 7 days later". Fewer are listed one by one, with old and new values.
 - **IMPLEMENT**: the first sync of a course says "added 40 items" once.
 - **IMPLEMENT**, the tray: Sync now, and "Last sync 2:10 pm" or the problem in words. It calls the same functions as the page.

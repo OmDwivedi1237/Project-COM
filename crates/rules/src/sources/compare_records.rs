@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt;
 
 use serde_json::{Error, Value};
 
@@ -23,7 +24,7 @@ pub struct Comparison<'a> {
     pub returned: Vec<&'a KnownRecord>,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(PartialEq)]
 pub struct ChangedField<'a> {
     pub known: &'a KnownRecord,
     /// `due_at`, `points_possible`, `submission.score`.
@@ -31,6 +32,13 @@ pub struct ChangedField<'a> {
     /// `None`: the source didn't say.
     pub old: Option<Value>,
     pub new: Option<Value>,
+}
+
+/// Without the two values, which can be a text or a score.
+impl fmt::Debug for ChangedField<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} of {:?}", self.field, self.known.id)
+    }
 }
 
 /// Everything of one kind from one source. `incoming` names each `external_id` once.

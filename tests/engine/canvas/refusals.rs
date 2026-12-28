@@ -1,6 +1,5 @@
 //! What a 401 or 403 means, and that the login never gets to anybody else.
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use engine::canvas::client::CanvasClient;
@@ -94,49 +93,6 @@ async fn a_login_that_dies_between_two_pages_stops_the_run() {
     canvas.on(ME, [FakeAnswer::status(401, "{}")]);
     let error = read(&connect(&canvas, &[])).await.unwrap_err();
     assert_eq!(error.code, ErrorCode::LoginRefused);
-}
-
-/// Another way to log in, whose access ends and can be renewed.
-#[derive(Default)]
-struct RenewedLogin {
-    renewed: AtomicUsize,
-}
-
-#[async_trait]
-impl CanvasLogin for RenewedLogin {
-    fn kind(&self) -> LoginKind {
-        LoginKind::OfficialLogin
-    }
-
-    async fn get_access(&self) -> Result<Secret> {
-        let count = self.renewed.load(Ordering::SeqCst);
-        Ok(Secret::new(format!("made-up-access-{count}")))
-    }
-
-    async fn renew_after_refusal(&self) -> Result<bool> {
-        self.renewed.fetch_add(1, Ordering::SeqCst);
-        Ok(true)
-    }
-}
-
-#[tokio::test]
-async fn a_login_that_can_be_renewed_gets_one_more_try() {
-    let canvas = FakeServer::start().await;
-    canvas.on(
-        LIST,
-        [FakeAnswer::status(401, "{}"), FakeAnswer::json("[]")],
-    );
-    let login = Arc::new(RenewedLogin::default());
-    let client = CanvasClient::new(&canvas.origin, login, allow_only(&[&canvas])).unwrap();
-    assert!(read(&client).await.is_ok());
-    let asked = canvas.asked().into_iter();
-    let sent: Vec<_> = asked.map(|asked| asked.authorization.unwrap()).collect();
-    assert_eq!(sent, ["Bearer made-up-access-0", "Bearer made-up-access-1"]);
-
-    canvas.on(LIST, [FakeAnswer::status(401, "{}")]);
-    canvas.on(ME, [FakeAnswer::json("{}")]);
-    assert_eq!(read(&client).await.unwrap_err().code, ErrorCode::Blocked);
-    assert_eq!(canvas.asked_addresses()[2..], [LIST, LIST, ME]);
 }
 
 /// Nothing ever comes back from it.

@@ -1,6 +1,7 @@
 //! The one way for data from outside into the database, from any source. It writes `source_record` and
 //! `record_change` only.
 use std::collections::BTreeMap;
+use std::fmt;
 
 use jiff::Timestamp;
 use rules::ids::Id;
@@ -33,7 +34,7 @@ pub struct ImportSummary {
     pub changes: Vec<RecordChange>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct RecordChange {
     pub record_id: Id,
     pub change: ChangeKind,
@@ -50,6 +51,14 @@ pub enum ChangeKind {
     Changed,
     Removed,
     Returned,
+}
+
+/// Without the two values, which can be a text or a score.
+impl fmt::Debug for RecordChange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (change, field) = (self.change, &self.field);
+        write!(f, "{change:?} {field:?} of {:?}", self.record_id)
+    }
 }
 
 impl RecordChange {
@@ -75,7 +84,7 @@ struct Row {
     is_removed: bool,
 }
 
-pub fn import_records(db: &OwnerDb, batch: Batch, now: Timestamp) -> Result<ImportSummary> {
+pub fn import_records(db: &OwnerDb, mut batch: Batch, now: Timestamp) -> Result<ImportSummary> {
     if batch
         .records
         .iter()
@@ -84,15 +93,18 @@ pub fn import_records(db: &OwnerDb, batch: Batch, now: Timestamp) -> Result<Impo
         return Err(AppError::internal("a record of another kind in the batch"));
     }
     // A list that moves while its pages are read can name an item twice. The later one is newer.
-    let records = batch
-        .records
-        .iter()
-        .map(|record| (record.external_id.clone(), record.clone()))
-        .collect::<BTreeMap<_, _>>()
-        .into_values()
-        .collect::<Vec<_>>();
+    let mut records = std::mem::take(&mut batch.records)
+        .into_iter()
+        .map(|record| (record.external_id.clone(), record))
+        .collect::<BTreeMap<_, _>>();
     db.transaction(|| {
-        let known = list_known(db, &batch, &records)?;
+        let known = list_known(db, &batch, records.keys().collect())?;
+        for known in &known {
+            if let Some(record) = records.get_mut(&known.record.external_id) {
+                record.payload.keep_text(&known.record.payload);
+            }
+        }
+        let records: Vec<_> = records.into_values().collect();
         let found =
             compare_records(&known, &records, batch.is_complete).map_err(AppError::internal)?;
 
@@ -146,8 +158,7 @@ pub fn import_records(db: &OwnerDb, batch: Batch, now: Timestamp) -> Result<Impo
 }
 
 /// What this course has, and what comes in now but was in another course until today.
-fn list_known(db: &OwnerDb, batch: &Batch, records: &[RecordInput]) -> Result<Vec<KnownRecord>> {
-    let incoming: Vec<_> = records.iter().map(|record| &record.external_id).collect();
+fn list_known(db: &OwnerDb, batch: &Batch, incoming: Vec<&String>) -> Result<Vec<KnownRecord>> {
     let rows: Vec<Row> = db.all(
         "SELECT id, external_id, title, web_url, due_at, payload, removed_at IS NOT NULL AS is_removed
          FROM source_record

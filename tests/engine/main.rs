@@ -11,6 +11,11 @@ mod backup {
 mod canvas {
     mod address;
     mod client;
+    mod fake_canvas;
+    mod hidden_lists;
+    mod logins;
+    mod read_courses;
+    mod read_records;
     mod refusals;
 }
 mod core {

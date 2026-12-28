@@ -1,4 +1,4 @@
-//! Answers what a test has written down for each address, and remembers what it was asked.
+//! Answers what a test has written down for each address, or what `answer_with` finds, and remembers what it was asked.
 use std::collections::{BTreeMap, VecDeque};
 use std::io;
 use std::net::IpAddr;
@@ -19,7 +19,7 @@ use tokio::task::JoinHandle;
 pub struct FakeAnswer {
     status: u16,
     headers: Vec<(&'static str, String)>,
-    body: String,
+    pub(super) body: String,
     is_silent: bool,
 }
 
@@ -62,8 +62,11 @@ pub struct Asked {
     pub authorization: Option<String>,
 }
 
+type Answerer = Box<dyn Fn(&Asked) -> FakeAnswer + Send + Sync>;
+
 #[derive(Default)]
 struct Memory {
+    answerer: Option<Answerer>,
     answers: BTreeMap<String, VecDeque<FakeAnswer>>,
     asked: Vec<Asked>,
     open: usize,
@@ -116,6 +119,14 @@ impl FakeServer {
         self
     }
 
+    /// For every address without an answer of its own.
+    pub(super) fn answer_with(
+        &self,
+        answerer: impl Fn(&Asked) -> FakeAnswer + Send + Sync + 'static,
+    ) {
+        lock(&self.memory).answerer = Some(Box::new(answerer));
+    }
+
     pub fn asked(&self) -> Vec<Asked> {
         lock(&self.memory).asked.clone()
     }
@@ -145,22 +156,22 @@ pub fn allow_with_names(
 }
 
 async fn answer(State(memory): State<Shared>, request: Request) -> Response {
-    let address = request.uri().to_string();
     let answer = {
         let mut memory = lock(&memory);
         memory.open += 1;
         memory.most_open = memory.most_open.max(memory.open);
         let authorization = request.headers().get(header::AUTHORIZATION);
-        memory.asked.push(Asked {
+        let asked = Asked {
             method: request.method().to_string(),
-            address: address.clone(),
+            address: request.uri().to_string(),
             authorization: authorization.map(|it| it.to_str().expect("text").to_owned()),
-        });
-        let answers = memory.answers.get_mut(&address);
-        answers.and_then(|answers| match answers.len() {
-            0 | 1 => answers.front().cloned(),
-            _ => answers.pop_front(),
-        })
+        };
+        memory.asked.push(asked.clone());
+        match memory.answers.get_mut(&asked.address) {
+            Some(answers) if answers.len() > 1 => answers.pop_front(),
+            Some(answers) => answers.front().cloned(),
+            None => memory.answerer.as_ref().map(|answerer| answerer(&asked)),
+        }
     };
     // Long enough for a second request to come in, if the app sent one.
     tokio::time::sleep(Duration::from_millis(5)).await;

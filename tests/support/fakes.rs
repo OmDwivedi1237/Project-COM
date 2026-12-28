@@ -15,13 +15,17 @@ impl TestClock {
         Self(Arc::new(Mutex::new(now)))
     }
 
+    pub fn now(&self) -> Timestamp {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     pub fn move_to(&self, now: Timestamp) {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = now;
     }
 
     pub fn reader(&self) -> impl Fn() -> Timestamp + Send + Sync + 'static {
-        let clock = Arc::clone(&self.0);
-        move || *clock.lock().unwrap_or_else(PoisonError::into_inner)
+        let clock = self.clone();
+        move || clock.now()
     }
 }
 

@@ -78,6 +78,10 @@ fn a_broken_link_header_is_not_taken_for_the_last_page() {
             false,
         ),
         ("https://school.example/9; rel=\"next\"", false),
+        (
+            "https://school.example/2>; rel=\"next\", <https://school.example/9>; rel=\"last\"",
+            false,
+        ),
     ] {
         assert_eq!(is_whole_link(link), is_whole, "{link}");
     }

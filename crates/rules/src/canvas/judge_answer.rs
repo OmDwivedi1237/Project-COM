@@ -47,8 +47,9 @@ pub fn choose_wait_s(past_waits: usize, retry_after: Option<&str>) -> Option<u64
 
 /// Else `find_next_page` could miss a next page that is there.
 pub fn is_whole_link(link: &str) -> bool {
-    let mut parts = link.split('<').skip(1).peekable();
-    link.trim().is_empty() || parts.peek().is_some() && parts.all(|part| part.contains('>'))
+    let link = link.trim();
+    link.is_empty()
+        || link.starts_with('<') && link.split('<').skip(1).all(|part| part.contains('>'))
 }
 
 /// The address behind `rel="next"` in a `Link` header: `<https://…?page=2>; rel="next", <…>; rel="last"`.

@@ -12,16 +12,16 @@ use serde_json::Value;
 use tokio::sync::Mutex;
 use tokio::time::{sleep, timeout};
 
+use super::endpoints::WHO_AM_I;
 use super::login::CanvasLogin;
 use crate::core::errors::{AppError, ErrorCode, Result};
 use crate::core::public_fetch::{
     FetchLimits, Network, WebStream, find_redirect, has_login, open_public_url,
 };
 
-const WHO_AM_I: &str = "/api/v1/users/self";
 const TIMEOUT: Duration = Duration::from_secs(30);
-/// For all pages of a list with all waits. The next sync tries again.
-const LONGEST_LIST: Duration = Duration::from_secs(15 * 60);
+/// For all pages of a list, or for one kind of a course, with all waits. The next sync tries again.
+pub(super) const LONGEST_READ: Duration = Duration::from_secs(15 * 60);
 const PAUSE_BEFORE_RETRY: Duration = Duration::from_secs(1);
 const MOST_RETRIES: usize = 2;
 /// Far more than a page of 100 items needs.
@@ -86,8 +86,8 @@ impl CanvasClient {
 
     /// Every page of a list, or an error: a half-read one is never given back.
     pub async fn read_list<T: DeserializeOwned>(&self, path: &str) -> Result<CanvasList<T>> {
-        let list = timeout(LONGEST_LIST, self.read_pages(path)).await;
-        list.unwrap_or_else(|_| Err(unreadable("a list that takes too long")))
+        let list = timeout(LONGEST_READ, self.read_pages(path)).await;
+        list.unwrap_or_else(|_| Err(explain_too_long()))
     }
 
     async fn read_pages<T: DeserializeOwned>(&self, path: &str) -> Result<CanvasList<T>> {
@@ -106,14 +106,9 @@ impl CanvasClient {
             let page: Vec<Value> =
                 serde_json::from_slice(&answer.body).map_err(|_| unreadable("not a list"))?;
             for item in page {
-                let id = name_id(&item);
-                match serde_json::from_value(item) {
-                    Ok(item) => list.items.push(item),
-                    // The words of the error could quote the item.
-                    Err(_) => {
-                        list.skipped += 1;
-                        tracing::warn!(id, "an item from Canvas can't be read and was skipped");
-                    }
+                match read_item(item) {
+                    Some(item) => list.items.push(item),
+                    None => list.skipped += 1,
                 }
             }
             match find_next(&answer.headers)? {
@@ -298,6 +293,24 @@ fn name_id(item: &Value) -> String {
     id.map_or_else(|| "unknown".to_owned(), |id| id.to_string())
 }
 
+/// `None` for one that is skipped. The words of the error could quote the item, so the log has only its number.
+pub(super) fn read_item<T: DeserializeOwned>(item: Value) -> Option<T> {
+    let id = name_id(&item);
+    let item = serde_json::from_value(item).ok();
+    if item.is_none() {
+        tell_skipped(&id);
+    }
+    item
+}
+
+pub(super) fn tell_skipped(id: &str) {
+    tracing::warn!(id, "an item from Canvas can't be read and was skipped");
+}
+
+pub(super) fn explain_too_long() -> AppError {
+    unreadable("a list that takes too long")
+}
+
 fn unreadable(reason: &'static str) -> AppError {
     let mut error = AppError::new(
         ErrorCode::Offline,
@@ -307,7 +320,7 @@ fn unreadable(reason: &'static str) -> AppError {
     error
 }
 
-fn explain_blocked() -> AppError {
+pub(super) fn explain_blocked() -> AppError {
     let words = "Your school has closed this page in Canvas.";
     AppError::new(ErrorCode::Blocked, words)
 }

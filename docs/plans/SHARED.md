@@ -638,6 +638,9 @@ Filled in by each agent when it checks the plan before its own. Rows up to "Fina
 | 01a | Review of 01a, Tasks 9 and 10 | A restore brought back a removed phone login and a second folder that the student had stopped using. A changed backup could name tables that lead out of the export folder. | Phone access and the second folder belong to the PC; a backup must have the tables that the migrations make |
 | 01a | Review of 01a, Tasks 9 and 10 | Two PCs with one second folder delete each other's backups after 14 days | Settings says to use a folder of its own for each PC. A folder for each PC inside it is not built. |
 | A3, 01a | Building 01a, Task 11 | The autostart plugin turns the entry on again after the student switched it off in Windows' Task Manager | About 30 lines of our own, which leave that choice alone |
+| 01b | Review of 01b, Task 4 | The start for announcements moved with the term, so a school that changes the term made old ones look removed. Texts that Canvas holds back replaced the stored ones. | A start that never moves, and a missing text keeps the stored one |
+| 01b | Review of 01b, Task 4 | The calendar was also asked for assignments, only to throw them away, and a refusal of that question hid the real events | Only `type=event` is asked |
+| 01b | Review of 01b, Task 4 | A hidden file list means up to 300 single questions for a course at every sync | Read once a day, 15 minutes at most for each kind |
 | 01a | Review of all plans | The newest `jiff` doesn't fit the newest `ts-rs` | Versions named, and proven in 01a, Task 2 |
 | 02b | Review of all plans | A question's `kind` was a fixed text, which can't be read back from the database (found while fixing) | `String` |
 | All | Review of all plans | Nothing said what a chat does while the look isn't approved | Rule 12 |

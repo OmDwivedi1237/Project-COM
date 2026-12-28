@@ -39,6 +39,7 @@ name = "architecture"
 path = "architecture.rs"
 
 [dependencies]
+async-trait = "0.1"
 axum = "0.8"
 # With `test-routes`, which no release build may have. So `--workspace` only works for debug builds,
 # and the release build is made by `tauri build`, from the package `study-app` alone.
@@ -53,7 +54,6 @@ tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-threa
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
-async-trait = "0.1"
 serde = { version = "1", features = ["derive"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }
