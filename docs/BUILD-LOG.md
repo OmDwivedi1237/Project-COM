@@ -4,6 +4,37 @@ What was built, how it was checked, and how to undo it. Newest first. The rules 
 
 To undo a whole entry, on a new branch from `develop`: `git revert -m 1 <merge commit>`.
 
+## The approved look: Skyline, 27 December 2026
+
+**Branch** `feat/skyline-design`. No app code: the look as real stylesheets, and the documents that later chats build every screen from. The owner approved it from pictures: "yes I approve Skyline, replace the old design files".
+
+**What changed**
+
+| Area | Files |
+|---|---|
+| Stylesheets and font | `src/web/core/styles.css` rewritten, `src/web/core/screens.css` new. Geist (open license) replaces Figtree: `geist-latin.woff2` and `geist-latin-ext.woff2` new, both `figtree-*.woff2` deleted, `OFL.txt` replaced |
+| Pages to look at | `docs/design/`: `today.html` and `states.html` replaced, `calendar.html`, `course.html`, `study.html` and `chat.html` new |
+| Design documents | `DESIGN.md`, `.impeccable/design.json`, `.impeccable/surfaces/docs-design-today-html.md` rewritten |
+| Rules and plans | `CLAUDE.md`, `.claude/build-rules.md`, `PRODUCT.md`, `docs/PRD.md`, `docs/plans/README.md`, `SHARED.md` (A9, rules 9 and 12, decisions), plans 01 and 03: screens no longer wait |
+
+**Checked**
+- 84 views in Edge: six pages, light and dark, seven widths from 1376 to 320 px. No sideways scrolling, no text on text, no accessibility problem found by axe, no console errors. At 1280 px a few long names in the calendar end in "...".
+- 108 views with extreme data: long names, many things due, a day of 11 hours, an empty day, low and narrow windows. "Next" is always visible without scrolling in a wide window, and the window buttons never disappear.
+- The Tab key on all six pages, and Windows high contrast.
+- A second agent reviewed the branch and said "fix first": 3 critical, 9 important and 13 minor findings.
+
+**Not checked:** a real Tauri window, a real phone, a screen reader, other browsers.
+
+**Decided for the owner**
+- The window draws its own title bar, with five window permissions and nothing else (SHARED, A9). If dragging or snapping feels worse than in a normal window, Windows' own title bar comes back.
+- "Due soon" now names the course in words ("Chem, tonight 11:59"), because a colored dot alone is no use to a color-blind reader. The button "10 days" is now "Days". Both differ slightly from the approved pictures.
+- In low windows, "Next" stands above the days.
+- Chat shows the week as it would be before a change is applied. That was in the approved picture, but not in the plans.
+
+**Open**
+- Not designed yet: the list in `DESIGN.md`.
+- Impeccable's question about usage data is still not answered. Nothing was sent.
+
 ## Plans for one Tauri app, 27 December 2026
 
 **Branch** `docs/tauri-plans`, tag `tauri-plans`. Plans only, no app code. The owner decided that the app is one Tauri desktop app with everything inside it, and rejected the first look.

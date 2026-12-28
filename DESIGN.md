@@ -178,7 +178,7 @@ The first five stay apart from each other with red-green color blindness (at lea
 
 ### Named Rules
 
-**The Color and Name Rule.** A course color never stands alone: the name is in the block, or beside the dot. Where a dot stands at the end of a row, the name goes in an `.sr-only` next to it, and the row's title says what it is. On the phone, the other days on Today are only shapes: their words stay in the page for screen readers, and the whole day opens the calendar.
+**The Color and Name Rule.** A course color never stands alone. Every block, flag and dot carries the course's name in words: visible where there is room ("Chem, tonight 11:59"), else in an `.sr-only`. In a block the hidden words are the course, the length and the state: ", Stats, 1 h 15 min, class". A block without a visible time starts them with the time. On the phone, the other days on Today are only shapes: their words stay in the page for screen readers, and the whole day opens the calendar.
 
 **The No Other Color Rule.** Nothing else has a color. Urgent is an alert icon and bold words. So red never piles up, and a course can be coral.
 
@@ -207,16 +207,19 @@ Use real headings in order. Paragraphs stop at `70ch`. Figures are tabular on th
 ## Layout
 
 - **Window:** a title bar of 40px, the navigation at the left (212px), and the page with one rounded corner. `body` is the grid, and only `main` scrolls.
+- **Narrow windows:** the title bar stays in the app at every width, because the window has no other Close button. Only the phone leaves it out. The pages in `docs/design` hide it with `.desktop-only`, which the app doesn't set.
 - **Page:** `main` > `.page`. `.page-head` holds the `h1`, one line about it, and at most one choice or two buttons at the right. `--gutter` is 28px, on phones 16px.
-- **Today and Course:** a large picture, and three `.panel` side by side at the foot.
+- **Today and Course:** a large picture, and three `.panel` side by side at the foot. What is next never needs scrolling: in windows lower than 43rem the panels stand above the days.
 - **Calendar, Study, Chat:** `.split` with a `.side` of 304px (Chat 380px). These fill the window, and their parts scroll.
 - **Settings, Activity, Needs you, setup:** `.column`, at most 48rem wide, with 32px between its parts.
 - **Spacing:** 8px between buttons, 12px under a heading, 16px before actions, 18 to 24px inside a panel.
 
 | Width | What changes |
 |---|---|
-| 68rem (1088px) | What stood side by side stands in one column. Today shows 7 days instead of 10. Chat leaves its side panel out |
-| 44rem (704px) | Phone: navigation at the bottom, controls 44px high. The calendar becomes a list of days, the grade picture lies on its side, the timer becomes a bar |
+| 84rem (1344px) | The names under the grade picture may take two lines |
+| 68rem (1088px) | What stood side by side stands in one column. Today shows 7 days instead of 10. The timer stands above the slide. Chat leaves its side panel out |
+| 56rem (896px) | The grade picture lies on its side |
+| 44rem (704px) | Phone: navigation at the bottom, controls 44px high. The calendar becomes a list of days, the timer becomes a bar |
 | 22rem (352px) | Times leave the narrow blocks on Today |
 
 No screen scrolls sideways at 320px. Use `minmax(0, 1fr)` for grid columns with text.
@@ -254,9 +257,9 @@ The signature part: `.block`, inside something with `data-course`. First a `span
 
 What a look means also stands in words: `<span class="sr-only">, class</span>`. A block that opens something is an `a` or a `button`.
 
-**The Skyline** (`.skyline` > `article.day`): `--hours` on a block sets its height, `--hour` on the skyline is the height of one hour. The first in the HTML is the lowest, so a day reads from morning up to evening. The `.day-name` stands below and opens that day. `.flag` on top is what is due. `.now-line` is now. `.scale` is a line for 6 hours to compare days with. **It is not the study limit**, because classes don't count for that.
+**The Skyline** (`.skyline` > `article.day`): `--hours` on a block sets its height, `--hour` on the skyline is the height of one hour. `--most` on the skyline is the longest day in hours, and makes the hours lower when a day is longer than 6. The skyline is a `role="group"` with a label. The first in the HTML is the lowest, so a day reads from morning up to evening. The `.day-name` stands below, opens that day, and says in hidden words how much is planned (", 5 h 15 min planned"). `.flag` on top is what is due. `.now-line` is now. `.scale` is a line for 6 hours to compare days with. **It is not the study limit**, because classes don't count for that.
 
-**The week** (`.week`): `--start` on a block counts hours from the first line, `--hours` is its length, and `--day-hours` says how many hours the grid shows. Blocks under an hour get `.is-short`. On the phone `.agenda` takes its place, with the same blocks in a list.
+**The week** (`.week`): each day is a `section.week-column` with its heading, what is due, and its blocks. The scale of hours is hidden from screen readers. `--start` on a block counts hours from the first line, `--hours` is its length, and `--day-hours` says how many hours the grid shows. Blocks under an hour get `.is-short`. On the phone `.agenda` takes its place, with the same blocks in a list.
 
 **The grade picture** (`.grade`): `--weight` is the width, `--score` the height, both in percent. Dashed is what is still needed, `.grade-goal` the line of the next grade. A part of 5 percent or less gets `.is-thin`, without words beside the number. The sentence above it always says the same in words. Grades appear on the course page only ([plan 09](docs/plans/09-grades.plan.md)).
 
@@ -282,7 +285,7 @@ Not available: `disabled`. While saving: `aria-disabled="true"`, the words chang
 
 `.nav` with `aria-current="page"`. On the PC: the screens, the courses with their next due day, and at the foot Settings and when Canvas was last read (it opens Activity). `.count` says how many questions wait. **Show only what exists already**: a section adds its screens when it builds them.
 
-On phones the same `.nav` is the bar at the bottom, never with more than five items. In the end: Today, Calendar, Study, Chat, More. Until Study and Chat exist, Needs you and Add stand in their places. `.desktop-only` and `.phone-only` hide the rest. `.button-icon.phone-only` in the head of Today is quick add once Study is there.
+On phones the same `.nav` is the bar at the bottom, never with more than five items. In the end: Today, Calendar, Study, Chat, More. Until Study and Chat exist, Needs you and Add stand in their places. Until Today exists, it holds what there is: Courses and Settings. Settings then stays an ordinary `.nav-end`, because that is only hidden once `.nav` has a `.phone-only` item. The last sync stands in Settings on the phone. `.desktop-only` and `.phone-only` hide the rest. `.button-icon.phone-only` in the head of Today is quick add once Study is there.
 
 Every page starts with the skip link, `<a class="skip" href="#content">`.
 
@@ -298,9 +301,10 @@ The window draws its own title bar: the name, the command box in the middle, and
 
 ### Messages, empty and loading
 
-- `.problem`: old data or a lost connection, first thing in `main`, above the page. What broke, how old the data is, one way to fix it.
+- `.problem`: old data or a lost connection, first thing in `main`, above the page. What broke, how old the data is, one way to fix it. `StatusLine` from the plans is this part: one `.problem` for each problem, the most serious first, inside one `aria-live="polite"`. With no problem it shows nothing here, and the words are in the last line of `.nav`, such as "Synced 12 min ago". Until Activity exists, that line opens Settings.
 - `.urgent` on a second line: alert icon and bold words, for what the student must act on now.
 - `.tag`: "Maybe" and "AI-generated".
+- Something that can't be undone, such as "Delete everything", is a `.field` right in the page: what goes away, the word to type, then the button. No dialog.
 - Empty: one plain sentence. No picture.
 - `.waiting`: gray shapes without movement, in a `role="status"` with an `aria-label`.
 
@@ -314,11 +318,12 @@ The window draws its own title bar: the name, the command box in the middle, and
 - **`hidden`** works on every part. Use it instead of a new class.
 - **High contrast mode:** the system replaces the colors. Blocks, dots, the timer and slides keep theirs, because fill carries meaning there.
 - **Reduced motion:** the only motion is a change of a button's edge and fill (`--quick`, 120ms). It turns off when the system asks for less.
-- **Security policy:** it blocks `style="..."` in HTML, `<style>` blocks, and files from other sites. The pages in `docs/design` use `style` only for numbers such as `--hours`. In the app these go through React's `style` prop, which is allowed: `style={{ "--hours": 1.25 }}`.
+- **Security policy:** it blocks `style="..."` in HTML, `<style>` blocks, and files from other sites. The pages in `docs/design` use `style` only for numbers such as `--hours`, and for the slide in `study.html`, which stands for a picture. In the app these go through React's `style` prop, which is allowed: `style={{ "--hours": 1.25 }}`.
 
 ### Not designed yet
 
 - the month and the semester in the calendar, and "Month" on Today
+- the filters in the calendar, and the dialog that shows a block on the phone
 - the results in the command box, the page behind More, menus and dialogs (only `.float` exists)
 - Library, Rules and the list of files, beyond `.rows`
 - review cards and practice questions
@@ -328,7 +333,7 @@ To add a part:
 1. Check that no part above fits.
 2. Build it with the existing variables, in `screens.css` if one screen needs it, else in `styles.css`. No new colors, sizes or fonts.
 3. Show it in `states.html` or its own page in `docs/design`, with made-up data.
-4. Look at it in light and dark at 1376, 1000, 390 and 320px, with the keyboard and in high contrast mode.
+4. Look at it in light and dark at 1376, 1280, 1100, 1000, 720, 390 and 320px, in a window 600px high, with long names, a day of 11 hours and an empty one, with the keyboard, and in high contrast mode.
 5. Add it here, and take it off the list above.
 
 The color ramps in `.impeccable/design.json` are only for the design tool's own panel. Don't use them in the app.
@@ -340,7 +345,7 @@ The color ramps in `.impeccable/design.json` are only for the design tool's own 
 - **Do** show time as blocks, with the same meaning everywhere.
 - **Do** use the variables for every color and text size.
 - **Do** say why something moved, and where a fact comes from.
-- **Do** make every touch target 44px high on phones, except checkboxes (24px) and the parts of a choice (38px).
+- **Do** make every touch target 44px high on phones, except checkboxes (24px, with a larger area around them) and the parts of a choice (38px).
 - **Do** write short, plain words with real times and numbers.
 
 ### Don't:

@@ -2,6 +2,7 @@
 
 /* Today */
 .today { grid-template: "head head head" auto "sky sky sky" 1fr "next due ask" auto / 1.05fr 1fr 1fr; }
+/* Next comes first in the HTML, for screen readers and the phone. Here the days stand above it. */
 .today > .page-head { grid-area: head; }
 .today > .skyline { grid-area: sky; }
 .next { grid-area: next; }
@@ -14,18 +15,27 @@
 .then b { color: var(--ink); font-weight: 500; }
 .ask-words { font-size: var(--text-large); line-height: 1.45; }
 
+@media (max-height: 43rem) and (min-width: 68.01rem) { /* a short window: what is next must never need scrolling */
+  .today { grid-template-areas: "head head head" "next due ask" "sky sky sky"; grid-template-rows: auto auto auto; }
+  .today .skyline { --hour: 42px; }
+  .today > .panel { margin-top: 18px; border-bottom: 1px solid var(--rule); }
+}
+
 /* Calendar: one hour is --hour high, --start counts hours from the first line */
-.week { position: relative; --hour: 46px; --day-hours: 13; display: grid; grid-template: auto auto minmax(calc(var(--day-hours) * var(--hour)), 1fr) / 46px repeat(7, minmax(0, 1fr)); padding-left: 14px; overflow: auto; scrollbar-width: thin; }
+.week { position: relative; --hour: 46px; --day-hours: 13; display: grid; grid-template: auto max-content minmax(calc(var(--day-hours) * var(--hour)), 1fr) / 46px repeat(7, minmax(0, 1fr)); padding-left: 14px; overflow: auto; scrollbar-width: thin; }
+.week-column { grid-row: 1 / 4; display: grid; grid-template: subgrid / minmax(0, 1fr); min-width: 0; }
 .week-day { margin: 0; padding: 10px 8px 6px; border-left: 1px solid var(--rule); color: var(--ink-soft); font-size: var(--text-body); font-weight: 500; }
 .week-day b { color: var(--ink); font-weight: 600; }
 .week-day.is-today b { padding: 1px 6px; border-radius: 4px; background: var(--ink); color: var(--on-ink); }
-.week-due { display: grid; align-content: start; gap: 3px; min-width: 0; min-height: 30px; padding: 2px 4px 8px 6px; border: solid var(--rule); border-width: 0 0 1px 1px; }
+.week-due { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 3px; min-width: 0; min-height: 30px; padding: 2px 4px 8px 6px; border: solid var(--rule); border-width: 0 0 1px 1px; }
 .week-due .flag { gap: 4px; font-size: var(--text-tiny); }
 .week-corner { border-bottom: 1px solid var(--rule); }
 .hours { position: relative; color: var(--ink-soft); font-size: var(--text-tiny); }
 .hours span { position: absolute; top: calc(var(--start) * var(--hour)); right: 8px; transform: translateY(-55%); }
 .day-hours { position: relative; border-left: 1px solid var(--rule); background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--hour) - 1px), var(--rule) calc(var(--hour) - 1px) var(--hour)); }
 .day-hours .block { position: absolute; top: calc(var(--start) * var(--hour) + 1px); right: 4px; left: 3px; flex-direction: column; justify-content: flex-start; gap: 0; height: calc(var(--hours) * var(--hour) - 3px); padding: 3px 7px; line-height: 1.3; }
+.day-hours .block > span:first-child { flex: none; max-width: 100%; white-space: nowrap; }
+.day-hours .block small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day-hours .block.is-short { flex-direction: row; justify-content: space-between; }
 .day-hours .now-line { position: absolute; top: calc(var(--start) * var(--hour)); right: 0; left: 0; z-index: 2; }
 .agenda { display: none; }
@@ -34,6 +44,7 @@
 .course-page { grid-template: "head head head" auto "grade grade grade" minmax(20rem, 1fr) "one two three" auto / 1.05fr 1fr 1fr; }
 .course-page > .page-head { grid-area: head; }
 .grade { --names: 3.25rem; grid-area: grade; display: grid; grid-template-rows: auto minmax(0, 1fr); margin: 0 var(--gutter) 14px; }
+.panel p + .quote { margin-top: 12px; }
 .grade-says { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; padding-top: 18px; }
 .grade-says p { font-size: var(--text-lead); font-weight: 500; letter-spacing: -0.015em; }
 .grade-groups { position: relative; display: flex; gap: 10px; margin-top: 30px; }
@@ -44,8 +55,8 @@
 .grade-parts .is-gone strong { font-size: var(--text-large); }
 .grade-parts .is-thin { padding: 7px 0; text-align: center; }
 .grade-parts .is-thin strong { font-size: var(--text-small); }
-.grade-name { margin: 8px 0 0; color: var(--ink-soft); font-size: var(--text-small); font-weight: 400; letter-spacing: 0; white-space: nowrap; }
-.grade-name b { color: var(--ink); font-weight: 600; }
+.grade-name { margin: 8px 0 0; color: var(--ink-soft); font-size: var(--text-small); font-weight: 400; letter-spacing: 0; overflow: hidden; white-space: nowrap; }
+.grade-name b { display: inline-block; max-width: calc(100% - 2.5rem); overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; color: var(--ink); font-weight: 600; white-space: nowrap; }
 .grade-goal { position: absolute; right: 0; bottom: calc(var(--names) + var(--score) * (100% - var(--names)) / 100); left: 0; z-index: 1; border-top: 1px dashed var(--control-edge); color: var(--ink-soft); font-size: var(--text-tiny); }
 .grade-goal span { position: absolute; top: -21px; left: 0; }
 
@@ -85,23 +96,45 @@
 .legend li { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; }
 .legend .block { flex: none; width: 18px; height: 18px; margin-top: 1px; padding: 0; border-radius: 4px; }
 
+@media (max-width: 84rem) {
+  .grade { --names: 4.75rem; }
+  .grade-name { white-space: normal; }
+  .grade-name b { max-width: 100%; }
+}
+
 /* A small window: what stood side by side stands in one column, and the page scrolls */
 @media (max-width: 68rem) {
+  .today .skyline { --hour: 44px; }
   .today { grid-template: "head" auto "next" auto "sky" auto "due" auto "ask" auto / minmax(0, 1fr); }
   .course-page { grid-template: "head" auto "grade" auto / minmax(0, 1fr); }
   .next { border-top: 0; }
   .today .day:nth-of-type(n + 8) { display: none; }
   .panel { border-right: 0; }
-  .grade { --names: 4.75rem; grid-template-rows: auto 21rem; }
-  .grade-name { white-space: normal; }
+  .grade { grid-template-rows: auto 21rem; }
   .page:has(> .split) { flex: 1 0 auto; }
   .split, .chat .split { grid-template: auto auto / minmax(0, 1fr); }
   .side { border: solid var(--rule); border-width: 1px 0 0; }
   .work .slide { height: auto; aspect-ratio: 16 / 10; }
   .timer { height: 150px; }
+  .study .split { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+  .study .side { border: 0; }
   .chat .side { display: none; }
   .page.chat { flex: 1 1 0; min-height: 0; }
   .chat .split { grid-template-rows: minmax(0, 1fr); }
+}
+
+@media (max-width: 56rem) {
+  /* The grade picture lies on its side: height is the weight, width is the score */
+  .grade { grid-template-rows: auto auto; }
+  .grade-groups { flex-direction: column; gap: 14px; }
+  .grade-group { grid-template-rows: auto auto; }
+  .grade-name { grid-row: 1; margin: 0 0 5px; }
+  .grade-name br { display: none; }
+  .grade-name span { margin-left: 6px; }
+  .grade-parts { flex-direction: column; align-items: flex-start; }
+  .grade-parts .block, .grade-parts .is-thin { flex: none; display: flex; align-items: baseline; justify-content: flex-start; width: calc(var(--score) * 1%); height: calc(var(--weight) * 2px + 22px); padding: 5px 10px; text-align: left; }
+  .grade-goal { top: 0; right: auto; bottom: 0; left: calc(var(--score) * 1%); border: 0; border-left: 1px dashed var(--control-edge); }
+  .grade-goal span { right: 0; left: auto; white-space: nowrap; }
 }
 
 @media (max-width: 44rem) {
@@ -119,7 +152,7 @@
   .today .day:not(.is-today) :is(.block, .flag) { padding: 0; font-size: 0; }
   .today .day:not(.is-today) .block > * { font-size: 0; }
   .today .day:not(.is-today) .flag { justify-content: center; gap: 0; margin: 0; padding-bottom: 3px; }
-  .today .day-name { bottom: -26px; }
+  .today .day-name { bottom: -28px; }
   .today .day:not(.is-today) .day-name { right: 0; left: 0; text-align: center; }
   .today .day:not(.is-today) .day-name b { font-size: 0; }
   .today .day:not(.is-today) .day-name::after { content: ""; position: absolute; bottom: -4px; left: -3px; right: -3px; height: 260px; }
@@ -137,27 +170,16 @@
   .week-strip .dot { width: 6px; height: 6px; border-radius: 2px; }
   .agenda-day { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 8px; }
   .agenda-day time { padding-top: 6px; color: var(--ink-soft); font-size: var(--text-small); text-align: right; }
+  .agenda-day .block > span:first-child { white-space: nowrap; }
   .agenda-day .block { height: calc(var(--hours) * 40px); min-height: 32px; padding: 6px 11px; font-size: var(--text-body); }
   .agenda-day .now-line { grid-column: 1 / -1; margin: 2px 0; }
 
-  /* The grade picture lies on its side: height is the weight, width is the score */
   .course-page .page-head { display: block; }
   .course-page .choice { margin-top: 14px; }
   .course-page .choice button { flex: 1; padding: 4px; }
-  .grade { grid-template-rows: auto auto; }
   .grade-says { display: block; }
   .grade-says .button { margin-top: 12px; }
-  .grade-groups { flex-direction: column; gap: 14px; }
-  .grade-group { grid-template-rows: auto auto; }
-  .grade-name { grid-row: 1; margin: 0 0 5px; }
-  .grade-name br { display: none; }
-  .grade-name span { margin-left: 6px; }
-  .grade-parts { flex-direction: column; align-items: flex-start; }
-  .grade-parts .block, .grade-parts .is-thin { flex: none; display: flex; align-items: baseline; justify-content: flex-start; width: calc(var(--score) * 1%); height: calc(var(--weight) * 2px + 22px); padding: 5px 10px; text-align: left; }
-  .grade-goal { top: 0; right: auto; bottom: 0; left: calc(var(--score) * 1%); border: 0; border-left: 1px dashed var(--control-edge); }
-  .grade-goal span { right: 0; left: auto; white-space: nowrap; }
 
-  .study .split { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
   .study .side { padding: 0 var(--gutter); border: 0; overflow: visible; }
   .study .side-more { display: none; }
   .timer { height: 112px; margin-bottom: 10px; }
@@ -185,4 +207,8 @@
 @media (max-width: 22rem) {
   .next-time { font-size: var(--text-time); }
   .today .day .block small { display: none; }
+}
+
+@media (forced-colors: active) {
+  .week-day.is-today b { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }

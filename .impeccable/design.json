@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-28T00:11:53Z",
+  "generatedAt": "2026-12-28T00:21:42Z",
   "title": "Design System: Project COM",
   "extensions": {
     "colorMeta": {
@@ -615,7 +615,7 @@
     "rules": [
       {
         "name": "The Color and Name Rule",
-        "body": "A course color never stands alone: the name is in the block, or beside the dot. Where a dot stands at the end of a row, the name goes in an `.sr-only` next to it, and the row's title says what it is. On the phone, the other days on Today are only shapes: their words stay in the page for screen readers, and the whole day opens the calendar.",
+        "body": "A course color never stands alone. Every block, flag and dot carries the course's name in words: visible where there is room (\"Chem, tonight 11:59\"), else in an `.sr-only`. In a block the hidden words are the course, the length and the state: \", Stats, 1 h 15 min, class\". A block without a visible time starts them with the time. On the phone, the other days on Today are only shapes: their words stay in the page for screen readers, and the whole day opens the calendar.",
         "section": "colors"
       },
       {
@@ -638,7 +638,7 @@
       "**Do** show time as blocks, with the same meaning everywhere.",
       "**Do** use the variables for every color and text size.",
       "**Do** say why something moved, and where a fact comes from.",
-      "**Do** make every touch target 44px high on phones, except checkboxes (24px) and the parts of a choice (38px).",
+      "**Do** make every touch target 44px high on phones, except checkboxes (24px, with a larger area around them) and the parts of a choice (38px).",
       "**Do** write short, plain words with real times and numbers."
     ],
     "donts": [
@@ -655,6 +655,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "fb98067d2515729cd33a1abcd3ca7823bd9359f7a25d7f21a4ea3c4ba2f5b0ea"
+    "digest": "d6cae6daf286d21943b7e4051cc90c9dac23ea2701ae1d45a1499df47c7f6477"
   }
 }

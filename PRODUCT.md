@@ -73,4 +73,4 @@ Everything here is planned, not built. Section 0 is still testing whether slide 
 - Every screen works with a keyboard alone and with a screen reader.
 - Contrast is readable, and color is never the only signal.
 - No sideways scrolling at 320 px, and targets are at least 24 by 24 px (WCAG 2.2, 1.4.10 and 2.5.8).
-- Automatic accessibility checks are planned for every screen, in light and dark, at 360 and 1280 px.
+- Automatic accessibility checks are planned for every screen, in light and dark, at the widths listed in DESIGN.md.

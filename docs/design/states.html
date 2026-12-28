@@ -23,7 +23,8 @@
   <symbol id="plus" viewBox="0 0 18 18"><path d="M9 3.500v11M3.5 9h11"/></symbol>
 </svg>
 <a class="skip" href="#content">Skip to content</a>
-<header class="titlebar">
+<!-- In the app the title bar has no "desktop-only": the window always draws it, and the phone never does. -->
+<header class="titlebar desktop-only">
   <span class="app-name">Project COM</span>
   <button class="command"><svg class="icon" aria-hidden="true"><use href="#find"/></svg>Ask, add or find anything<kbd>Ctrl K</kbd></button>
   <div class="window-buttons"><button aria-label="Minimize" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10"/></svg></button><button aria-label="Maximize" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" rx="1"/></svg></button><button aria-label="Close" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m0 0 10 10M10 0 0 10"/></svg></button></div>
@@ -37,16 +38,16 @@
   <a class="desktop-only" href="states.html#question-part"><svg class="icon" aria-hidden="true"><use href="#question"/></svg>Needs you<span class="count">1<span class="sr-only"> question</span></span></a>
   <a class="phone-only" href="#more"><svg class="icon" aria-hidden="true"><use href="#more"/></svg>More<span class="count">1<span class="sr-only"> question</span></span></a>
   <h2>Courses, next due</h2>
-  <a class="nav-course" href="course.html"><i class="dot" data-course="coral"></i>Bio<span>Fri</span></a>
-  <a class="nav-course" href="course.html"><i class="dot" data-course="blue"></i>Stats<span>Mon</span></a>
-  <a class="nav-course" href="course.html"><i class="dot" data-course="yellow"></i>Chem<span>Tonight</span></a>
-  <a class="nav-course" href="course.html"><i class="dot" data-course="violet"></i>History<span>Tomorrow</span></a>
-  <a class="nav-course" href="course.html"><i class="dot" data-course="green"></i>English<span>Thu</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="coral"></i><span class="nav-name">Bio</span><span class="nav-due">Fri</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="blue"></i><span class="nav-name">Stats</span><span class="nav-due">Mon</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="yellow"></i><span class="nav-name">Chem</span><span class="nav-due">Tonight</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="violet"></i><span class="nav-name">History</span><span class="nav-due">Tomorrow</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="green"></i><span class="nav-name">English</span><span class="nav-due">Thu</span></a>
   <a class="nav-end" href="states.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#settings"/></svg>Settings</a>
   <a class="nav-end" href="#activity"><svg class="icon" aria-hidden="true"><use href="#sync"/></svg>Synced 12 min ago</a>
 </nav>
 <main id="content" tabindex="-1">
-<div class="problem" role="status"><svg class="icon" aria-hidden="true"><use href="#alert"/></svg><span>Canvas login expired. Showing data from Tuesday 4:10 pm.</span><button class="button">Replace token</button></div>
+<div class="problem" role="status"><svg class="icon" aria-hidden="true"><use href="#alert"/></svg><span>Canvas login expired. Showing data from Tuesday 4:10.</span><button class="button">Replace token</button></div>
 <div class="page ">
 <header class="page-head"><div><h1>Parts and states</h1><p>What the other pages don't show. Settings, Activity, Needs you and the setup are pages like this one: one column.</p></div></header>
 <div class="column">
@@ -122,7 +123,7 @@
 <section aria-labelledby="empty-title">
   <h2 id="empty-title">Nothing here, and loading</h2>
   <p>Nothing is waiting for you.</p>
-  <div class="actions" role="status" aria-label="Loading your day" style="display: block"><div class="waiting"></div><div class="waiting"></div></div>
+  <div role="status" aria-label="Loading your day"><div class="waiting"></div><div class="waiting"></div></div>
 </section>
 </div>
 </div>

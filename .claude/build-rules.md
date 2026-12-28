@@ -76,7 +76,7 @@ Use any skill or command that helps, without asking. These are expected:
 - **`DESIGN.md` is approved** by the owner (27 December 2026). Screens are built with their section, from its parts and the pages in `docs/design/`. Something that isn't designed yet is made from those parts and added there ([SHARED.md](../docs/plans/SHARED.md), rule 12). The owner rejected the first look, so don't bring back anything from it.
 - Extend the approved stylesheets and keep `DESIGN.md` true.
 - Modern, with its own character, and useful first. No gradients, glow, glass, stat tiles or walls of cards.
-- Look at every screen in a browser, light and dark, at 1280, 390 and 320 px, before calling it done.
+- Look at every screen in a browser, light and dark, at 1376, 1280, 1100, 1000, 720, 390 and 320 px, and with long names and a full day, before calling it done.
 
 ## What needs the owner
 

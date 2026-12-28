@@ -22,7 +22,8 @@
   <symbol id="send" viewBox="0 0 18 18"><path d="M9 15V3.500M4.5 8 9 3.5 13.5 8"/></symbol>
 </svg>
 <a class="skip" href="#content">Skip to content</a>
-<header class="titlebar">
+<!-- In the app the title bar has no "desktop-only": the window always draws it, and the phone never does. -->
+<header class="titlebar desktop-only">
   <span class="app-name">Project COM</span>
   <button class="command"><svg class="icon" aria-hidden="true"><use href="#find"/></svg>Ask, add or find anything<kbd>Ctrl K</kbd></button>
   <div class="window-buttons"><button aria-label="Minimize" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10"/></svg></button><button aria-label="Maximize" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" rx="1"/></svg></button><button aria-label="Close" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m0 0 10 10M10 0 0 10"/></svg></button></div>
@@ -36,11 +37,11 @@
   <a class="desktop-only" href="states.html#question-part"><svg class="icon" aria-hidden="true"><use href="#question"/></svg>Needs you<span class="count">1<span class="sr-only"> question</span></span></a>
   <a class="phone-only" href="#more"><svg class="icon" aria-hidden="true"><use href="#more"/></svg>More<span class="count">1<span class="sr-only"> question</span></span></a>
   <h2>Courses, next due</h2>
-  <a class="nav-course" href="course.html"><i class="dot" data-course="coral"></i>Bio<span>Fri</span></a>
-  <a class="nav-course" href="course.html"><i class="dot" data-course="blue"></i>Stats<span>Mon</span></a>
-  <a class="nav-course" href="course.html"><i class="dot" data-course="yellow"></i>Chem<span>Tonight</span></a>
-  <a class="nav-course" href="course.html"><i class="dot" data-course="violet"></i>History<span>Tomorrow</span></a>
-  <a class="nav-course" href="course.html"><i class="dot" data-course="green"></i>English<span>Thu</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="coral"></i><span class="nav-name">Bio</span><span class="nav-due">Fri</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="blue"></i><span class="nav-name">Stats</span><span class="nav-due">Mon</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="yellow"></i><span class="nav-name">Chem</span><span class="nav-due">Tonight</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="violet"></i><span class="nav-name">History</span><span class="nav-due">Tomorrow</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="green"></i><span class="nav-name">English</span><span class="nav-due">Thu</span></a>
   <a class="nav-end" href="states.html"><svg class="icon" aria-hidden="true"><use href="#settings"/></svg>Settings</a>
   <a class="nav-end" href="#activity"><svg class="icon" aria-hidden="true"><use href="#sync"/></svg>Synced 12 min ago</a>
 </nav>
@@ -67,50 +68,51 @@
 </div>
 <aside class="side" aria-label="Your week, if you apply this">
   <h2>Your week, if you apply this</h2>
-  <div class="skyline">
+  <div class="skyline" role="group" aria-label="The week as it would be" style="--most: 6.1">
+  <p class="scale"><span>6 h of classes and study</span></p>
   <article class="day">
-    <a class="day-name" href="calendar.html"><b>Tue</b> 6</a>
-    <div class="block is-gone" data-course="coral" style="--hours: 0.85"><span class="sr-only">Bio</span><span class="sr-only">, was here</span></div>
-    <div class="block is-class" data-course="blue" style="--hours: 1.25"><span class="sr-only">Stats</span><span class="sr-only">, class</span></div>
-    <div class="block" data-course="yellow" style="--hours: 2"><span class="sr-only">Problem set 4</span></div>
-    <div class="block" data-course="green" style="--hours: 1.25"><span class="sr-only">Essay</span></div>
-    <div class="block" data-course="violet" style="--hours: 0.75"><span class="sr-only">Reading 3</span></div>
+    <a class="day-name" href="calendar.html"><b>Tue</b> 6<span class="sr-only">, 5 h 15 min planned</span></a>
+    <div class="block is-gone" data-course="coral" style="--hours: 0.85"><span class="sr-only">Bio</span><span class="sr-only">, Bio, 50 min, was here</span></div>
+    <div class="block is-class" data-course="blue" style="--hours: 1.25"><span class="sr-only">Stats</span><span class="sr-only">, Stats, 1 h 15 min, class</span></div>
+    <div class="block" data-course="yellow" style="--hours: 2"><span class="sr-only">Problem set 4</span><span class="sr-only">, Chem, 2 h</span></div>
+    <div class="block" data-course="green" style="--hours: 1.25"><span class="sr-only">Essay</span><span class="sr-only">, English, 1 h 15 min</span></div>
+    <div class="block" data-course="violet" style="--hours: 0.75"><span class="sr-only">Reading 3</span><span class="sr-only">, History, 45 min</span></div>
   </article>
   <article class="day">
-    <a class="day-name" href="calendar.html"><b>Wed</b> 7</a>
-    <div class="block is-class" data-course="yellow" style="--hours: 1"><span class="sr-only">Chem</span><span class="sr-only">, class</span></div>
-    <div class="block is-class" data-course="violet" style="--hours: 1.25"><span class="sr-only">History</span><span class="sr-only">, class</span></div>
-    <div class="block" data-course="green" style="--hours: 1.25"><span class="sr-only">Essay</span></div>
-    <div class="block is-new" data-course="coral" style="--hours: 0.75"><span class="sr-only">Bio catch-up</span><span class="sr-only">, new time</span></div>
+    <a class="day-name" href="calendar.html"><b>Wed</b> 7<span class="sr-only">, 4 h 15 min planned</span></a>
+    <div class="block is-class" data-course="yellow" style="--hours: 1"><span class="sr-only">Chem</span><span class="sr-only">, Chem, 1 h, class</span></div>
+    <div class="block is-class" data-course="violet" style="--hours: 1.25"><span class="sr-only">History</span><span class="sr-only">, History, 1 h 15 min, class</span></div>
+    <div class="block" data-course="green" style="--hours: 1.25"><span class="sr-only">Essay</span><span class="sr-only">, English, 1 h 15 min</span></div>
+    <div class="block is-new" data-course="coral" style="--hours: 0.75"><span class="sr-only">Bio catch-up</span><span class="sr-only">, Bio, 45 min, new time</span></div>
   </article>
   <article class="day">
-    <a class="day-name" href="calendar.html"><b>Thu</b> 8</a>
-    <div class="block is-class" data-course="coral" style="--hours: 1.75"><span class="sr-only">Bio lab</span><span class="sr-only">, class</span></div>
-    <div class="block is-class" data-course="blue" style="--hours: 1.25"><span class="sr-only">Stats</span><span class="sr-only">, class</span></div>
-    <div class="block" data-course="green" style="--hours: 0.75"><span class="sr-only">Essay</span></div>
-    <div class="block" data-course="yellow" style="--hours: 1.5"><span class="sr-only">Midterm</span></div>
+    <a class="day-name" href="calendar.html"><b>Thu</b> 8<span class="sr-only">, 5 h 15 min planned</span></a>
+    <div class="block is-class" data-course="coral" style="--hours: 1.75"><span class="sr-only">Bio lab</span><span class="sr-only">, Bio, 1 h 45 min, class</span></div>
+    <div class="block is-class" data-course="blue" style="--hours: 1.25"><span class="sr-only">Stats</span><span class="sr-only">, Stats, 1 h 15 min, class</span></div>
+    <div class="block" data-course="green" style="--hours: 0.75"><span class="sr-only">Essay</span><span class="sr-only">, English, 45 min</span></div>
+    <div class="block" data-course="yellow" style="--hours: 1.5"><span class="sr-only">Midterm</span><span class="sr-only">, Chem, 1 h 30 min</span></div>
   </article>
   <article class="day">
-    <a class="day-name" href="calendar.html"><b>Fri</b> 9</a>
-    <div class="block is-class" data-course="yellow" style="--hours: 1"><span class="sr-only">Midterm</span><span class="sr-only">, class</span></div>
-    <div class="block" data-course="coral" style="--hours: 1"><span class="sr-only">Quiz prep</span></div>
+    <a class="day-name" href="calendar.html"><b>Fri</b> 9<span class="sr-only">, 2 h planned</span></a>
+    <div class="block is-class" data-course="yellow" style="--hours: 1"><span class="sr-only">Midterm</span><span class="sr-only">, Chem, 1 h, class</span></div>
+    <div class="block" data-course="coral" style="--hours: 1"><span class="sr-only">Quiz prep</span><span class="sr-only">, Bio, 1 h</span></div>
   </article>
   <article class="day">
-    <a class="day-name" href="calendar.html"><b>Sat</b> 10</a>
-    <div class="block is-gone" data-course="blue" style="--hours: 1.5"><span class="sr-only">Homework</span><span class="sr-only">, was here</span></div>
+    <a class="day-name" href="calendar.html"><b>Sat</b> 10<span class="sr-only">, nothing planned</span></a>
+    <div class="block is-gone" data-course="blue" style="--hours: 1.5"><span class="sr-only">Homework</span><span class="sr-only">, Stats, 1 h 30 min, was here</span></div>
   </article>
   <article class="day">
-    <a class="day-name" href="calendar.html"><b>Sun</b> 11</a>
-    <div class="block" data-course="coral" style="--hours: 1"><span class="sr-only">Reading</span></div>
-    <div class="block" data-course="violet" style="--hours: 1.25"><span class="sr-only">Outline</span></div>
-    <div class="block is-new" data-course="blue" style="--hours: 1.5"><span class="sr-only">Homework</span><span class="sr-only">, new time</span></div>
+    <a class="day-name" href="calendar.html"><b>Sun</b> 11<span class="sr-only">, 3 h 45 min planned</span></a>
+    <div class="block" data-course="coral" style="--hours: 1"><span class="sr-only">Reading</span><span class="sr-only">, Bio, 1 h</span></div>
+    <div class="block" data-course="violet" style="--hours: 1.25"><span class="sr-only">Outline</span><span class="sr-only">, History, 1 h 15 min</span></div>
+    <div class="block is-new" data-course="blue" style="--hours: 1.5"><span class="sr-only">Homework</span><span class="sr-only">, Stats, 1 h 30 min, new time</span></div>
   </article>
   <article class="day">
-    <a class="day-name" href="calendar.html"><b>Mon</b> 12</a>
-    <div class="block is-class" data-course="coral" style="--hours: 0.85"><span class="sr-only">Bio</span><span class="sr-only">, class</span></div>
-    <div class="block is-class" data-course="yellow" style="--hours: 1"><span class="sr-only">Chem</span><span class="sr-only">, class</span></div>
-    <div class="block" data-course="blue" style="--hours: 1"><span class="sr-only">Homework</span></div>
-    <div class="block" data-course="yellow" style="--hours: 1.25"><span class="sr-only">Lab report</span></div>
+    <a class="day-name" href="calendar.html"><b>Mon</b> 12<span class="sr-only">, 4 h 5 min planned</span></a>
+    <div class="block is-class" data-course="coral" style="--hours: 0.85"><span class="sr-only">Bio</span><span class="sr-only">, Bio, 50 min, class</span></div>
+    <div class="block is-class" data-course="yellow" style="--hours: 1"><span class="sr-only">Chem</span><span class="sr-only">, Chem, 1 h, class</span></div>
+    <div class="block" data-course="blue" style="--hours: 1"><span class="sr-only">Homework</span><span class="sr-only">, Stats, 1 h</span></div>
+    <div class="block" data-course="yellow" style="--hours: 1.25"><span class="sr-only">Lab report</span><span class="sr-only">, Chem, 1 h 15 min</span></div>
   </article>
 </div>
   <h3>What changes</h3>

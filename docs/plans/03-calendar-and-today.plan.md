@@ -349,8 +349,8 @@ a dropped row the student had moved, with its real start in the future -> ask "m
 - **IMPLEMENT**, for screen readers: a week is seven sections with a heading ("Tuesday, October 6, today") and a list. However it is drawn, nothing is said twice. The month is a real `<table>`; each day is a button named "October 6, 2 due, 1 exam". Each item is a button whose name holds everything: "Stats lecture, 11:00 to 12:15, Room 204, moved".
 - **IMPLEMENT**, not by color alone: the course name is always written, kinds differ by a word, and marks are words. On a narrow screen the week is `DayList`.
 - **IMPLEMENT**: view, day and filters live in the address (`?view=week&on=2026-10-05&course=..&kind=exam`), so Back works and later messages can link to it. Filters are checkboxes. When one hides something, the page says "3 things hidden by filters. [Show all]".
-- **IMPLEMENT**: the panel is a `<dialog>`: focus goes in, Escape closes, focus returns to the item.
-- **VALIDATE**: unit tests for `layout_day` (three that overlap, touching, equal) and `list_calendar` (midnight, two dates, over midnight, hidden). Playwright at 360 px and 1280 px, by keyboard only: change week, open a class, cancel it, undo. No sideways scrolling at 320 px. With the browser of the test set to Tokyo, times stay New York's and the note appears.
+- **IMPLEMENT**: in a wide window the panel is the `.side` beside the week, as in `docs/design/calendar.html`. On the phone it is a `<dialog>`: focus goes in, Escape closes, focus returns to the item.
+- **VALIDATE**: unit tests for `layout_day` (three that overlap, touching, equal) and `list_calendar` (midnight, two dates, over midnight, hidden). Playwright at 390 px and 1280 px, by keyboard only: change week, open a class, cancel it, undo. No sideways scrolling at 320 px. With the browser of the test set to Tokyo, times stay New York's and the note appears.
 
 #### 03a, Task 9: Semester map (S3-25, S)
 - **ACTION**: Build `semester_map.rs` and `SemesterMap.tsx`.
@@ -457,8 +457,8 @@ NEEDS YOU                                       QUICK ADD: check before saving
 | Touchpoint | Behavior |
 |---|---|
 | Start page | `/` is Today. With nothing connected it is 02b's "three ways in". |
-| Navigation | On the PC all screens of PRD part 7 that exist can be reached from every screen. On the phone Today, Calendar, Needs you and quick add are one tap away, the rest two. Sections 5 and 8 add Study and Chat to the first group, and quick add and Needs you then move to the second. Where and how it is drawn comes from the new `DESIGN.md`. |
-| Order | As listed, on every size. NEXT comes right after the date, and never needs scrolling. |
+| Navigation | On the PC all screens of PRD part 7 that exist can be reached from every screen. On the phone Today, Calendar, Needs you and quick add are one tap away, the rest two. Sections 5 and 8 add Study and Chat to the first group, and quick add and Needs you then move to the second. Where and how it is drawn comes from `DESIGN.md`. |
+| Order | As listed, in the HTML and on the phone. In a wide window the ten days stand above NEXT, DUE and NEEDS YOU, as in `docs/design/today.html`. NEXT never needs scrolling: on a full day the hours get lower, and in a low window NEXT stands above the days. |
 
 ### Mandatory Reading
 [Part 03a](#part-03a-time-classes-and-the-calendar): all four patterns, Task 4. [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link): DUE_VALUE, TASK_VIEW, QUESTION_CONTRACT, Tasks 3, 5, 7, 8. [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), Task 4. [Part 01a](01-canvas-connection.plan.md#part-01a-foundation): all patterns, Task 7. [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 8. `docs/prd/03-calendar-and-today.md`.
@@ -718,7 +718,7 @@ pub fn read_quick_add(text: &str, context: &QuickAddContext) -> QuickAddDraft;
 |---|---|---|
 | **Five seconds** | With 200 items, `/api/today` answers within 200 ms on the PC, and NEXT is visible within 1 second. At 360 by 640 px, NEXT with its time and place is inside the first screen, in all states, also with a problem line and a long title. | Three people who have never seen the app each see a made-up Today on a phone for 5 seconds. Then it is hidden, and they say what is next, when and where. All three must be right. Otherwise change the screen, and ask three others. |
 | **Keyboard** | Playwright without a mouse: Today, done, undo, answer a question, quick add, calendar, cancel a class. Focus is always visible, never lost after an action, and never stuck. | - |
-| **Screen readers** | `toMatchAriaSnapshot` for Today, Needs you, week, month and the panel: headings, order and full names. axe finds nothing on any screen, light and dark, 360 and 1280 px. | Narrator on the PC, and the phone's own reader: hear what is next, answer one question. |
+| **Screen readers** | `toMatchAriaSnapshot` for Today, Needs you, week, month and the panel: headings, order and full names. axe finds nothing on any screen, light and dark, at the widths in `DESIGN.md`. | Narrator on the PC, and the phone's own reader: hear what is next, answer one question. |
 | **Not color alone** | Each state's name holds its word (Task 1's labels, marks from 03a). The same tests pass with `forcedColors: "active"`. | One look at Today and the week with Windows' grayscale filter: can you still tell everything apart? |
 | **Phone width** | No sideways scrolling at 320 and 360 px on every screen of Sections 1 to 3. Buttons are at least 44 px high on phones. | Your own phone |
 
