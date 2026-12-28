@@ -567,7 +567,7 @@ Connect Canvas                                     Step 2 of 3
 
 | Touchpoint | Behavior |
 |---|---|
-| Status line, every screen. On the phone "Replace it in the app on your PC" stands in place of [Replace token], since only the window may do it. | "Working, synced 12 min ago", "Expires in 3 days. [Replace token]", "Expired. Showing data from Tue 4:10 pm", "Blocked by your school", "Offline" |
+| Status line, every screen. On the phone "Replace it in the app on your PC" stands in place of [Replace token], since only the window may do it. | "Working, synced 12 min ago", "Expires in 3 days. [Replace token]", "Expired. Showing data from Tue 4:10", "Blocked by your school", "Offline" |
 | Courses screen | Each course: last sync, what was read, what is blocked, recent changes. [Sync now] |
 | Replace token | One box and one date, under a minute. The old token stays until the new one is proven. |
 

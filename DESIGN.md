@@ -209,7 +209,7 @@ Use real headings in order. Paragraphs stop at `70ch`. Figures are tabular on th
 - **Window:** a title bar of 40px, the navigation at the left (212px), and the page with one rounded corner. `body` is the grid, and only `main` scrolls.
 - **Narrow windows:** the title bar stays in the app at every width, because the window has no other Close button. Only the phone leaves it out. The pages in `docs/design` hide it with `.desktop-only`, which the app doesn't set.
 - **Page:** `main` > `.page`. `.page-head` holds the `h1`, one line about it, and at most one choice or two buttons at the right. `--gutter` is 28px, on phones 16px.
-- **Today and Course:** a large picture, and three `.panel` side by side at the foot. What is next needs no scrolling: on a long day the hours get lower, and in windows lower than 43rem the panels stand above the days. The known limit: a day of more than about 13 hours, or of about 10 together with a `.problem`, in a window under about 730px, pushes its buttons below the edge.
+- **Today and Course:** a large picture, and three `.panel` side by side at the foot. What is next needs no scrolling: on a long day the hours get lower, and in windows lower than 43rem the panels stand above the days. The known limit: a day of more than about 12 hours, or of about 10 together with a `.problem`, in a window under about 730px, pushes its buttons below the edge.
 - **Calendar, Study, Chat:** `.split` with a `.side` of 304px (Chat 380px). These fill the window, and their parts scroll.
 - **Settings, Activity, Needs you, setup:** `.column`, at most 48rem wide, with 32px between its parts.
 - **Spacing:** 8px between buttons, 12px under a heading, 16px before actions, 18 to 24px inside a panel.

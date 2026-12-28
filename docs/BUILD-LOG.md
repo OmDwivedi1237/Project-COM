@@ -19,9 +19,9 @@ To undo a whole entry, on a new branch from `develop`: `git revert -m 1 <merge c
 
 **Checked**
 - 84 views in Edge: six pages, light and dark, seven widths from 1376 to 320 px. No sideways scrolling, no text on text, no accessibility problem found by axe, no console errors. At 1280 px a few long names in the calendar end in "...".
-- 108 views with extreme data: long names, many things due, a day of 11 hours, an empty day, low and narrow windows. "Next" is visible without scrolling in a wide window, and the window buttons never disappear. The known limit: a day of more than about 13 hours, or of about 10 together with a problem line, in a window under about 730 px.
+- 108 views with extreme data: long names, many things due, a day of 11 hours, an empty day, low and narrow windows. "Next" is visible without scrolling in a wide window, and the window buttons never disappear. The known limit: a day of more than about 12 hours, or of about 10 together with a problem line, in a window under about 730 px.
 - The Tab key on all six pages, and Windows high contrast.
-- A second agent reviewed the branch and said "fix first": 3 critical, 9 important and 13 minor findings. Its second look found the critical ones closed, and named a short list that the last commit works through.
+- A second agent reviewed the branch and said "fix first": 3 critical, 9 important and 13 minor findings. Its second look found the critical ones closed, and named a short list that is now fixed. Its last look said "ship".
 
 **Not checked:** a real Tauri window, a real phone, a screen reader, other browsers.
 
