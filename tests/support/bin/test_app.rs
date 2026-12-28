@@ -2,20 +2,19 @@
 //! It needs `STUDY_HOME`, and its first line says where it answers.
 //! `POST /test/clock` with a moment as text moves the clock, and lets the jobs look at it as each minute does.
 use std::error::Error;
-use std::path::{Component, Path};
-use std::sync::{Arc, Mutex, PoisonError};
 
 use axum::extract::{Request, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Extension, Json, Router};
-use engine::app::{Engine, answer};
+use engine::app::{Engine, Parts, answer};
 use engine::core::caller::Caller;
 use engine::core::config::read_config;
-use engine::core::errors::Result;
+use engine::core::errors::{AppError, Result};
 use engine::core::log::start_log;
 use jiff::Timestamp;
+use support::fakes::{TestClock, make_fake_platform, read_web_file, use_mock_secrets};
 use tokio::net::TcpListener;
 
 const FIRST_MOMENT: &str = "2026-10-06T12:00:00Z";
@@ -24,7 +23,7 @@ const FIRST_MOMENT: &str = "2026-10-06T12:00:00Z";
 struct TestApp {
     engine: Engine,
     router: Router,
-    clock: Arc<Mutex<Timestamp>>,
+    clock: TestClock,
 }
 
 #[tokio::main]
@@ -36,12 +35,11 @@ async fn main() -> std::result::Result<(), Box<dyn Error>> {
     let home = read_config(true)?.home;
     start_log(&home)?;
 
-    let clock = Arc::new(Mutex::new(FIRST_MOMENT.parse::<Timestamp>()?));
-    let engine_clock = Arc::clone(&clock);
-    let engine = Engine::open(&home, move || {
-        *engine_clock.lock().unwrap_or_else(PoisonError::into_inner)
-    })?;
-    engine.tick(engine.now()).await?;
+    use_mock_secrets();
+    let clock = TestClock::new(FIRST_MOMENT.parse()?);
+    let platform = make_fake_platform().0;
+    let engine = Engine::open(&home, Parts::new(clock.reader(), platform))?;
+    run_due_jobs(&engine).await?;
 
     let app = TestApp {
         router: engine.router(),
@@ -68,30 +66,34 @@ fn read_caller(args: Vec<String>) -> std::result::Result<Caller, &'static str> {
 }
 
 async fn move_clock(State(app): State<TestApp>, Json(now): Json<Timestamp>) -> Result<()> {
-    *app.clock.lock().unwrap_or_else(PoisonError::into_inner) = now;
-    app.engine.tick(now).await
+    app.clock.move_to(now);
+    run_due_jobs(&app.engine).await
 }
 
-// shortcut: reads `dist/` here, 01a Task 7 lets the engine send the web files through `read_asset`
+/// Waits for them, so that a test sees what they did.
+async fn run_due_jobs(engine: &Engine) -> Result<()> {
+    for job in engine.check_jobs().await? {
+        job.await.map_err(AppError::internal)?;
+    }
+    Ok(())
+}
+
+// shortcut: sends the web files here, 01a Task 7 lets the engine do it
 async fn answer_page_or_route(State(app): State<TestApp>, request: Request) -> Response {
     let path = request.uri().path().trim_start_matches('/');
     if path.starts_with("api/") {
         return answer(app.router, request).await;
     }
-    let path = Path::new(if path.is_empty() { "index.html" } else { path });
-    let media_type = match path.extension().and_then(|ending| ending.to_str()) {
+    let path = if path.is_empty() { "index.html" } else { path };
+    let media_type = match path.rsplit('.').next() {
         Some("html") => "text/html",
         Some("js") => "text/javascript",
         Some("css") => "text/css",
         Some("woff2") => "font/woff2",
         _ => "application/octet-stream",
     };
-    let is_inside = path
-        .components()
-        .all(|part| matches!(part, Component::Normal(_)));
-    let dist = Path::new(env!("CARGO_MANIFEST_DIR")).join("../dist");
-    match std::fs::read(dist.join(path)) {
-        Ok(file) if is_inside => ([(header::CONTENT_TYPE, media_type)], file).into_response(),
-        _ => StatusCode::NOT_FOUND.into_response(),
+    match read_web_file(path) {
+        Some(file) => ([(header::CONTENT_TYPE, media_type)], file).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
     }
 }

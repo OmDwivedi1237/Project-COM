@@ -99,7 +99,7 @@ test.describe("the open window", () => {
     expect(panicked).toMatchObject({ status: 500, body: { error: { code: "internal" } } });
     expect(app.readLog()).toContain('"cause":"on purpose"');
     const next = await read("/api/health");
-    expect(next).toMatchObject({ status: 200, body: { last_tick_at: expect.any(String) } });
+    expect(next).toMatchObject({ status: 200, body: { last_job_at: expect.any(String) } });
   });
 
   test("refuses an address that doesn't begin with /api/", async () => {
@@ -161,16 +161,16 @@ test("the app goes on without its window, and a second start opens it again", as
   const closed_at = Date.now();
   expect(app.closeWindow()).toEqual([TITLE]);
   await expect.poll(app.findWindows).toEqual([]);
-  await new Promise((done) => setTimeout(done, 62_000)); // the job ticks once a minute
+  await new Promise((done) => setTimeout(done, 62_000)); // the test job runs once a minute
   expect(app.isRunning()).toBe(true);
   expect(app.findWindows()).toEqual([]);
 
   const opened_at = Date.now();
   await app.startAgain();
   await expect.poll(app.findWindows).toEqual([TITLE]);
-  const last_tick = await (await app.findPage()).locator("time").textContent();
-  expect(Date.parse(last_tick ?? "")).toBeGreaterThan(closed_at);
-  expect(Date.parse(last_tick ?? "")).toBeLessThan(opened_at);
+  const last_job_at = await (await app.findPage()).locator("time").textContent();
+  expect(Date.parse(last_job_at ?? "")).toBeGreaterThan(closed_at);
+  expect(Date.parse(last_job_at ?? "")).toBeLessThan(opened_at);
 });
 
 test("started with --hidden there is no window, and the tray's Open and Quit do what they say", async () => {

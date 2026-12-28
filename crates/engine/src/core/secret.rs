@@ -46,11 +46,13 @@ pub fn scrub(text: &str) -> String {
 
 fn list_forms(value: &str) -> BTreeSet<String> {
     let base64 = encode_base64(value.as_bytes());
-    let debug_text = value.escape_debug().to_string();
+    // Not `escape_debug()`, which also escapes the quote that `{:?}` leaves alone.
+    let quoted = format!("{value:?}");
+    let debug_text = &quoted[1..quoted.len() - 1];
     let mut forms = BTreeSet::from([
         value.to_owned(),
         escape_for_json(value),
-        escape_for_json(&debug_text),
+        escape_for_json(debug_text),
         base64.replace('+', "-").replace('/', "_"),
         base64,
     ]);

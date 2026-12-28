@@ -4,11 +4,14 @@ use axum::extract::{DefaultBodyLimit, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use jiff::Timestamp;
 use serde::Serialize;
 use tower_http::catch_panic::CatchPanicLayer;
 use ts_rs::TS;
 
+use super::caller::Caller;
 use super::errors::{AppError, ErrorCode, Result};
+use super::jobs::read_last_run;
 use crate::app::Engine;
 
 const BODY_LIMIT_BYTES: usize = 1024 * 1024;
@@ -16,7 +19,7 @@ const BODY_LIMIT_BYTES: usize = 1024 * 1024;
 #[derive(Serialize, TS)]
 #[ts(export)]
 struct Health {
-    last_tick_at: Option<String>,
+    last_job_at: Option<Timestamp>,
 }
 
 pub fn build_router(engine: Engine) -> Router {
@@ -31,9 +34,10 @@ pub fn build_router(engine: Engine) -> Router {
 }
 
 async fn read_health(State(engine): State<Engine>) -> Result<Json<Health>> {
-    Ok(Json(Health {
-        last_tick_at: engine.read_last_tick().await?,
-    }))
+    // shortcut: always the one owner, 01a Task 7 takes the caller from the request
+    let owner = engine.owner_of(&Caller::Window);
+    let last_job_at = engine.with_db(&owner, read_last_run).await?;
+    Ok(Json(Health { last_job_at }))
 }
 
 async fn refuse_unknown_address() -> AppError {

@@ -215,11 +215,11 @@ record_activity(db, Activity { actor: Actor::User, area: "courses", kind: "cours
 // crates/engine/src/core/jobs.rs
 #[async_trait] pub trait Job: Send + Sync {
     fn name(&self) -> &'static str;
-    fn is_due(&self, at: JobMoment) -> bool;            // { now, last_finished_at, has_woken_up, has_just_started }
+    fn is_due(&self, db: &OwnerDb, at: JobMoment) -> Result<bool>;   // { now, last_started_at, last_finished_at, has_woken_up, has_just_started }
     async fn run(&self, engine: &Engine, owner: &Id, now: Timestamp) -> Result<()>;   // with_db for each step, never across a wait
 }
 ```
-One ticker in the engine checks all jobs for each owner each minute. More than 3 minutes between two checks means that the PC slept, so `has_woken_up` is true. This needs no Windows code. A job never overlaps itself, each run is its own task, and a failure or panic is stored in `job_run` and shown, never swallowed. Five days off means one run, not five.
+One ticker in the engine checks all jobs for each owner each minute. More than 3 minutes between two checks means that the PC slept, so `has_woken_up` is true. This needs no Windows code. A job never overlaps itself, each run is its own task, and a failure or panic is stored in `job_run` and shown, never swallowed. Five days off means one run, not five. `last_finished_at` is the last run that worked, `last_started_at` the last try. A job that failed is due again at the next check, so a job that could do harm by trying each minute looks at `last_started_at` and waits.
 
 #### PLATFORM
 ```rust
@@ -346,7 +346,7 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 | `test:window` | Development build with the debugging port, then the few checks of the real window |
 | `audit` | `cargo deny check`, `npm audit --omit=dev` |
 | `setup` | `scripts/setup.mjs`: `cargo-deny` into `.tools/` of this folder, later files such as `pdfium.dll` (02a). Exact versions, SHA-256 checked. Nothing outside the repo folder is changed. |
-| `tauri dev`, `tauri build` | The development build, with `--no-dev-server`; the installer |
+| `dev`, `tauri build` | The development build (`tauri dev --no-dev-server`, a script of its own, because npm can't add the flag to `tauri dev`); the installer |
 
 - **IMPLEMENT**: lints for the workspace: `unsafe_code` denied (allowed in `src-tauri`), `unwrap_used` and `expect_used` denied outside tests, `await_holding_lock` denied. `panic = "abort"` is not set. The clippy rules for `crates/rules` are in [A1](SHARED.md#a1-what-lives-where).
 - **IMPLEMENT**: `tests/architecture.rs` reads the source files and fails if: a file passes 500 lines; `crates/` names `tauri`, `windows` or `winapi`; `crates/rules` lists a crate outside the list in [A1](SHARED.md#a1-what-lives-where) or names `std::fs`, `std::net`, `std::env` or `std::time`; `rusqlite` is named outside `crates/engine/src/core` and `crates/engine/src/backup`; `reveal()` is called outside the files on a list; `src/web` names `invoke`, `fetch` or `localStorage` outside `call-api.ts` (05b adds the service worker); or `Cargo.toml` sets `panic`.
@@ -430,7 +430,7 @@ rename to backups\<stamp>\
 keep the newest 14; delete shared files that no kept backup lists
 if a second folder is set, do the same there; its failure is reported but does not undo the first
 ```
-- **IMPLEMENT**: due when the last good backup is over 24 hours old. The second folder must be a full path on a drive of this PC (`\\server\share` is refused), exist, be writable, and be outside `STUDY_HOME`. Settings warns that it will hold course data and scores.
+- **IMPLEMENT**: due when the last good backup is over 24 hours old and the last try over an hour ago. The second folder must be a full path on a drive of this PC (`\\server\share` is refused), exist, be writable, and be outside `STUDY_HOME`. Settings warns that it will hold course data and scores.
 - **GOTCHA**: a cloud drive may be paused or full. Show the age of **each** folder's last good backup.
 - **GOTCHA**: `VACUUM INTO` holds the database's lock. Copying the files doesn't need it, so it is let go first.
 - **VALIDATE**: tests for a clean copy, no secret's bytes in any backup file, a crash halfway (ignored next time), 15 backups (14 kept, no needed file lost), an unwritable second folder.

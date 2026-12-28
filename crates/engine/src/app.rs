@@ -5,29 +5,70 @@ use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
 use jiff::Timestamp;
+use rules::ids::Id;
 use tower::ServiceExt;
 
+use crate::core::caller::Caller;
 use crate::core::config::Config;
-use crate::core::database::Database;
+use crate::core::database::{Database, MIGRATIONS};
 use crate::core::errors::{Result, explain_start_failure};
+use crate::core::jobs::{Job, Jobs};
 use crate::core::log::{save_start_error, start_log};
+use crate::core::owner_db::Services;
+use crate::core::platform::Platform;
+use crate::core::registry::Registry;
 use crate::core::routes::build_router;
 
-type Clock = Arc<dyn Fn() -> Timestamp + Send + Sync>;
+type Clock = Box<dyn Fn() -> Timestamp + Send + Sync>;
+
+/// What an engine is built from. Tests bring their own.
+pub struct Parts {
+    pub clock: Clock,
+    pub platform: Platform,
+    pub registry: Registry,
+    pub jobs: Vec<Arc<dyn Job>>,
+}
+
+impl Parts {
+    pub fn new(clock: impl Fn() -> Timestamp + Send + Sync + 'static, platform: Platform) -> Self {
+        Self {
+            clock: Box::new(clock),
+            platform,
+            registry: build_registry(),
+            jobs: build_jobs(),
+        }
+    }
+}
+
+/// The only list of areas.
+pub fn build_registry() -> Registry {
+    Registry::default()
+}
+
+/// Every job of every area.
+fn build_jobs() -> Vec<Arc<dyn Job>> {
+    vec![
+        #[cfg(feature = "test-routes")]
+        Arc::new(crate::core::test_routes::TestBeat),
+    ]
+}
 
 #[derive(Clone)]
 pub struct Engine {
     pub(crate) database: Database,
-    clock: Clock,
+    pub(crate) services: Arc<Services>,
+    pub(crate) jobs: Arc<Jobs>,
+    owner: Id,
+    clock: Arc<Clock>,
 }
 
 impl Engine {
     /// The log first, then the data. The error is the text for the message box.
-    pub fn start(config: Result<Config>) -> std::result::Result<Self, String> {
+    pub fn start(config: Result<Config>, platform: Platform) -> std::result::Result<Self, String> {
         // A folder that was refused gets no file either.
         let home = config.map_err(|error| error.message)?.home;
         start_log(&home)
-            .and_then(|()| Self::open(&home, Timestamp::now))
+            .and_then(|()| Self::open(&home, Parts::new(Timestamp::now, platform)))
             .map_err(|error| {
                 let reason = explain_start_failure(&error, &home);
                 match save_start_error(&home, &error) {
@@ -38,21 +79,32 @@ impl Engine {
     }
 
     /// Opens the database in the data folder, and makes both if they aren't there.
-    pub fn open(
-        home: &Path,
-        clock: impl Fn() -> Timestamp + Send + Sync + 'static,
-    ) -> Result<Self> {
+    pub fn open(home: &Path, parts: Parts) -> Result<Self> {
         let data = home.join("data");
         std::fs::create_dir_all(&data)?;
+        let database = Database::open(&data.join("app.db"), &MIGRATIONS)?;
         Ok(Self {
-            database: Database::open(&data.join("app.db"), clock())?,
-            clock: Arc::new(clock),
+            owner: database.find_or_make_owner((parts.clock)())?,
+            database,
+            services: Arc::new(Services {
+                registry: parts.registry,
+                platform: parts.platform,
+            }),
+            jobs: Arc::new(Jobs::new(parts.jobs)),
+            clock: Arc::new(parts.clock),
         })
     }
 
     /// The only clock of the engine. Tests move it.
+    /// Whole seconds, because moments are compared as text in the database, where `:00.5Z` comes before `:00Z`.
     pub fn now(&self) -> Timestamp {
-        (self.clock)()
+        let now = (self.clock)();
+        Timestamp::from_second(now.as_second()).unwrap_or(now)
+    }
+
+    /// Whose data a request is about. One owner on each PC, so it is the same for the window and the phone.
+    pub fn owner_of(&self, _caller: &Caller) -> Id {
+        self.owner.clone()
     }
 
     pub fn router(&self) -> Router {

@@ -39,12 +39,17 @@ axum = "0.8"
 # and the release build is made by `tauri build`, from the package `study-app` alone.
 engine = { path = "../crates/engine", features = ["test-routes"] }
 jiff = { version = "0.2", features = ["serde"] }
+keyring-core = "1.1"
+rules = { path = "../crates/rules" }
+rusqlite = "0.44"
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
-rules = { path = "../crates/rules" }
+async-trait = "0.1"
 serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["test-util", "time"] }
 tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }
 ts-rs = { version = "12", features = ["jiff-impl"] }

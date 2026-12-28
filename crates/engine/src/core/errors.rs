@@ -107,7 +107,7 @@ impl IntoResponse for AppError {
             ErrorCode::LoginRefused => StatusCode::BAD_GATEWAY,
             ErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         };
-        if self.source.is_some() {
+        if self.source.is_some() || !self.context.is_empty() {
             tracing::error!(code = ?self.code, cause = self.describe_cause(), "request failed");
         }
         (

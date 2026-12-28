@@ -16,8 +16,11 @@ experiments/output/
 *.docx
 *.pptx
 *.ics
-# Except the test files. They are always made up.
-!tests/fixtures/**
+# Except documents for tests, which are always made up. Only these kinds, so that no .env file comes back.
+!tests/fixtures/**/*.pdf
+!tests/fixtures/**/*.docx
+!tests/fixtures/**/*.pptx
+!tests/fixtures/**/*.ics
 answer.json
 lectures.csv
 .claude-flow/

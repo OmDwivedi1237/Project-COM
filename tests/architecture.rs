@@ -46,7 +46,10 @@ const CRATES_FOR_RULES: [&str; 9] = [
 ];
 
 /// Where a secret may be opened: where it is defined, stored or sent.
-const FILES_THAT_REVEAL: [&str; 1] = ["crates/engine/src/core/secret.rs"];
+const FILES_THAT_REVEAL: [&str; 2] = [
+    "crates/engine/src/core/secret.rs",
+    "crates/engine/src/core/secret_store.rs",
+];
 
 #[test]
 fn every_file_follows_every_rule() {
@@ -66,6 +69,37 @@ fn every_file_follows_every_rule() {
         .flat_map(|(path, text)| RULES.iter().flat_map(move |rule| rule(path, text)))
         .collect();
     assert!(problems.is_empty(), "\n{}\n", problems.join("\n"));
+}
+
+/// The repo is public. `git add` leaves out what this answers with yes.
+fn is_ignored(path: &str) -> bool {
+    let mut git = std::process::Command::new("git");
+    let status = git
+        .args(["check-ignore", "--quiet", "--no-index", path])
+        .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/.."))
+        .status()
+        .unwrap();
+    status.success()
+}
+
+#[test]
+fn git_takes_documents_from_the_fixtures_only_and_env_files_from_nowhere() {
+    for private in [
+        ".env",
+        ".env.local",
+        "tests/fixtures/.env",
+        "tests/fixtures/.env.local",
+        "tests/fixtures/canvas/.env.production",
+        "tests/fixtures/token.dpapi",
+        "syllabus.pdf",
+        "docs/week.ics",
+    ] {
+        assert!(is_ignored(private), "{private}");
+    }
+    for made_up in ["a.pdf", "a.docx", "canvas/a.pptx", "canvas/a.ics", "a.json"] {
+        let path = format!("tests/fixtures/{made_up}");
+        assert!(!is_ignored(&path), "{path}");
+    }
 }
 
 fn keep_files_short(path: &str, text: &str) -> Vec<String> {

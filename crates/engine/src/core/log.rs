@@ -37,13 +37,12 @@ pub fn make_log(file: DailyFile) -> impl Subscriber + Send + Sync {
         .finish()
 }
 
+/// Instead of Rust's own hook, which would print the text as it is, with its secrets.
 pub fn log_panics() {
-    let previous = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |panic| {
+    std::panic::set_hook(Box::new(|panic| {
         let cause = panic.payload_as_str().unwrap_or("no words");
         let place = panic.location().map(ToString::to_string);
         tracing::error!(cause, place, "panic");
-        previous(panic);
     }));
 }
 

@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod api;
+mod platform;
+mod secret_store;
 mod stop;
 mod tray;
 mod window;
@@ -9,6 +11,8 @@ use engine::app::Engine;
 use engine::core::config::read_config;
 use tauri::{App, AppHandle, Manager, RunEvent};
 
+use crate::platform::make_platform;
+use crate::secret_store::make_store;
 use crate::stop::stop_with_message;
 
 const HIDDEN: &str = "--hidden";
@@ -39,8 +43,12 @@ fn main() {
 /// The error is the text for the student.
 fn start(app: &App) -> Result<(), String> {
     let is_development = app.config().identifier.ends_with(".dev");
-    let engine = Engine::start(read_config(is_development))?;
+    let store = make_store(&app.config().identifier)
+        .map_err(|error| format!("Windows didn't open its store for passwords: {error}"))?;
+    keyring_core::set_default_store(store);
+    let engine = Engine::start(read_config(is_development), make_platform(app.handle()))?;
     app.manage(engine.router());
+    app.manage(engine.clone());
     tauri::async_runtime::spawn(engine.run_jobs());
     tray::add_tray(app.handle())
         .map_err(|error| format!("Windows didn't show its icon in the tray: {error}"))?;

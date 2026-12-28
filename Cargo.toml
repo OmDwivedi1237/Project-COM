@@ -9,6 +9,13 @@ edition = "2024"
 rust-version = "1.96"
 publish = false
 
+# Without this, `target` grows past 10 GB. A panic still names its file and line.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [workspace.lints.rust]
 unsafe_code = "deny"
 

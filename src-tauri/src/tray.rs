@@ -1,6 +1,7 @@
-use tauri::AppHandle;
+use engine::app::Engine;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
+use tauri::{AppHandle, Manager};
 
 use crate::window::open_window;
 
@@ -22,10 +23,18 @@ pub fn add_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// As a task, so that Windows doesn't call the app frozen while it waits.
+fn quit(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        app.state::<Engine>().finish_jobs().await;
+        app.exit(0);
+    });
+}
+
 pub fn run_item(app: &AppHandle, item: &str) {
     match item {
         OPEN => open_window(app),
-        QUIT => app.exit(0),
+        QUIT => quit(app.clone()),
         _ => {}
     }
 }
