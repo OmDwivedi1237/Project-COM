@@ -3,16 +3,19 @@ use std::path::{Path, PathBuf};
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode, header};
+use axum::http::{HeaderMap, Request, StatusCode, header};
 use engine::app::{Engine, Parts, answer};
 use engine::core::caller::Caller;
 use engine::core::errors::Result;
 use engine::core::owner_db::{OwnerDb, make_id};
 use rules::ids::Id;
 use rusqlite::Connection;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::fakes::{Asked, TestClock, make_fake_platform, use_mock_secrets};
+
+/// Windows chooses a free one, so no test meets an app that runs on this PC.
+pub const ANY_PORT: u16 = 0;
 
 /// A folder of its own for one test, removed at the end.
 pub struct TestFolder(PathBuf);
@@ -64,19 +67,26 @@ pub struct RunningApp {
     pub clock: TestClock,
     pub asked: Asked,
     owners: BTreeMap<String, Id>,
-    router: Router,
     folder: TestFolder, // last, so that the database is closed before the folder goes
 }
 
 pub struct Answer {
     pub status: StatusCode,
+    pub headers: HeaderMap,
     pub content_type: String,
     pub body: Vec<u8>,
 }
 
 impl Answer {
-    pub fn json(&self) -> serde_json::Value {
+    pub fn json(&self) -> Value {
         serde_json::from_slice(&self.body).expect("the answer is JSON")
+    }
+
+    /// The words for the student, of an answer that has to be a refusal.
+    pub fn problem(&self) -> String {
+        let body = self.json();
+        let words = body["error"]["message"].as_str();
+        words.expect("the one error shape").to_owned()
     }
 }
 
@@ -93,7 +103,7 @@ pub async fn make_test_app_with(
     let folder = TestFolder::new();
     let clock = TestClock::new(wanted.now.parse().expect("a moment"));
     let (platform, asked) = make_fake_platform();
-    let mut parts = Parts::new(clock.reader(), platform);
+    let mut parts = Parts::new(clock.reader(), platform, ANY_PORT);
     change(&mut parts);
     let engine = Engine::open(folder.path(), parts).expect("the engine opens in an empty folder");
 
@@ -107,7 +117,6 @@ pub async fn make_test_app_with(
         owners.insert((*name).to_owned(), id);
     }
     RunningApp {
-        router: engine.router(),
         engine,
         clock,
         asked,
@@ -164,31 +173,60 @@ impl RunningApp {
         Connection::open(file).expect("the database file")
     }
 
-    pub async fn get(&self, path: &str) -> Answer {
-        self.request(
-            Request::get(path)
-                .body(Body::empty())
-                .expect("a valid request"),
-        )
-        .await
+    pub fn home(&self) -> &Path {
+        self.folder.path()
     }
 
-    pub async fn request(&self, request: Request<Body>) -> Answer {
-        let response = answer(self.router.clone(), request).await;
-        let status = response.status();
-        let content_type = response
-            .headers()
-            .get(header::CONTENT_TYPE)
-            .map(|value| value.to_str().expect("a readable content type").to_owned())
-            .unwrap_or_default();
-        let body = to_bytes(response.into_body(), usize::MAX)
-            .await
-            .expect("a whole body")
-            .to_vec();
-        Answer {
-            status,
-            content_type,
-            body,
-        }
+    pub async fn get(&self, path: &str) -> Answer {
+        let owner = self.engine.owner_of(&Caller::Window);
+        self.ask(&owner, "GET", path, None).await
+    }
+
+    /// As the window of this owner.
+    pub async fn request(
+        &self,
+        owner: &str,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+    ) -> Answer {
+        self.ask(self.owner(owner), method, path, body).await
+    }
+
+    async fn ask(&self, owner: &Id, method: &str, path: &str, body: Option<Value>) -> Answer {
+        let request = Request::builder().method(method).uri(path);
+        let request = match body {
+            Some(body) => request
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string())),
+            None => request.body(Body::empty()),
+        };
+        let router = self.engine.with_owner(owner.clone()).router(Caller::Window);
+        read_answer(router, request.expect("a valid request")).await
+    }
+
+    /// Exactly this request, by the way in of the window or of the phone.
+    pub async fn send(&self, caller: Caller, request: Request<Body>) -> Answer {
+        read_answer(self.engine.router(caller), request).await
+    }
+}
+
+async fn read_answer(router: Router, request: Request<Body>) -> Answer {
+    let response = answer(router, request).await;
+    let status = response.status();
+    let headers = response.headers().clone();
+    let content_type = headers
+        .get(header::CONTENT_TYPE)
+        .map(|value| value.to_str().expect("a readable content type").to_owned())
+        .unwrap_or_default();
+    let body = to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("a whole body")
+        .to_vec();
+    Answer {
+        status,
+        headers,
+        content_type,
+        body,
     }
 }

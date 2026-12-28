@@ -8,6 +8,7 @@ mod tray;
 mod window;
 
 use engine::app::Engine;
+use engine::core::caller::Caller;
 use engine::core::config::read_config;
 use tauri::{App, AppHandle, Manager, RunEvent};
 
@@ -47,8 +48,11 @@ fn start(app: &App) -> Result<(), String> {
         .map_err(|error| format!("Windows didn't open its store for passwords: {error}"))?;
     keyring_core::set_default_store(store);
     let engine = Engine::start(read_config(is_development), make_platform(app.handle()))?;
-    app.manage(engine.router());
+    app.manage(engine.router(Caller::Window));
+    app.manage(api::SeenIds::default());
     app.manage(engine.clone());
+    let phone = engine.clone();
+    tauri::async_runtime::spawn(async move { phone.start_phone_access().await });
     tauri::async_runtime::spawn(engine.run_jobs());
     tray::add_tray(app.handle())
         .map_err(|error| format!("Windows didn't show its icon in the tray: {error}"))?;

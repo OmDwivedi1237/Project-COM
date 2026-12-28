@@ -4,17 +4,20 @@
 use std::error::Error;
 
 use axum::extract::{Request, State};
-use axum::http::{StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::http::{HeaderValue, header};
+use axum::middleware::{Next, from_fn};
+use axum::response::Response;
 use axum::routing::post;
-use axum::{Extension, Json, Router};
+use axum::{Json, Router};
 use engine::app::{Engine, Parts, answer};
 use engine::core::caller::Caller;
 use engine::core::config::read_config;
 use engine::core::errors::{AppError, Result};
 use engine::core::log::start_log;
 use jiff::Timestamp;
-use support::fakes::{TestClock, make_fake_platform, read_web_file, use_mock_secrets};
+use support::fakes::{TestClock, make_fake_platform, use_mock_secrets};
+use support::make_test_app::ANY_PORT;
+use support::phone::{HOST, LOGIN, ORIGIN, approve_phone};
 use tokio::net::TcpListener;
 
 const FIRST_MOMENT: &str = "2026-10-06T12:00:00Z";
@@ -38,19 +41,25 @@ async fn main() -> std::result::Result<(), Box<dyn Error>> {
     use_mock_secrets();
     let clock = TestClock::new(FIRST_MOMENT.parse()?);
     let platform = make_fake_platform().0;
-    let engine = Engine::open(&home, Parts::new(clock.reader(), platform))?;
+    let engine = Engine::open(&home, Parts::new(clock.reader(), platform, ANY_PORT))?;
     run_due_jobs(&engine).await?;
 
     let app = TestApp {
-        router: engine.router(),
-        engine,
+        router: engine.router(caller),
+        engine: engine.clone(),
         clock,
     };
     let router = Router::new()
         .route("/test/clock", post(move_clock))
-        .fallback(answer_page_or_route)
-        .layer(Extension(caller))
+        .fallback(answer_as_engine)
         .with_state(app);
+    let router = match caller {
+        Caller::Window => router,
+        Caller::Phone => {
+            approve_phone(&engine).await?;
+            router.layer(from_fn(act_as_tailscale))
+        }
+    };
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     println!("http://{}", listener.local_addr()?);
     axum::serve(listener, router).await?;
@@ -78,22 +87,20 @@ async fn run_due_jobs(engine: &Engine) -> Result<()> {
     Ok(())
 }
 
-// shortcut: sends the web files here, 01a Task 7 lets the engine do it
-async fn answer_page_or_route(State(app): State<TestApp>, request: Request) -> Response {
-    let path = request.uri().path().trim_start_matches('/');
-    if path.starts_with("api/") {
-        return answer(app.router, request).await;
+async fn answer_as_engine(State(app): State<TestApp>, request: Request) -> Response {
+    answer(app.router, request).await
+}
+
+/// What Tailscale Serve does: the browser of the test is on the approved phone, at the approved address.
+async fn act_as_tailscale(mut request: Request, next: Next) -> Response {
+    let headers = request.headers_mut();
+    let own_address = headers
+        .insert(header::HOST, HeaderValue::from_static(HOST))
+        .map(|host| [b"http://", host.as_bytes()].concat());
+    headers.insert("tailscale-user-login", HeaderValue::from_static(LOGIN));
+    // A change from another website keeps its origin, so that it is refused here too.
+    if headers.get(header::ORIGIN).map(HeaderValue::as_bytes) == own_address.as_deref() {
+        headers.insert(header::ORIGIN, HeaderValue::from_static(ORIGIN));
     }
-    let path = if path.is_empty() { "index.html" } else { path };
-    let media_type = match path.rsplit('.').next() {
-        Some("html") => "text/html",
-        Some("js") => "text/javascript",
-        Some("css") => "text/css",
-        Some("woff2") => "font/woff2",
-        _ => "application/octet-stream",
-    };
-    match read_web_file(path) {
-        Some(file) => ([(header::CONTENT_TYPE, media_type)], file).into_response(),
-        None => StatusCode::NOT_FOUND.into_response(),
-    }
+    next.run(request).await
 }

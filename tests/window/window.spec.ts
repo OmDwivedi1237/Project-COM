@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import type { callApi as CallApi } from "../../src/web/core/call-api.ts";
@@ -12,10 +13,27 @@ declare global {
   }
 }
 
+/** Where `invoke` really is, for calls that go around `callApi`. */
+type Internals = { __TAURI_INTERNALS__: { invoke: typeof import("@tauri-apps/api/core").invoke } };
+
 const TITLE = development.productName;
+const PHONE = { login: "sam@example.com", host: "made-up-pc.tail0000.ts.net" };
 /** The yellow dot of `/api/test/picture`. */
 const PICTURE = Buffer.from("47494638396101000100800000f2c04e0000002c00000000010001000002024401003b", "hex");
 let app: App;
+
+/** As Tailscale Serve passes on a request of the phone. */
+function askAsPhone(path: string): Promise<{ status?: number; type?: string; body: string }> {
+  return new Promise((done, fail) => {
+    const headers = { Host: PHONE.host, "Tailscale-User-Login": PHONE.login };
+    const asking = request({ host: "127.0.0.1", port: app.phonePort, path, headers, agent: false }, async (answer) => {
+      let body = "";
+      for await (const part of answer) body += part;
+      done({ status: answer.statusCode, type: answer.headers["content-type"], body });
+    });
+    asking.once("error", fail).end();
+  });
+}
 
 test.afterEach(() => app.stop());
 
@@ -67,6 +85,7 @@ test.describe("the open window", () => {
       body: {
         content_type: "application/x-made-up",
         file_name: encodeURIComponent("Übung 3.pdf"),
+        size_bytes: 256,
         bytes: Array.from({ length: 256 }, (_, index) => index),
       },
     });
@@ -89,6 +108,74 @@ test.describe("the open window", () => {
     expect(answers).toEqual([expected, expected]);
   });
 
+  test("runs a change only once when its answer got lost and Tauri sends it again", async () => {
+    const answer = await page.evaluate(async () => {
+      const realFetch = window.fetch;
+      window.fetch = async (...call) => {
+        await realFetch(...call);
+        throw new TypeError("on purpose");
+      };
+      const answer = await window.callApi("/api/test/change", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sync_minutes: 30 }),
+      });
+      window.fetch = realFetch;
+      return { status: answer.status, body: await answer.json() };
+    });
+    expect(answer).toEqual({
+      status: 409,
+      body: { error: { code: "conflict", message: "This may already have worked. Look before you try again." } },
+    });
+    expect(app.readLog().match(/"route":"\/api\/test\/change"/g)).toHaveLength(1);
+  });
+
+  test("refuses a change without an id, and remembers only the last ones", async () => {
+    const statuses = await page.evaluate(async () => {
+      const internals = (window as unknown as Internals).__TAURI_INTERNALS__;
+      const change = async (id?: string) => {
+        const headers: Record<string, string> = { "X-Method": "POST", "X-Path": "/api/test/upload" };
+        if (id !== undefined) headers["X-Request-Id"] = id;
+        const bytes = await internals.invoke<ArrayBuffer>("api", new Uint8Array(), { headers });
+        return /"status":(\d+)/.exec(new TextDecoder().decode(bytes.slice(4)))?.[1];
+      };
+      const first = crypto.randomUUID();
+      const statuses = [await change(), await change(""), await change("a".repeat(500))];
+      statuses.push(await change(first), await change(first));
+      for (let count = 0; count < 256; count++) await change(crypto.randomUUID());
+      statuses.push(await change(first));
+      return statuses;
+    });
+    expect(statuses).toEqual(["400", "400", "400", "200", "409", "200"]);
+  });
+
+  test("lets the phone in only while it is on, after the student allowed it", async () => {
+    const change = (path: string, body: object) =>
+      page.evaluate(
+        async ([path, body]) => {
+          const headers = { "Content-Type": "application/json" };
+          return (await window.callApi(path, { method: "POST", headers, body })).status;
+        },
+        [path, JSON.stringify(body)] as const,
+      );
+    await expect(askAsPhone("/")).rejects.toThrow("ECONNREFUSED");
+
+    expect(await change("/api/settings/phone", { is_on: true })).toBe(200);
+    expect((await askAsPhone("/")).status).toBe(403);
+    expect(await change("/api/settings/phone/allow", PHONE)).toBe(200);
+
+    const start = await askAsPhone("/");
+    expect(start).toMatchObject({ status: 200, type: "text/html" });
+    const script = /src="(\/assets\/[^"]+\.js)"/.exec(start.body)?.[1] ?? "no script";
+    expect(await askAsPhone(script)).toMatchObject({ status: 200, type: "text/javascript" });
+    expect(await askAsPhone("/settings")).toMatchObject({ status: 200, type: "text/html" });
+    expect((await askAsPhone("/assets/gone.js")).status).toBe(404);
+    expect((await askAsPhone("/api/me")).body).toBe('{"caller":"phone"}');
+
+    expect(await change("/api/settings/phone", { is_on: false })).toBe(200);
+    await expect(askAsPhone("/")).rejects.toThrow("ECONNREFUSED");
+  });
+
   test("still answers after a request panicked", async () => {
     const read = (path: string) =>
       page.evaluate(async (path) => {
@@ -106,9 +193,7 @@ test.describe("the open window", () => {
     for (const path of ["/index.html", "api/health", "/apis", "https://example.com/api/health"]) {
       const answer = await page.evaluate(async (path) => {
         // Straight to the command, since callApi is not what protects it.
-        const internals = (
-          window as unknown as { __TAURI_INTERNALS__: { invoke: typeof import("@tauri-apps/api/core").invoke } }
-        ).__TAURI_INTERNALS__;
+        const internals = (window as unknown as Internals).__TAURI_INTERNALS__;
         const headers = { "X-Method": "GET", "X-Path": path };
         const bytes = await internals.invoke<ArrayBuffer>("api", new Uint8Array(), { headers });
         return new TextDecoder().decode(bytes.slice(4));

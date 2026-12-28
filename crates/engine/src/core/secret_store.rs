@@ -19,7 +19,7 @@ pub struct MissingSecret {
     pub label: String,
 }
 
-/// Also replaces one. Refused inside a transaction, because the store takes no part in a rollback.
+/// Also replaces one.
 pub fn save_secret(
     db: &OwnerDb,
     name: &str,
@@ -27,11 +27,7 @@ pub fn save_secret(
     secret: &Secret,
     now: Timestamp,
 ) -> Result<()> {
-    if db.is_in_transaction() {
-        return Err(AppError::internal(
-            "a secret can't be saved inside a transaction",
-        ));
-    }
+    refuse_in_transaction(db)?;
     let value = secret.reveal().as_bytes();
     if value.len() > LONGEST_SECRET_BYTES {
         return Err(AppError::new(
@@ -71,6 +67,7 @@ pub fn read_secret(db: &OwnerDb, name: &str) -> Result<Option<Secret>> {
 }
 
 pub fn delete_secret(db: &OwnerDb, name: &str) -> Result<()> {
+    refuse_in_transaction(db)?;
     match find_entry(db, name)?.delete_credential() {
         Ok(()) | Err(Error::NoEntry) => {}
         Err(error) => return Err(explain(error)),
@@ -88,6 +85,16 @@ pub fn list_missing_secrets(db: &OwnerDb) -> Result<Vec<MissingSecret>> {
         }
     }
     Ok(missing)
+}
+
+/// The store of Windows takes no part in a rollback.
+fn refuse_in_transaction(db: &OwnerDb) -> Result<()> {
+    if db.is_in_transaction() {
+        return Err(AppError::internal(
+            "a secret can't be changed inside a transaction",
+        ));
+    }
+    Ok(())
 }
 
 /// `src-tauri` puts the name of the app in front, so that a development build has entries of its own.

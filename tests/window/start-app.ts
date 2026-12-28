@@ -16,9 +16,11 @@ export const startApp = (...args: string[]) => startAppIn(makeHome(), ...args);
 /** The same with a folder that the test has filled. `stop` removes it. */
 export async function startAppIn(home: string, ...args: string[]) {
   const port = await findFreePort();
+  const phonePort = await findFreePort();
   const env = {
     ...process.env,
     STUDY_HOME: home,
+    STUDY_PORT: String(phonePort), // never the one of an app that the student uses
     WEBVIEW2_USER_DATA_FOLDER: join(home, "webview"),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
   };
@@ -26,6 +28,8 @@ export async function startAppIn(home: string, ...args: string[]) {
   let browser: Browser | undefined;
 
   return {
+    phonePort,
+
     isRunning: () => isRunning(first),
 
     readLog: () => readFileSync(join(home, "logs", `${new Date().toISOString().slice(0, 10)}.log`), "utf8"),

@@ -8,12 +8,15 @@ use jiff::Timestamp;
 use rusqlite::Connection;
 use serde_json::json;
 use support::fakes::make_fake_platform;
-use support::make_test_app::{TestApp, TestFolder, make_test_app};
+use support::make_test_app::{ANY_PORT, TestApp, TestFolder, make_test_app};
 
 const NEXT: &str = "CREATE TABLE extra (owner_id TEXT NOT NULL) STRICT;";
 
 fn open_engine(home: &Path) -> Result<Engine> {
-    Engine::open(home, Parts::new(Timestamp::now, make_fake_platform().0))
+    Engine::open(
+        home,
+        Parts::new(Timestamp::now, make_fake_platform().0, ANY_PORT),
+    )
 }
 
 fn read_version(file: &Path) -> u32 {

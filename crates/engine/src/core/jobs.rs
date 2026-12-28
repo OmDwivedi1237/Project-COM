@@ -6,10 +6,12 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jiff::{SignedDuration, Timestamp};
 use rules::ids::Id;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::RwLock;
 use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
+use ts_rs::TS;
 
 use super::errors::{AppError, Result};
 use super::owner_db::OwnerDb;
@@ -127,8 +129,8 @@ impl Engine {
         };
         if let Err(error) = result {
             log_failure(name, &error);
-            let (now, words) = (self.now(), error.message);
-            let stored = self.with_db(&owner, move |db| save_problem(db, name, &words, now));
+            let words = error.message;
+            let stored = self.with_db(&owner, move |db| save_problem(db, name, &words));
             if let Err(error) = stored.await {
                 log_failure(name, &error);
             }
@@ -201,13 +203,13 @@ fn save_success(db: &OwnerDb, name: &str, now: Timestamp) -> Result<()> {
     .map(drop)
 }
 
-/// Makes the row if the job failed before it began.
-fn save_problem(db: &OwnerDb, name: &str, words: &str, now: Timestamp) -> Result<()> {
+/// Makes the row if the job failed before it ever began. Then there is no start to write down.
+fn save_problem(db: &OwnerDb, name: &str, words: &str) -> Result<()> {
     db.run(
-        "INSERT INTO job_run (owner_id, name, last_started_at, last_error)
-         VALUES (:owner_id, :name, :now, :words)
+        "INSERT INTO job_run (owner_id, name, last_error)
+         VALUES (:owner_id, :name, :words)
          ON CONFLICT (owner_id, name) DO UPDATE SET last_error = excluded.last_error",
-        json!({ "name": name, "now": now, "words": words }),
+        json!({ "name": name, "words": words }),
     )
     .map(drop)
 }
@@ -216,4 +218,19 @@ fn save_problem(db: &OwnerDb, name: &str, words: &str, now: Timestamp) -> Result
 pub fn read_last_run(db: &OwnerDb) -> Result<Option<Timestamp>> {
     let sql = "SELECT max(last_finished_at) FROM job_run WHERE owner_id = :owner_id";
     Ok(db.get(sql, json!({}))?.flatten())
+}
+
+/// A job whose last try failed.
+#[derive(Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct JobProblem {
+    name: String,
+    /// The words for the student.
+    message: String,
+}
+
+pub fn list_job_problems(db: &OwnerDb) -> Result<Vec<JobProblem>> {
+    let sql = "SELECT name, last_error AS message FROM job_run
+        WHERE owner_id = :owner_id AND last_error IS NOT NULL ORDER BY name";
+    db.all(sql, json!({}))
 }

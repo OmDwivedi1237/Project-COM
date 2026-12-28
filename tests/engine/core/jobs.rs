@@ -111,7 +111,7 @@ async fn make_app(jobs: &[&Arc<TestJob>]) -> RunningApp {
 #[derive(Debug, PartialEq, Deserialize)]
 struct Run {
     name: String,
-    last_started_at: String,
+    last_started_at: Option<String>,
     last_finished_at: Option<String>,
     last_error: Option<String>,
 }
@@ -124,9 +124,17 @@ async fn list_runs(app: &RunningApp) -> Vec<Run> {
 fn make_run(name: &str, finished: Option<&str>, error: Option<&str>) -> Run {
     Run {
         name: name.into(),
-        last_started_at: START.into(),
+        last_started_at: Some(START.into()),
         last_finished_at: finished.map(Into::into),
         last_error: error.map(Into::into),
+    }
+}
+
+/// It failed when it was asked if it is due, so it never ran.
+fn make_run_without_start(name: &str, error: &str) -> Run {
+    Run {
+        last_started_at: None,
+        ..make_run(name, None, Some(error))
     }
 }
 
@@ -144,7 +152,10 @@ async fn a_job_runs_once_after_a_gap_of_five_days() {
     app.run_due_jobs().await;
     assert_eq!(job.count_starts(), 2);
     let runs = list_runs(&app).await;
-    assert_eq!(runs[0].last_started_at, "2026-10-11T12:00:00Z");
+    assert_eq!(
+        runs[0].last_started_at.as_deref(),
+        Some("2026-10-11T12:00:00Z")
+    );
     assert_eq!(
         runs[0].last_finished_at.as_deref(),
         Some("2026-10-11T12:00:00Z")
@@ -167,8 +178,8 @@ async fn a_job_that_fails_or_panics_is_stored_and_the_others_still_run() {
         [
             make_run("a_fails", None, Some("Made up. Try again.")),
             make_run("b_panics", None, Some(general)),
-            make_run("c_panics_when_asked", None, Some(general)),
-            make_run("d_fails_when_asked", None, Some(general)),
+            make_run_without_start("c_panics_when_asked", general),
+            make_run_without_start("d_fails_when_asked", general),
             make_run("e_works", Some(START), None),
         ]
     );
@@ -211,7 +222,7 @@ async fn a_problem_keeps_the_moment_of_the_last_good_run() {
     app.run_due_jobs().await;
 
     let run = list_runs(&app).await.remove(0);
-    assert_eq!(run.last_started_at, "2026-10-07T12:00:00Z");
+    assert_eq!(run.last_started_at.as_deref(), Some("2026-10-07T12:00:00Z"));
     assert_eq!(run.last_finished_at.as_deref(), Some(START));
     assert_eq!(run.last_error.as_deref(), Some("Made up. Try again."));
 }

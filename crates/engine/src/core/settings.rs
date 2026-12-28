@@ -2,6 +2,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
+use super::access_guard::{PhoneLogin, is_tailnet_name};
 use super::errors::{AppError, ErrorCode, Result};
 use super::owner_db::{Json, OwnerDb};
 
@@ -17,6 +18,23 @@ pub const SYNC_MINUTES: Setting<u32> = Setting {
     key: "sync_minutes",
     fallback: || 60,
     is_ok: |minutes| *minutes >= 15,
+};
+
+/// Whether the phone listener runs.
+pub const PHONE_ACCESS: Setting<bool> = Setting {
+    key: "phone_access",
+    fallback: || false,
+    is_ok: |_| true,
+};
+/// The one login that gets in, and the address that it uses.
+pub const APPROVED_PHONE: Setting<Option<PhoneLogin>> = Setting {
+    key: "approved_phone",
+    fallback: || None,
+    is_ok: |phone| {
+        phone
+            .as_ref()
+            .is_none_or(|phone| is_tailnet_name(&phone.host))
+    },
 };
 
 /// A stored value that no longer fits, for example after an update, gives the fallback.

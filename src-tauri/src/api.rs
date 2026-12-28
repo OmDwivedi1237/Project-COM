@@ -1,7 +1,11 @@
 //! The one command. The other side of the envelope is `src/web/core/call-api.ts`.
 //!
-//! In: the raw body, and the headers `X-Method`, `X-Path`, `X-Content-Type` and `X-File-Name`.
+//! In: the raw body, and the headers `X-Method`, `X-Path`, `X-Content-Type` and `X-File-Name`. Everything but a `GET`
+//! also carries `X-Request-Id`, a UUID of its own.
 //! Out: 4 bytes with the length of the head (big-endian), the head `{ status, content_type }` as JSON, the body.
+use std::collections::VecDeque;
+use std::sync::{Mutex, PoisonError};
+
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{self, header};
@@ -12,12 +16,40 @@ use serde_json::{Value, json};
 use tauri::State;
 use tauri::ipc::{self, InvokeBody};
 
+/// The changes that were already begun. Tauri sends a failed call again by itself, also if only the answer got lost.
+#[derive(Default)]
+pub struct SeenIds(Mutex<VecDeque<String>>);
+
+// shortcut: only the last 256 changes, enough because Tauri sends again at once, raise it if screens ever do more at a time
+const IDS_KEPT: usize = 256;
+const UUID_LENGTH: usize = 36;
+
+impl SeenIds {
+    /// `false` if this change was already begun.
+    fn add(&self, id: &str) -> bool {
+        let mut ids = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if ids.iter().any(|known| known == id) {
+            return false;
+        }
+        if ids.len() == IDS_KEPT {
+            ids.pop_front();
+        }
+        ids.push_back(id.to_owned());
+        true
+    }
+}
+
 #[tauri::command]
 pub async fn api(
     router: State<'_, Router>,
+    seen: State<'_, SeenIds>,
     request: ipc::Request<'_>,
 ) -> std::result::Result<ipc::Response, String> {
-    let response = match unpack(&request) {
+    let unpacked = unpack(&request).and_then(|unpacked| {
+        refuse_second_run(&request, &unpacked, &seen)?;
+        Ok(unpacked)
+    });
+    let response = match unpacked {
         Ok(request) => answer(router.inner().clone(), request).await,
         Err(error) => error.into_response(),
     };
@@ -27,14 +59,37 @@ pub async fn api(
         .map_err(|error| error.to_string())
 }
 
+fn refuse_second_run(
+    request: &ipc::Request,
+    unpacked: &http::Request<Body>,
+    seen: &SeenIds,
+) -> Result<()> {
+    if unpacked.method() == http::Method::GET {
+        return Ok(());
+    }
+    let id = request.headers().get("x-request-id");
+    let id = id
+        .and_then(|id| id.to_str().ok())
+        .filter(|id| id.len() == UUID_LENGTH)
+        .ok_or_else(refuse)?;
+    if seen.add(id) {
+        return Ok(());
+    }
+    Err(AppError::new(
+        ErrorCode::Conflict,
+        "This may already have worked. Look before you try again.",
+    ))
+}
+
+fn refuse() -> AppError {
+    AppError::new(
+        ErrorCode::BadRequest,
+        "The app didn't understand this request.",
+    )
+}
+
 /// Only what is named here is passed on. No other header of the call reaches a route.
 fn unpack(request: &ipc::Request) -> Result<http::Request<Body>> {
-    let refuse = || {
-        AppError::new(
-            ErrorCode::BadRequest,
-            "The app didn't understand this request.",
-        )
-    };
     let read = |name| request.headers().get(name);
 
     let body = match request.body() {

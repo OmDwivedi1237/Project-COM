@@ -1,3 +1,4 @@
+use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -12,12 +13,14 @@ use crate::core::caller::Caller;
 use crate::core::config::Config;
 use crate::core::database::{Database, MIGRATIONS};
 use crate::core::errors::{Result, explain_start_failure};
+use crate::core::http::build_router;
 use crate::core::jobs::{Job, Jobs};
 use crate::core::log::{save_start_error, start_log};
 use crate::core::owner_db::Services;
+use crate::core::phone_listener::PhoneAccess;
 use crate::core::platform::Platform;
 use crate::core::registry::Registry;
-use crate::core::routes::build_router;
+use crate::core::routes;
 
 type Clock = Box<dyn Fn() -> Timestamp + Send + Sync>;
 
@@ -27,15 +30,22 @@ pub struct Parts {
     pub platform: Platform,
     pub registry: Registry,
     pub jobs: Vec<Arc<dyn Job>>,
+    /// Where the phone listener answers, on this PC only.
+    pub phone_port: u16,
 }
 
 impl Parts {
-    pub fn new(clock: impl Fn() -> Timestamp + Send + Sync + 'static, platform: Platform) -> Self {
+    pub fn new(
+        clock: impl Fn() -> Timestamp + Send + Sync + 'static,
+        platform: Platform,
+        phone_port: u16,
+    ) -> Self {
         Self {
             clock: Box::new(clock),
             platform,
             registry: build_registry(),
             jobs: build_jobs(),
+            phone_port,
         }
     }
 }
@@ -43,6 +53,14 @@ impl Parts {
 /// The only list of areas.
 pub fn build_registry() -> Registry {
     Registry::default()
+}
+
+/// The routes of every area.
+fn build_routes() -> Router<Engine> {
+    let routes = routes::routes();
+    #[cfg(feature = "test-routes")]
+    let routes = routes.merge(crate::core::test_routes::routes());
+    routes
 }
 
 /// Every job of every area.
@@ -58,6 +76,9 @@ pub struct Engine {
     pub(crate) database: Database,
     pub(crate) services: Arc<Services>,
     pub(crate) jobs: Arc<Jobs>,
+    pub(crate) phone: Arc<PhoneAccess>,
+    /// The data folder.
+    pub(crate) home: Arc<Path>,
     owner: Id,
     clock: Arc<Clock>,
 }
@@ -66,9 +87,9 @@ impl Engine {
     /// The log first, then the data. The error is the text for the message box.
     pub fn start(config: Result<Config>, platform: Platform) -> std::result::Result<Self, String> {
         // A folder that was refused gets no file either.
-        let home = config.map_err(|error| error.message)?.home;
+        let Config { home, port } = config.map_err(|error| error.message)?;
         start_log(&home)
-            .and_then(|()| Self::open(&home, Parts::new(Timestamp::now, platform)))
+            .and_then(|()| Self::open(&home, Parts::new(Timestamp::now, platform, port)))
             .map_err(|error| {
                 let reason = explain_start_failure(&error, &home);
                 match save_start_error(&home, &error) {
@@ -91,6 +112,8 @@ impl Engine {
                 platform: parts.platform,
             }),
             jobs: Arc::new(Jobs::new(parts.jobs)),
+            phone: Arc::new(PhoneAccess::new(parts.phone_port)),
+            home: home.into(),
             clock: Arc::new(parts.clock),
         })
     }
@@ -107,8 +130,23 @@ impl Engine {
         self.owner.clone()
     }
 
-    pub fn router(&self) -> Router {
-        build_router(self.clone())
+    /// For tests with several owners, until there is more than one on a PC.
+    #[cfg(feature = "test-routes")]
+    pub fn with_owner(&self, owner: Id) -> Self {
+        Self {
+            owner,
+            ..self.clone()
+        }
+    }
+
+    /// The same routes for both ways in. That of the phone lets only the approved phone through.
+    pub fn router(&self, caller: Caller) -> Router {
+        build_router(self.clone(), build_routes(), caller)
+    }
+
+    /// Where the phone listener answers now, if it does.
+    pub fn phone_address(&self) -> Option<SocketAddr> {
+        self.phone.address()
     }
 }
 

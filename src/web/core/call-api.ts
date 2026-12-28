@@ -14,6 +14,8 @@ export async function callApi(path: string, init?: RequestInit): Promise<Respons
   if (contentType) headers["X-Content-Type"] = contentType;
   const fileName = request.headers.get("X-File-Name");
   if (fileName) headers["X-File-Name"] = fileName;
+  // Tauri sends a failed call again by itself. The id is how `api.rs` runs a change only once.
+  if (request.method !== "GET") headers["X-Request-Id"] = crypto.randomUUID();
 
   // After one failed call Tauri uses a second way in, which gives bytes as a list of numbers.
   const answer = await invoke<ArrayBuffer | number[]>("api", new Uint8Array(await request.arrayBuffer()), { headers });

@@ -181,3 +181,17 @@ async fn a_secret_is_refused_inside_a_transaction() {
     assert!(error.describe_cause().contains("transaction"));
     assert_eq!(read(&app, "ana").await.as_deref(), Some("made-up-token-1"));
 }
+
+#[tokio::test]
+async fn deleting_a_secret_is_refused_inside_a_transaction() {
+    let app = make_app().await;
+    app.db("ana", save("made-up-token")).await;
+    let error = app
+        .try_db("ana", |db| db.transaction(|| delete_secret(db, NAME)))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, ErrorCode::Internal);
+    assert!(error.describe_cause().contains("transaction"));
+    assert_eq!(read(&app, "ana").await.as_deref(), Some("made-up-token"));
+    assert_eq!(list_names(&app, "ana").await.len(), 1);
+}

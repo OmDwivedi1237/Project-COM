@@ -37,7 +37,7 @@ CREATE TABLE activity (
 CREATE TABLE job_run (
   owner_id TEXT NOT NULL REFERENCES owner(id),
   name TEXT NOT NULL,
-  last_started_at TEXT NOT NULL,
+  last_started_at TEXT, -- empty as long as it failed before it began
   last_finished_at TEXT, -- the last run that worked
   last_error TEXT, -- the words for the student, until a run works again
   PRIMARY KEY (owner_id, name)

@@ -1,50 +1,168 @@
-use std::any::Any;
-
-use axum::extract::{DefaultBodyLimit, State};
-use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+//! The routes of the core itself: who asks, how the app is, settings, and opening things on the PC.
+use axum::extract::State;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use jiff::Timestamp;
-use serde::Serialize;
-use tower_http::catch_panic::CatchPanicLayer;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::access_guard::PhoneLogin;
 use super::caller::Caller;
 use super::errors::{AppError, ErrorCode, Result};
-use super::jobs::read_last_run;
+use super::http::{Input, pc_only};
+use super::jobs::{JobProblem, list_job_problems, read_last_run};
+use super::owner_db::OwnerDb;
+use super::phone_listener::PhoneState;
 use crate::app::Engine;
 
-const BODY_LIMIT_BYTES: usize = 1024 * 1024;
+pub fn routes() -> Router<Engine> {
+    Router::new()
+        .route("/api/me", get(read_me))
+        .route("/api/health", get(read_health))
+        .route("/api/settings", get(read_settings))
+        .route(
+            "/api/settings/phone",
+            post(switch_phone_access).layer(pc_only()),
+        )
+        .route(
+            "/api/settings/phone/allow",
+            post(allow_phone).layer(pc_only()),
+        )
+        .route(
+            "/api/settings/phone/refuse",
+            post(refuse_phone).layer(pc_only()),
+        )
+        .route("/api/open", post(open_target).layer(pc_only()))
+}
+
+#[derive(Serialize, TS)]
+#[ts(export)]
+struct Me {
+    caller: Caller,
+}
+
+/// So that a screen leaves out what only works in the window.
+async fn read_me(caller: Caller) -> Json<Me> {
+    Json(Me { caller })
+}
 
 #[derive(Serialize, TS)]
 #[ts(export)]
 struct Health {
+    version: &'static str,
     last_job_at: Option<Timestamp>,
+    job_problems: Vec<JobProblem>,
+    /// Why the phone can't reach the app although phone access is on.
+    phone_problem: Option<String>,
 }
 
-pub fn build_router(engine: Engine) -> Router {
-    let router = Router::new().route("/api/health", get(read_health));
-    #[cfg(feature = "test-routes")]
-    let router = router.merge(super::test_routes::routes());
-    router
-        .fallback(refuse_unknown_address)
-        .layer(DefaultBodyLimit::max(BODY_LIMIT_BYTES))
-        .layer(CatchPanicLayer::custom(answer_panic))
-        .with_state(engine)
+async fn read_health(State(engine): State<Engine>, caller: Caller) -> Result<Json<Health>> {
+    let read = |db: &OwnerDb| Ok((read_last_run(db)?, list_job_problems(db)?));
+    let (last_job_at, job_problems) = engine.with_db(&engine.owner_of(&caller), read).await?;
+    Ok(Json(Health {
+        version: env!("CARGO_PKG_VERSION"),
+        last_job_at,
+        job_problems,
+        phone_problem: engine.phone.problem(),
+    }))
 }
 
-async fn read_health(State(engine): State<Engine>) -> Result<Json<Health>> {
-    // shortcut: always the one owner, 01a Task 7 takes the caller from the request
-    let owner = engine.owner_of(&Caller::Window);
-    let last_job_at = engine.with_db(&owner, read_last_run).await?;
-    Ok(Json(Health { last_job_at }))
+#[derive(Serialize, TS)]
+#[ts(export)]
+struct Settings {
+    /// Only for the window: the logins are not for the phone.
+    phone: Option<PhoneState>,
 }
 
-async fn refuse_unknown_address() -> AppError {
-    AppError::new(ErrorCode::NotFound, "The app doesn't know this address.")
+async fn read_settings(State(engine): State<Engine>, caller: Caller) -> Result<Json<Settings>> {
+    let phone = match caller {
+        Caller::Window => Some(engine.read_phone_state().await?),
+        Caller::Phone => None,
+    };
+    Ok(Json(Settings { phone }))
 }
 
-fn answer_panic(_panic: Box<dyn Any + Send>) -> Response {
-    // The panic itself was already written to the log by `log_panics`.
-    AppError::internal("a request panicked").into_response()
+#[derive(Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+struct PhoneSwitch {
+    is_on: bool,
+}
+
+async fn switch_phone_access(
+    State(engine): State<Engine>,
+    Input(switch): Input<PhoneSwitch>,
+) -> Result<()> {
+    engine.switch_phone_access(switch.is_on).await
+}
+
+async fn allow_phone(
+    State(engine): State<Engine>,
+    Input(visitor): Input<PhoneLogin>,
+) -> Result<()> {
+    engine.allow_phone(visitor).await
+}
+
+async fn refuse_phone(State(engine): State<Engine>, Input(visitor): Input<PhoneLogin>) {
+    engine.phone.forget(&visitor);
+}
+
+/// `{ "url": "https://example.com/" }` or `{ "folder": "backups" }`.
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+enum OpenTarget {
+    Url(String),
+    Folder(OpenFolder),
+}
+
+/// By name, so that no path comes in from outside.
+#[derive(Clone, Copy, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+enum OpenFolder {
+    Backups,
+    Exports,
+}
+
+async fn open_target(State(engine): State<Engine>, Input(target): Input<OpenTarget>) -> Result<()> {
+    // On a thread for things that take a moment. It holds no lock while Windows works.
+    let open = move || {
+        let platform = &engine.services.platform;
+        match target {
+            OpenTarget::Url(url) if is_safe_url(&url) => (platform.open_url)(&url),
+            OpenTarget::Url(_) => Err(AppError::new(
+                ErrorCode::BadRequest,
+                "The app only opens web addresses that start with https://.",
+            )),
+            OpenTarget::Folder(folder) => {
+                let folder = engine.home.join(match folder {
+                    OpenFolder::Backups => "backups",
+                    OpenFolder::Exports => "exports",
+                });
+                if !folder.is_dir() {
+                    return Err(AppError::new(
+                        ErrorCode::NotFound,
+                        "This folder isn't there yet. The app makes it when it first needs it.",
+                    ));
+                }
+                (platform.open_folder)(&folder)
+            }
+        }
+    };
+    tokio::task::spawn_blocking(open)
+        .await
+        .map_err(AppError::internal)?
+}
+
+/// Windows hands the address to the browser as part of a command line. So nothing gets through that could end the
+/// quotes around it: a browser writes such signs as `%22` anyway.
+fn is_safe_url(url: &str) -> bool {
+    let is_plain = |sign: u8| sign.is_ascii_graphic() && !b"\"\\<>`".contains(&sign);
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    // A name before an `@` only looks like the address.
+    !host.is_empty() && !host.contains('@') && url.bytes().all(is_plain)
 }
