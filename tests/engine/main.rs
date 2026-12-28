@@ -8,6 +8,11 @@ mod backup {
     mod restore;
     mod this_pc;
 }
+mod canvas {
+    mod address;
+    mod client;
+    mod refusals;
+}
 mod core {
     mod access_guard;
     mod activity;
@@ -17,11 +22,16 @@ mod core {
     mod errors;
     mod http;
     mod jobs;
-    mod log;
+    pub mod log;
     mod owner_db;
     mod phone_listener;
     mod platform;
+    mod public_address;
+    mod public_fetch;
     mod routes;
     mod secret_store;
     mod settings;
+}
+mod sources {
+    mod import_records;
 }

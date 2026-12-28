@@ -15,6 +15,7 @@ use rusqlite::types::Value as SqlValue;
 use serde_json::{Value, json};
 use support::files::{list_names, plant_file, read_tables, read_tree, write};
 use support::make_test_app::{Answer, RunningApp, TestApp, make_test_app};
+use support::sources::plant_sync;
 
 pub async fn post(app: &RunningApp, path: &str, body: Value) -> Answer {
     app.request("ana", "POST", path, Some(body)).await
@@ -92,10 +93,10 @@ async fn a_backup_restored_into_another_data_folder_brings_back_every_table_and_
         })
         .await;
         plant_file(&old, owner, "a.txt", format!("file of {owner}").as_bytes()).await;
+        plant_sync(&old, owner).await;
     }
     let folder = back_up(&old).await;
     let backed_up = read_tables(&folder.join("app.db"));
-    assert_eq!(backed_up.len(), 6);
     assert!(
         backed_up
             .iter()

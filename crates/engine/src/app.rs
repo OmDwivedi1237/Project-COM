@@ -23,6 +23,7 @@ use crate::core::log::{save_start_error, start_log};
 use crate::core::owner_db::Services;
 use crate::core::phone_listener::PhoneAccess;
 use crate::core::platform::Platform;
+use crate::core::public_fetch::Network;
 use crate::core::registry::Registry;
 use crate::core::routes;
 
@@ -36,6 +37,7 @@ pub struct Parts {
     pub jobs: Vec<Arc<dyn Job>>,
     /// Where the phone listener answers, on this PC only.
     pub phone_port: u16,
+    pub network: Network,
     /// See `Config`.
     pub is_installed: bool,
 }
@@ -52,6 +54,7 @@ impl Parts {
             registry: build_registry(),
             jobs: build_jobs(),
             phone_port,
+            network: Network::closed(),
             is_installed: false,
         }
     }
@@ -91,6 +94,7 @@ pub struct Engine {
     pub(crate) data_work: Arc<Mutex<bool>>,
     pub(crate) start_news: Arc<StartNews>,
     pub(crate) is_installed: bool,
+    network: Network,
     owner: Id,
     clock: Arc<Clock>,
 }
@@ -109,6 +113,7 @@ impl Engine {
                 start_log(&home)?;
                 let parts = Parts {
                     is_installed,
+                    network: Network::open(),
                     ..Parts::new(Timestamp::now, platform, port)
                 };
                 Self::open_data(&home, parts, news)
@@ -143,6 +148,7 @@ impl Engine {
             data_work: Arc::default(),
             start_news: Arc::new(news),
             is_installed: parts.is_installed,
+            network: parts.network,
             clock: Arc::new(parts.clock),
         })
     }
@@ -150,6 +156,11 @@ impl Engine {
     /// The only clock of the engine. Tests move it.
     pub fn now(&self) -> Timestamp {
         read_clock(&self.clock)
+    }
+
+    /// For every request that leaves this PC.
+    pub fn network(&self) -> &Network {
+        &self.network
     }
 
     /// After a restore, or after everything was deleted. Then the window opens in any case.

@@ -14,6 +14,12 @@ pub mod backup {
     pub(crate) mod second_folder;
     pub mod stops;
 }
+pub mod canvas {
+    pub mod address;
+    pub mod client;
+    pub mod login;
+    pub mod token_login;
+}
 pub mod core {
     pub mod access_guard;
     pub mod activity;
@@ -29,6 +35,8 @@ pub mod core {
     pub mod owner_db;
     pub mod phone_listener;
     pub mod platform;
+    pub mod public_address;
+    pub mod public_fetch;
     pub mod registry;
     pub mod routes;
     pub mod secret;
@@ -36,4 +44,7 @@ pub mod core {
     pub mod settings;
     #[cfg(feature = "test-routes")]
     pub(crate) mod test_routes;
+}
+pub mod sources {
+    pub mod import_records;
 }

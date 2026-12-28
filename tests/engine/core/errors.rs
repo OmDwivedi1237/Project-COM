@@ -15,6 +15,10 @@ async fn every_code_answers_with_its_own_status_and_only_the_words_for_the_stude
         (ErrorCode::Conflict, 409, "conflict"),
         (ErrorCode::Offline, 503, "offline"),
         (ErrorCode::LoginRefused, 502, "login_refused"),
+        (ErrorCode::Blocked, 502, "blocked"),
+        (ErrorCode::BlockedBySchool, 502, "blocked_by_school"),
+        (ErrorCode::CanvasBusy, 502, "canvas_busy"),
+        (ErrorCode::TooLarge, 413, "too_large"),
         (ErrorCode::Internal, 500, "internal"),
     ] {
         let mut error = AppError::new(code, "Made up. Try again.");

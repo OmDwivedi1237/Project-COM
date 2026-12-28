@@ -67,7 +67,7 @@ async fn a_backup_holds_every_table_and_every_file_of_every_owner() {
     let mut copy = read_tables(&folder.join("app.db"));
     // That a backup runs is written down before it is made.
     assert_eq!(copy.remove("job_run").unwrap().len(), 1);
-    assert_eq!(copy.len(), 5);
+    assert_eq!(copy.len(), before.len() - 1);
     for (table, rows) in &copy {
         assert_eq!(rows, &before[table], "{table}");
     }
@@ -79,7 +79,10 @@ async fn a_backup_holds_every_table_and_every_file_of_every_owner() {
     let manifest: Value =
         serde_json::from_slice(&std::fs::read(folder.join("manifest.json")).unwrap()).unwrap();
     assert_eq!(manifest["format_version"], 1);
-    assert_eq!(manifest["schema_version"], 1);
+    assert_eq!(
+        manifest["schema_version"],
+        engine::core::database::MIGRATIONS.len()
+    );
     assert_eq!(manifest["app_version"], env!("CARGO_PKG_VERSION"));
     assert_eq!(manifest["made_at"], "2026-10-06T12:00:00Z");
     assert_eq!(

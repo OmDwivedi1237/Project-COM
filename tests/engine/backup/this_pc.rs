@@ -9,19 +9,22 @@ use axum::http::StatusCode;
 use engine::backup::pending::explain_failed_restore;
 use engine::core::access_guard::PhoneLogin;
 use engine::core::caller::Caller;
+use engine::core::database::{Database, MIGRATIONS};
 use engine::core::errors::AppError;
 use engine::core::owner_db::OwnerDb;
 use engine::core::settings::{
-    APPROVED_PHONE, PHONE_ACCESS, SECOND_BACKUP, START_WITH_WINDOWS, SecondBackup, read_setting,
-    save_setting,
+    APPROVED_PHONE, PHONE_ACCESS, SECOND_BACKUP, START_WITH_WINDOWS, SYNC_MINUTES, SecondBackup,
+    read_setting, save_setting,
 };
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use support::files::{list_names, plant_file, write};
 use support::make_test_app::{RunningApp, TestApp, TestFolder, make_test_app};
 use support::phone::{HOST, approve_phone, from_phone};
+use support::sources::plant_sync;
 
-use super::restore::{back_up, post, restore};
+use super::refused_backups::{edit, edit_database};
+use super::restore::{back_up, post, read_sync_minutes, restore};
 
 async fn choose_second_folder(app: &RunningApp, folder: Option<&Path>) {
     let answer = post(app, "/api/backups/second-folder", json!({ "path": folder })).await;
@@ -61,6 +64,53 @@ async fn make_app_with_old_choices(then: &Path) -> (RunningApp, std::path::PathB
     let folder = back_up(&app).await;
     app.move_clock("2026-10-08T12:00:00Z");
     (app, folder)
+}
+
+/// As the first version of the app wrote it: only its tables, with the owners and their settings.
+fn make_version_1(folder: &Path) {
+    edit_database(folder, |file| {
+        let old = file.with_extension("old");
+        std::fs::rename(file, &old).unwrap();
+        drop(Database::open(file, &MIGRATIONS[..1], |_| Ok(())).unwrap());
+        let raw = Connection::open(file).unwrap();
+        raw.execute("ATTACH ?1 AS old", [old.to_str().unwrap()])
+            .unwrap();
+        raw.execute_batch(
+            "INSERT INTO owner SELECT * FROM old.owner; INSERT INTO setting SELECT * FROM old.setting;
+             DETACH old; PRAGMA journal_mode = DELETE;",
+        )
+        .unwrap();
+        std::fs::remove_file(old).unwrap();
+    });
+    edit(folder, |manifest| manifest["schema_version"] = json!(1));
+}
+
+#[tokio::test]
+async fn a_backup_of_version_1_gets_the_new_tables_and_brings_back_no_phone_access() {
+    let then = TestFolder::new();
+    let (app, folder) = make_app_with_old_choices(then.path()).await;
+    app.db("ana", |db| save_setting(db, &SYNC_MINUTES, &45))
+        .await;
+    make_version_1(&folder);
+    let answer = restore(&app, &folder).await;
+    assert_eq!(answer.status, StatusCode::OK);
+    let app = app.close().open();
+
+    assert_eq!(read_sync_minutes(&app).await, 60);
+    let version = "SELECT user_version FROM pragma_user_version";
+    let version: u32 = app
+        .open_raw()
+        .query_row(version, [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(version as usize, MIGRATIONS.len());
+    plant_sync(&app, "ana").await;
+    for owner in ["ana", "ben"] {
+        let read = |db: &OwnerDb| {
+            let is_on = read_setting(db, &PHONE_ACCESS)?;
+            Ok((is_on, read_setting(db, &APPROVED_PHONE)?.is_none()))
+        };
+        assert_eq!(app.db(owner, read).await, (false, true), "{owner}");
+    }
 }
 
 #[tokio::test]

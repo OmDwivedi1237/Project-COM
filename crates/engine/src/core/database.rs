@@ -9,7 +9,10 @@ use super::errors::{AppError, ErrorCode, Result};
 use super::owner_db::make_id;
 
 /// The number of a file is its place in this list. A file that has been merged is never edited.
-pub const MIGRATIONS: [&str; 1] = [include_str!("../../migrations/0001-core.sql")];
+pub const MIGRATIONS: [&str; 2] = [
+    include_str!("../../migrations/0001-core.sql"),
+    include_str!("../../migrations/0002-canvas.sql"),
+];
 
 /// One connection behind one lock.
 #[derive(Clone)]

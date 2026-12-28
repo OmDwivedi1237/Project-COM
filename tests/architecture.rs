@@ -6,12 +6,11 @@ use serde_json::{Value, json};
 
 type Rule = fn(path: &str, text: &str) -> Vec<String>;
 
-const RULES: [Rule; 7] = [
+const RULES: [Rule; 6] = [
     keep_files_short,
     keep_windows_in_src_tauri,
     keep_rules_pure,
-    keep_sql_in_the_core,
-    reveal_secrets_only_where_listed,
+    keep_words_where_listed,
     call_routes_only_through_call_api,
     let_panics_unwind,
 ];
@@ -47,10 +46,36 @@ const CRATES_FOR_RULES: [&str; 9] = [
     "num-traits",
 ];
 
-/// Where a secret may be opened: where it is defined, stored or sent.
-const FILES_THAT_REVEAL: [&str; 2] = [
-    "crates/engine/src/core/secret.rs",
-    "crates/engine/src/core/secret_store.rs",
+/// Words that the program may use in these files and folders only.
+const KEPT_WORDS: [(&[&str], &[&str]); 4] = [
+    (
+        &["rusqlite", "serde_rusqlite"],
+        &["crates/engine/src/core/", "crates/engine/src/backup/"],
+    ),
+    // Where a secret may be opened: where it is defined, stored or sent.
+    (
+        &["reveal"],
+        &[
+            "crates/engine/src/core/secret.rs",
+            "crates/engine/src/core/secret_store.rs",
+            "crates/engine/src/canvas/client.rs",
+            "crates/engine/src/canvas/token_login.rs",
+        ],
+    ),
+    // The only ways out of this PC. Each checks where it goes.
+    (
+        &["reqwest"],
+        &[
+            "crates/engine/src/core/public_fetch.rs",
+            "crates/engine/src/canvas/client.rs",
+            "crates/engine/src/canvas/address.rs",
+        ],
+    ),
+    // How the student logs in to Canvas is nobody else's business.
+    (
+        &["CanvasLogin", "TokenLogin"],
+        &["crates/engine/src/canvas/"],
+    ),
 ];
 
 #[test]
@@ -174,21 +199,17 @@ fn keep_rules_pure(path: &str, text: &str) -> Vec<String> {
         .collect()
 }
 
-fn keep_sql_in_the_core(path: &str, text: &str) -> Vec<String> {
+fn keep_words_where_listed(path: &str, text: &str) -> Vec<String> {
     let is_program = path.starts_with("crates/") || path.starts_with("src-tauri/");
-    let may = ["crates/engine/src/core/", "crates/engine/src/backup/"];
-    if !is_program || !path.ends_with(".rs") || may.iter().any(|folder| path.starts_with(folder)) {
+    if !is_program || !path.ends_with(".rs") {
         return Vec::new();
     }
-    refuse_words(path, text, &["rusqlite", "serde_rusqlite"])
-}
-
-fn reveal_secrets_only_where_listed(path: &str, text: &str) -> Vec<String> {
-    let is_program = path.starts_with("crates/") || path.starts_with("src-tauri/");
-    if !is_program || FILES_THAT_REVEAL.contains(&path) {
-        return Vec::new();
-    }
-    refuse_words(path, text, &["reveal"])
+    let refused = KEPT_WORDS
+        .iter()
+        .filter(|(_, places)| !places.iter().any(|place| path.starts_with(place)));
+    refused
+        .flat_map(|(words, _)| refuse_words(path, text, words))
+        .collect()
 }
 
 fn call_routes_only_through_call_api(path: &str, text: &str) -> Vec<String> {
@@ -387,45 +408,28 @@ mod broken_examples {
     }
 
     #[test]
-    fn sql_outside_core_and_backup() {
-        let rule = keep_sql_in_the_core;
-        assert_refused(
-            rule,
-            "crates/engine/src/canvas/a.rs",
-            "use rusqlite::Connection;",
-        );
-        assert_refused(
-            rule,
-            "crates/engine/src/app.rs",
-            "serde_rusqlite::from_rows(rows)",
-        );
-        assert_refused(
-            rule,
-            "src-tauri/src/a.rs",
-            "rusqlite::Connection::open(file)",
-        );
-        assert_fine(
-            rule,
-            "crates/engine/src/core/a.rs",
-            "use rusqlite::Connection;",
-        );
-        assert_fine(
-            rule,
-            "crates/engine/src/backup/a.rs",
-            "use rusqlite::Connection;",
-        );
-    }
+    fn a_word_outside_its_files() {
+        let canvas = "crates/engine/src/canvas/a.rs";
+        let app = "crates/engine/src/app.rs";
+        let window = "src-tauri/src/a.rs";
+        let refuse = |path, text| assert_refused(keep_words_where_listed, path, text);
+        refuse(canvas, "use rusqlite::Connection;");
+        refuse(app, "serde_rusqlite::from_rows(rows)");
+        refuse(window, "rusqlite::Connection::open(file)");
+        refuse(canvas, "send(token.reveal())");
+        refuse(window, "list.map(Secret::reveal)");
+        refuse(canvas, "reqwest::get(address)");
+        refuse("crates/engine/src/core/a.rs", "use reqwest::Client;");
+        refuse(app, "login: Arc<dyn CanvasLogin>");
+        refuse("crates/engine/src/core/a.rs", "TokenLogin::new(token)");
 
-    #[test]
-    fn a_secret_that_is_opened_somewhere_else() {
-        let rule = reveal_secrets_only_where_listed;
-        assert_refused(
-            rule,
-            "crates/engine/src/canvas/a.rs",
-            "send(token.reveal())",
-        );
-        assert_refused(rule, "src-tauri/src/a.rs", "list.map(Secret::reveal)");
-        assert_fine(rule, FILES_THAT_REVEAL[0], "pub fn reveal(&self) -> &str {");
+        let allow = |path, text| assert_fine(keep_words_where_listed, path, text);
+        allow("crates/engine/src/core/a.rs", "use rusqlite::Connection;");
+        allow("crates/engine/src/backup/a.rs", "use rusqlite::Connection;");
+        allow(canvas, "TokenLogin::new(token) as Arc<dyn CanvasLogin>");
+        for (words, places) in KEPT_WORDS {
+            allow(places[0], words[0]);
+        }
     }
 
     #[test]

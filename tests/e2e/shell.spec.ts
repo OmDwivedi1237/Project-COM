@@ -59,8 +59,10 @@ test("skipping to the content leaves the navigation behind", async ({ page }) =>
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(page.locator("main")).toBeFocused();
+  const first = page.getByRole("button", { name: "Turn off starting with Windows" });
+  await expect(first).toBeVisible(); // Tab goes past what isn't loaded yet
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Turn off starting with Windows" })).toBeFocused();
+  await expect(first).toBeFocused();
 });
 
 test("with no problem the status line is there and empty", async ({ page }) => {

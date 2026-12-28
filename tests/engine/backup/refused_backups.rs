@@ -10,7 +10,7 @@ use support::make_test_app::TestFolder;
 use super::restore::{back_up, make_app_with_backup, restore};
 
 /// Changes the manifest of a backup.
-fn edit(folder: &Path, change: impl FnOnce(&mut Value)) {
+pub fn edit(folder: &Path, change: impl FnOnce(&mut Value)) {
     let file = folder.join("manifest.json");
     let mut manifest = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     change(&mut manifest);
@@ -18,7 +18,7 @@ fn edit(folder: &Path, change: impl FnOnce(&mut Value)) {
 }
 
 /// Changes the database of a backup, and makes its hash fit again.
-fn edit_database(folder: &Path, change: impl FnOnce(&Path)) {
+pub fn edit_database(folder: &Path, change: impl FnOnce(&Path)) {
     let file = folder.join("app.db");
     change(&file);
     let sha256 = hash(&std::fs::read(file).unwrap());

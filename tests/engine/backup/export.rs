@@ -4,7 +4,7 @@ use engine::core::secret::Secret;
 use engine::core::secret_store::save_secret;
 use engine::core::settings::{SYNC_MINUTES, save_setting};
 use serde_json::{Value, json};
-use support::files::{link_folder, list_names, plant_file, read_tree};
+use support::files::{link_folder, list_names, plant_file, read_tables, read_tree};
 use support::make_test_app::{Answer, RunningApp, TestApp, TestFolder, make_test_app};
 
 const STAMP: &str = "2026-10-06T12-00-00Z";
@@ -56,14 +56,21 @@ async fn an_export_has_one_json_file_for_each_table_and_only_what_belongs_to_the
         names,
         [
             "activity.json",
+            "connection.json",
+            "course.json",
             "files/0001 Syllabus.txt",
             "job_run.json",
             "manifest.json",
             "odd.json",
             "owner.json",
+            "record_change.json",
             "secret_name.json",
             "setting.json",
+            "source.json",
+            "source_record.json",
             "stored_file.json",
+            "sync_part.json",
+            "sync_run.json",
         ]
     );
     let read = |name: &str| -> Value { serde_json::from_slice(&files[name]).unwrap() };
@@ -184,10 +191,12 @@ async fn an_export_that_was_cut_off_anywhere_is_never_taken_for_a_whole_one() {
             !names.iter().any(|name| name.starts_with('.')),
             "stop {count}: {names:?}"
         );
+        // Each table, the file and the manifest.
+        let whole = read_tables(&app.home().join("data/app.db")).len() + 2;
         for name in names {
             assert_eq!(
                 read_tree(&app.home().join("exports").join(name)).len(),
-                8,
+                whole,
                 "stop {count}"
             );
         }

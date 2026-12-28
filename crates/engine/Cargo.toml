@@ -17,6 +17,8 @@ async-trait = "0.1"
 axum = "0.8"
 jiff = { version = "0.2", features = ["serde"] }
 keyring-core = "1.1"
+# `native-tls` is the TLS of Windows itself, so the certificates are those that Windows trusts.
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
 rules = { path = "../rules" }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

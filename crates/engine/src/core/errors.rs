@@ -24,6 +24,12 @@ pub enum ErrorCode {
     Conflict,
     Offline,
     LoginRefused,
+    /// The login works, but this page of Canvas is closed.
+    Blocked,
+    /// Canvas lets no app in.
+    BlockedBySchool,
+    CanvasBusy,
+    TooLarge,
     Internal,
 }
 
@@ -133,7 +139,11 @@ impl IntoResponse for AppError {
             ErrorCode::Forbidden => StatusCode::FORBIDDEN,
             ErrorCode::Conflict => StatusCode::CONFLICT,
             ErrorCode::Offline => StatusCode::SERVICE_UNAVAILABLE,
-            ErrorCode::LoginRefused => StatusCode::BAD_GATEWAY,
+            ErrorCode::LoginRefused
+            | ErrorCode::Blocked
+            | ErrorCode::BlockedBySchool
+            | ErrorCode::CanvasBusy => StatusCode::BAD_GATEWAY,
+            ErrorCode::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             ErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         };
         if self.source.is_some() || !self.context.is_empty() {
