@@ -84,7 +84,7 @@ Checked 27 December 2026. The pages behind the decisions are linked in SHARED's 
 
 | Topic | Source | Key takeaway |
 |---|---|---|
-| Config file | [Reference](https://v2.tauri.app/reference/config/) | A second file given with `--config` is merged over the first. Used for the development build. |
+| Config file | [Reference](https://v2.tauri.app/reference/config/) | A second file is merged over the first. For the development build `build.rs` does it, by the variable `TAURI_CONFIG`, so that a plain `cargo build` gets it too. |
 | SQL parameters | [rusqlite `Error`](https://docs.rs/rusqlite/latest/rusqlite/enum.Error.html) | Binding a name that the statement doesn't have gives `InvalidParameterName`. The owner rule uses this. |
 | SQLite copy | [VACUUM](https://www.sqlite.org/lang_vacuum.html) | `VACUUM INTO` makes a consistent copy while in use. The target must not exist. An interrupted copy can be corrupt. |
 | Panics in a request | [`catch_panic`](https://docs.rs/tower-http/latest/tower_http/catch_panic/index.html) | Turns a panic in a handler into an answer |
@@ -95,7 +95,7 @@ Checked 27 December 2026. The pages behind the decisions are linked in SHARED's 
 ### Chosen libraries
 | Library | For | Why this one |
 |---|---|---|
-| `tauri` 2, `tauri-build`, plugins `single-instance`, `autostart`, `opener` | Window, tray, installer, one copy, start with Windows, the student's browser | The owner's choice, and the official plugins |
+| `tauri` 2, `tauri-build`, plugins `single-instance`, `opener`; `windows-registry` for start with Windows | Window, tray, installer, one copy, start with Windows, the student's browser | The owner's choice, and the official plugins |
 | `axum`, `tower-http`, `tokio` | Routes, for window and phone | Can be called without a port. `tokio` is Tauri's runtime already. |
 | `rusqlite` with `bundled`; `serde_rusqlite` | Database; a row to a struct by column names | SQLite inside the program, full-text search included. The second one also turns [0 and 1 into `bool`](https://docs.rs/serde_rusqlite/latest/serde_rusqlite/). |
 | `serde`, `serde_json`, `ts-rs` with `jiff-impl` | Data in and out, types for the web side | One struct gives the check, the JSON and the TypeScript type |
@@ -109,7 +109,7 @@ Checked 27 December 2026. The pages behind the decisions are linked in SHARED's 
 Not chosen: an ORM (plain SQL is short and visible), a data-fetching library, a CSS framework, a second test runner for the web side, a file-dialog plugin (a folder is typed or pasted).
 
 ### Patterns to Mirror
-All of these are **planned, not yet real code**. Later plans cite them by heading.
+All of these are real code since Section 1. Where a detail differs, the code is right. Later plans cite them by heading.
 
 #### NAMING_CONVENTION
 Rust files, functions, fields, tables and columns are `snake_case`, tables singular, types `PascalCase`. React files are `PascalCase.tsx`, other web files `kebab-case.ts`. Functions start with a verb. JSON and generated types keep the Rust names ([Names in two languages](SHARED.md#names-in-two-languages)). Moments end in `_at` (`Timestamp`, UTC text `2026-10-06T03:59:00Z`), plain dates in `_on` (`Date`, `2026-10-06`), amounts carry a unit (`size_bytes`). `Id(String)` holds a UUID as text. New ones are made in the engine.
@@ -208,18 +208,19 @@ record_activity(db, Activity { actor: Actor::User, area: "courses", kind: "cours
     summary: "Renamed BIO 101 to Bio".into(), reason: "You changed it".into(),
     undo: Some(json!({ "course_id": id, "previous_name": previous })) }, now)?;      // same transaction as the change
 ```
-`undo_activity` runs the handler registered under `kind`, marks the entry `undone_at`, and records the undo. If the thing changed again since, the handler answers `Conflict` rather than overwriting. `undo: None` means "cannot be undone", and the summary says so.
+`undo_activity` runs the handler registered under `kind`, marks the entry `undone_at`, and records the undo. If the thing changed again since, the handler answers `Conflict` rather than overwriting. `undo: None` means "cannot be undone", and the summary says so. That sentence is for things that somebody did. An entry that only tells what Canvas changed, or a reminder, has nothing to undo and leaves it out.
 
 #### JOB_PATTERN
 ```rust
 // crates/engine/src/core/jobs.rs
 #[async_trait] pub trait Job: Send + Sync {
     fn name(&self) -> &'static str;
-    fn is_due(&self, at: JobMoment) -> bool;            // { now, last_finished_at, has_woken_up, has_just_started }
+    fn title(&self) -> &'static str;   // for the student: "The backup"
+    fn is_due(&self, db: &OwnerDb, at: JobMoment) -> Result<bool>;   // { now, last_started_at, last_finished_at, has_woken_up, has_just_started }
     async fn run(&self, engine: &Engine, owner: &Id, now: Timestamp) -> Result<()>;   // with_db for each step, never across a wait
 }
 ```
-One ticker in the engine checks all jobs for each owner each minute. More than 3 minutes between two checks means that the PC slept, so `has_woken_up` is true. This needs no Windows code. A job never overlaps itself, each run is its own task, and a failure or panic is stored in `job_run` and shown, never swallowed. Five days off means one run, not five.
+One ticker in the engine checks all jobs for each owner each minute. More than 3 minutes between two checks means that the PC slept, so `has_woken_up` is true. This needs no Windows code. A job never overlaps itself, each run is its own task, and a failure or panic is stored in `job_run` and shown, never swallowed. Five days off means one run, not five. `last_finished_at` is the last run that worked, `last_started_at` the last try. A job that failed is due again at the next check, so a job that could do harm by trying each minute looks at `last_started_at` and waits. The message of a failed job is shown as it is, so it is whole sentences that say what broke and one way to fix it: "The backup didn't work. The folder is full. Free some space." An error without words of its own gets them from the job's `title`.
 
 #### PLATFORM
 ```rust
@@ -252,7 +253,7 @@ The whole contract, from PRD part 10. **Each table is created only by the sectio
 | `job_run` | `name`, `last_started_at`, `last_finished_at`, `last_error` | 1a |
 | `stored_file` | `sha256`, `size_bytes`, `media_type`, `original_name`, `created_at` | 1a |
 | `source` | `id`, `kind` (canvas_api, calendar_link, upload, manual), `label` | 1b |
-| `connection` | `id`, `source_id`, `kind`, `base_url`, `canvas_user_id`, `expires_on`, `last_ok_at`, `last_problem` | 1b |
+| `connection` | `id`, `source_id`, `kind`, `base_url`, `canvas_user_id`, `expires_on`, `last_problem` | 1b |
 | `course` | `id`, `source_id`, `external_id`, `name`, `short_name`, `color`, `term_*`, `time_zone`, `is_followed`, `removed_at` | 1b |
 | `source_record` | `id`, `source_id`, `course_id`, `kind`, `external_id`, `title`, `web_url`, `due_at`, `payload` (JSON), `removed_at` | 1b |
 | `record_change` | `id`, `record_id`, `run_id`, `change`, `field`, `old_value`, `new_value`, `seen_at` | 1b |
@@ -346,7 +347,7 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 | `test:window` | Development build with the debugging port, then the few checks of the real window |
 | `audit` | `cargo deny check`, `npm audit --omit=dev` |
 | `setup` | `scripts/setup.mjs`: `cargo-deny` into `.tools/` of this folder, later files such as `pdfium.dll` (02a). Exact versions, SHA-256 checked. Nothing outside the repo folder is changed. |
-| `tauri dev`, `tauri build` | The development build, with `--no-dev-server`; the installer |
+| `dev`, `tauri build` | The development build (`tauri dev --no-dev-server`, a script of its own, because npm can't add the flag to `tauri dev`); the installer |
 
 - **IMPLEMENT**: lints for the workspace: `unsafe_code` denied (allowed in `src-tauri`), `unwrap_used` and `expect_used` denied outside tests, `await_holding_lock` denied. `panic = "abort"` is not set. The clippy rules for `crates/rules` are in [A1](SHARED.md#a1-what-lives-where).
 - **IMPLEMENT**: `tests/architecture.rs` reads the source files and fails if: a file passes 500 lines; `crates/` names `tauri`, `windows` or `winapi`; `crates/rules` lists a crate outside the list in [A1](SHARED.md#a1-what-lives-where) or names `std::fs`, `std::net`, `std::env` or `std::time`; `rusqlite` is named outside `crates/engine/src/core` and `crates/engine/src/backup`; `reveal()` is called outside the files on a list; `src/web` names `invoke`, `fetch` or `localStorage` outside `call-api.ts` (05b adds the service worker); or `Cargo.toml` sets `panic`.
@@ -360,7 +361,7 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 - **ACTION**: Build `config.rs`, `errors.rs`, `secret.rs`, `log.rs`.
 - **MIRROR**: ERROR_HANDLING, LOGGING_PATTERN
 - **IMPLEMENT**: `STUDY_HOME` must be an absolute path, not inside the repo, and not inside a folder of OneDrive, Dropbox or Google Drive (by the folder names Windows and those programs use). Scrubbing replaces each known secret, its URL-encoded and its base64 form.
-- **GOTCHA**: a program with a window has no console. Logs go to the file, and errors before the log exists go to `logs\startup-error.log`. If the app can't start (newer database, folder not writable, disk full), it shows one window with the reason and [Quit], never nothing.
+- **GOTCHA**: a program with a window has no console. Logs go to the file, and errors before the log exists go to `logs\startup-error.log`. If the app can't start (newer database, folder not writable, disk full), it shows Windows' own message box with the reason, and its OK ends the program. Never nothing. (Not a web window: it must work when the web side can't.)
 - **VALIDATE**: tests plant a secret in a message, a field, a nested error cause and an address, and find it in no log line; a panic is written to the log.
 
 #### 01a, Task 4: Database, migrations and the owner rule
@@ -392,7 +393,7 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 #### 01a, Task 7: Routes, and private access from the phone (S1-33)
 - **ACTION**: Build `http.rs`, `caller.rs`, `phone_listener.rs`, `access_guard.rs` and the core's `routes.rs`.
 - **MIRROR**: SERVICE_AND_ROUTE_PATTERN
-- **IMPLEMENT**: one `Router` with, from outside to inside: catch a panic, log (method, route pattern, status, time; never the address with its values), body limit, `Caller`, `pc_only`, the route. 25 MB are set on routes named as uploads. An unknown address under `/api/` answers `not_found` in our error shape, and everything else is a web file from `read_asset`, with `index.html` for screens.
+- **IMPLEMENT**: one `Router` with, from outside to inside: catch a panic, the phone's guard, which also sets `Caller`, log (method, route pattern, status, time; never the address with its values), body limit, `pc_only`, the route. The guard stands before the log, so that refused visitors can't fill it: each reason is logged once. 25 MB are set on routes named as uploads. An unknown address under `/api/` answers `not_found` in our error shape, and everything else is a web file from `read_asset`, with `index.html` for screens.
 - **IMPLEMENT**: `phone_listener` runs only while the setting `phone_access` is on, on `127.0.0.1` only. Port in use: the status line says so, and the app goes on. It ends and starts without a restart of the app.
 - **The guard, before every request of the phone:**
 
@@ -415,6 +416,7 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 - **IMPLEMENT**: `show-time.ts` shows a moment in a given time zone, using `Intl`. It decides nothing. Exactly midnight reads "Mon Oct 5, 12:00 am (midnight tonight)", dated to the evening it ends, never as the next morning.
 - **IMPLEMENT**: the look, the parts and their class names come from `DESIGN.md` and the pages in `docs/design/`. The shell is the title bar and `.nav`, with only the screens that exist. The title bar brings its five window permissions ([A9](SHARED.md#a9-permissions-csp-and-what-the-web-side-may-do)). On the phone it is left out. The command box comes with quick add (Section 3). In any case there is a "skip to content" link, visible focus, real buttons and labels, nothing told by color alone, and use at 320 px width.
 - **IMPLEMENT**: an outside link is one component, `OutsideLink.tsx`: in the window it calls `/api/open`, on the phone it is a plain link with `rel="noopener noreferrer"`.
+- **IMPLEMENT**: one error boundary around everything. The window has no frame of its own, so without it an error while drawing would leave an empty window without a Close button. It shows the title bar, "This screen stopped working." and a button that loads the page again.
 - **GOTCHA**: the CSP blocks `style="..."` in HTML and styles that a script adds as text. React's `style` property is allowed, since it sets each value through the page's own script.
 - **VALIDATE**: Playwright opens Settings with the keyboard only, at phone and desktop width, as window and as phone (no `pc_only` part is shown). `show-time.ts` for 11:59 pm, midnight, a clock change and a PC in another time zone. `test:window`: the real window shows Settings, and an outside link opens nothing inside.
 
@@ -424,13 +426,13 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 ```
 work in backups\.partial-<stamp>\ (delete old .partial folders first)
 VACUUM INTO app.db; open the copy; integrity_check must say ok; close
-copy each stored file not yet in backups\files\<owner id>\, and check its hash
+copy each stored file that is not in backups\files\<owner id>\ yet, or is damaged there, and check its hash
 write manifest.json last: format_version, schema_version, app_version, made_at, file hashes
 rename to backups\<stamp>\
 keep the newest 14; delete shared files that no kept backup lists
 if a second folder is set, do the same there; its failure is reported but does not undo the first
 ```
-- **IMPLEMENT**: due when the last good backup is over 24 hours old. The second folder must be a full path on a drive of this PC (`\\server\share` is refused), exist, be writable, and be outside `STUDY_HOME`. Settings warns that it will hold course data and scores.
+- **IMPLEMENT**: due when the last good backup is over 24 hours old and the last try over an hour ago. A stored file that can't be read is tried again for a while, then told. The second folder's backups lie in `study-app-backups\` in it, one folder for one PC. The second folder must be a full path on a drive of this PC (`\\server\share` is refused), exist, be writable, and be outside `STUDY_HOME`. Settings warns that it will hold course data and scores.
 - **GOTCHA**: a cloud drive may be paused or full. Show the age of **each** folder's last good backup.
 - **GOTCHA**: `VACUUM INTO` holds the database's lock. Copying the files doesn't need it, so it is let go first.
 - **VALIDATE**: tests for a clean copy, no secret's bytes in any backup file, a crash halfway (ignored next time), 15 backups (14 kept, no needed file lost), an unwritable second folder.
@@ -446,10 +448,12 @@ at the next start, before the database is opened:
   data -> data.old, data.new -> data; open it (older data is migrated)
   failed? put data.old back and say so. Worked? delete data.old, then pending.json. Then open the window, also with --hidden.
 ```
+- **IMPLEMENT**: the old data is only deleted if the safety backup holds all of it. Otherwise it stays as `data.damaged-<stamp>`, and the student is told its name.
+- **IMPLEMENT**: a backup is input from outside. Its tables, triggers and views must be those that the migrations make for its version. Phone access, the approved login and the second folder belong to the PC and not to the data: after a restore phone access is off, no login is approved, and the second folder is the one of today or none.
 - **IMPLEMENT**: a crash at any line leaves a state that the next start finishes or takes back, because `pending.json` goes last. After a restore the setting `restored_at` holds the moment, so that Section 5 doesn't tell old things again. On a fresh start, "Restore a backup" takes the path of a backup folder. Afterwards Settings lists what `list_missing_secrets` finds.
 - **IMPLEMENT**: restore, export and delete everything are `pc_only`, as is choosing the second backup folder (Task 9).
 - **IMPLEMENT**: export writes `exports\<stamp>\` with one JSON file per table and the files under safe names. The page shows the folder and [Open the folder].
-- **IMPLEMENT**: delete everything needs the word DELETE. The secrets go at once. Then `pending.json { "do": "delete" }` and a restart, which removes `data\`, `logs\`, `exports\` and, if ticked, the backups made by the app in both folders. Then it starts empty.
+- **IMPLEMENT**: delete everything needs the word DELETE. The secrets go at once. Then `pending.json { "do": "delete" }` and a restart, which removes `data\`, `logs\`, the exports and, if ticked, the backups made by the app in both folders. Then it starts empty. Copies of course files that the student saved (`exports\files\`) stay, because the student may have worked in them, and the page says so before.
 - **GOTCHA**: delete only folders that the app made, known by `manifest.json`. Never a whole folder that the student picked.
 - **GOTCHA**: a virus scanner may hold a file for a moment. Renaming is tried again for 10 seconds, then the start stops with words.
 - **VALIDATE**: **proof for PRD part 9**: a test backs up, restores into another `STUDY_HOME`, starts a second engine there, and compares every table. Also: damaged backup (refused, nothing changed), newer backup (refused), a stop after each line of the block above, failed start (old data back), delete with files of the student's own beside ours (untouched).
@@ -457,7 +461,7 @@ at the next start, before the database is opened:
 #### 01a, Task 11: Installer, start with Windows, and the phone (S1-30, S1-33)
 - **ACTION**: Finish the installer settings, start with Windows, and the steps for the owner in `docs/results/01-results.md`.
 - **IMPLEMENT**: [A3](SHARED.md#a3-background-work): the autostart entry with `--hidden`, written again at every start of the installed app while the switch `start_with_windows` is on. Not in a development build, and not with `STUDY_HOME` set.
-- **IMPLEMENT**: the installer as in [A10](SHARED.md#a10-installer-versions-and-updates): current user, English, no question about data on update. Uninstalling leaves the data folder, and Settings says where it is.
+- **IMPLEMENT**: the installer as in [A10](SHARED.md#a10-installer-versions-and-updates): current user, English. A newer installer opened by hand asks whether to uninstall first, and its box about data means only the web view's folder: the owner picks "Do not uninstall". Uninstalling leaves the data folder, and Settings says where it is.
 - **GOTCHA**: Ollama also starts only after signing in, maybe after us. Section 2 must treat "AI not running yet" as normal.
 - **By the owner**, in this order, each with a line for the result:
   1. Run the `-setup.exe`. Note what Windows says.
@@ -507,9 +511,9 @@ npm run tauri build  # EXPECT: a -setup.exe. Never run it.
 - [ ] Window and phone change the same thing
 
 ### Acceptance Criteria
-- [ ] All tasks done, all validation commands pass, and the owner's list in Task 11 is written down
-- [ ] Every row of the trace table has a passing test or a written hand check
-- [ ] No Windows-only code outside `src-tauri`
+- [x] All tasks done, all validation commands pass, and the owner's list in Task 11 is written down
+- [x] Every row of the trace table has a passing test or a written hand check
+- [x] No Windows-only code outside `src-tauri`
 
 ### Risks
 | Risk | Likelihood | Impact | Mitigation |
@@ -548,7 +552,7 @@ An empty app -> followed courses that sync hourly, keep every change, and say wh
 | 0A: how Canvas answers for blocked pages | Task 2 asks "does the login still work?" and does not rely on 401 or 403 alone. Only the fake's examples change. |
 | 0A: field names differ | The mapping file in Task 4, and the fake |
 
-**Confirm in 0A** (unverified, not looked up again because Canvas's policy also covers its documentation): `/users/self` and its fields; which code a blocked page returns; `time_zone` on courses; `access_restricted_by_date`; the `Retry-After` and rate headers; whether file downloads redirect to another host; the address of the token page (`/profile/settings`).
+**Confirm in 0A** (unverified, not looked up again because Canvas's policy also covers its documentation): `/users/self` and its fields; which code a blocked page returns; `time_zone` on courses; `access_restricted_by_date`; the `Retry-After` and rate headers; whether file downloads redirect to another host; the address of the token page (`/profile/settings`); whether a locked page or assignment has the text `null`; whether `updated_at` moves by itself; whether course texts link files as `/files?preview=ID`; the fields of a closed course; whether a text that the teacher emptied comes as `null` or as `""` (`null` keeps the old text); what Canvas answers without a login (the check of the address takes any 401 or 403 in JSON); whether a course whose start moved into the future is left out of both lists (it would be told as no longer in Canvas).
 
 ### UX Design
 ```
@@ -580,18 +584,20 @@ Canvas facts come only from the tables in the [Section 0 plan](00-prove-the-risk
 New library: [`reqwest`](https://docs.rs/reqwest/latest/reqwest/) (MIT or Apache-2.0), with [its own name lookup](https://docs.rs/reqwest/latest/reqwest/dns/trait.Resolve.html) as the hook for the address check in Task 2. Checked 27 December 2026.
 
 ### Patterns to Mirror
-From [part 01a](#part-01a-foundation), planned and not yet real code: NAMING_CONVENTION, ERROR_HANDLING, LOGGING_PATTERN, REPOSITORY_PATTERN, SERVICE_AND_ROUTE_PATTERN, REGISTRY, ACTIVITY_PATTERN, JOB_PATTERN, TEST_STRUCTURE.
+From [part 01a](#part-01a-foundation): NAMING_CONVENTION, ERROR_HANDLING, LOGGING_PATTERN, REPOSITORY_PATTERN, SERVICE_AND_ROUTE_PATTERN, REGISTRY, ACTIVITY_PATTERN, JOB_PATTERN, TEST_STRUCTURE.
 
-This plan adds three, also **planned, not yet real code**.
+This plan adds three.
 
 #### CANVAS_BOUNDARY
 ```rust
 // crates/engine/src/canvas/canvas_source.rs - what the rest of the app may use
-#[async_trait] pub trait CanvasSource: Send + Sync {
-    async fn who_am_i(&self) -> Result<CanvasPerson>;                          // { external_id, name, time_zone }
-    async fn list_courses(&self) -> Result<Vec<CourseInput>>;
-    async fn read(&self, course: &CourseRef, kind: RecordKind) -> ReadResult;
-    async fn open_file(&self, file: &FileRef) -> Result<ByteStream>;
+// Built as a struct: there is one Canvas source, and what differs is the login behind it.
+pub struct CanvasSource { /* private */ }
+impl CanvasSource {
+    pub async fn who_am_i(&self) -> Result<CanvasPerson>;                          // { external_id, name, time_zone }
+    pub async fn list_courses(&self) -> Result<Vec<CourseInput>>;
+    pub async fn read(&self, course: &CourseRef, kind: RecordKind) -> ReadResult;
+    pub async fn open_file(&self, course_id: &str, file_id: &str, limits: FetchLimits) -> Result<(Option<u64>, WebStream)>;
 }
 pub enum ReadResult {
     Ok { records: Vec<RecordInput>, is_complete: bool },   // false: nothing may be marked removed
@@ -720,10 +726,12 @@ stop at max_bytes while reading. Errors name the host only, never the path or qu
 
 #### 01b, Task 4: Read every kind of data (S1-10)
 - **ACTION**: Build `endpoints.rs`, `map_records.rs`, `canvas_source.rs`.
-- **IMPLEMENT**: endpoints exactly as in the Section 0 table, with 100 items a page. Syllabus and term dates come with the course. Submission status comes with the assignment. Module items are stored inside their module. Both calendar event types are read; an event that is really an assignment is skipped, because the assignment is already there.
+- **IMPLEMENT**: endpoints exactly as in the Section 0 table, with 100 items a page. Syllabus and term dates come with the course. Submission status comes with the assignment. Module items are stored inside their module. Of the calendar only `type=event` is read; an event that is really an assignment is skipped, because the assignment is already there. Scores of a whole course are asked for only in 09a.
 - **IMPLEMENT**: if the file list is blocked, collect file ids from module items and from links in pages, the syllabus, descriptions and announcements, and read each one. This list is never `is_complete`.
 - **IMPLEMENT**: only the assignment list and the course list decide hand-in status and scores. Scores are stored, never logged, and not shown until Section 9.
-- **GOTCHA**: announcements need a **fixed** start date: the term start, or 180 days before the course was first seen. A start date that moves with today would make old announcements look removed.
+- **GOTCHA**: announcements need a **fixed** start date: 3650 days before the course was first seen. One that moves with today, or with a term that the school changes, would make old announcements look removed.
+- **GOTCHA**: a text that Canvas holds back (`null`) never replaces the stored one. An emptied one (`""`) does.
+- **GOTCHA**: one read of one kind takes 15 minutes at most, or a slow Canvas would keep all other courses waiting.
 - **GOTCHA**: a finished or locked course may answer with almost no fields. Mark the course "closed", keep its data, and change nothing else.
 - **VALIDATE**: for both logins, every kind arrives with the right count and fields, and a missing field becomes null.
 
@@ -740,7 +748,7 @@ stop at max_bytes while reading. Errors name the host only, never the path or qu
 
 - **IMPLEMENT**: expiry defaults to 30 days from today, and must be in the future. A date over 30 days away gets a gentle warning, since Canvas limits student tokens to 30 days.
 - **IMPLEMENT**: replacing compares `canvas_user_id`. A different person is refused with `different_canvas_user`, and nothing changes. Otherwise `save_secret` writes the new token (01a, Task 5), then one transaction saves the date and the activity entry with `undo: null`. If that fails, the old token, still held in memory, is written back. Then sync.
-- **GOTCHA**: the token field is `type="password"` with `autocomplete="off"`, cleared after sending. No route ever returns the token, not even its last letters.
+- **GOTCHA**: the token field is `type="password"` with `autocomplete="off"`. It is emptied once Canvas has accepted or refused the token, and keeps it when nothing was decided (no internet, Canvas busy), because Canvas shows a token only once. If this PC has no token for the saved address, for example after a restore, the student types the address of the school as well, because the one in a backup can have been changed. No route ever returns the token, not even its last letters.
 - **VALIDATE**: a test for each cause, a wrong person, and that the old token still works after a failed replacement. By hand: a stranger to the app connects in under 5 minutes, and replacing takes under one.
 
 #### 01b, Task 6: Choose courses (S1-04, S1-05)
@@ -764,7 +772,7 @@ for each followed course that is due, nearest deadline first; for each kind:
     read -> import_records in its own transaction -> save the outcome in sync_part
 finish: ok | partial (names what failed) | failed; then one activity entry per course
 ```
-- **IMPLEMENT**, timing (pure): every `sync_minutes` (60); every 30 when the course has something due within 72 hours. At once after waking, after starting, or on demand, if the last run is over 10 minutes old. A blocked kind is tried again once a day.
+- **IMPLEMENT**, timing (pure): every `sync_minutes` (60); every 30 when the course has something due within 72 hours. At once after waking or after starting, if the last run is over 10 minutes old, and always on demand. A blocked kind is tried again once a day, and so is a file list that had to be collected out of texts (up to 300 single questions). "Sync now" reads both.
 - **IMPLEMENT**, summary (pure): 5 or more changes of the same field in one course become one line: "Bio: 30 due dates moved, all 7 days later". Fewer are listed one by one, with old and new values.
 - **IMPLEMENT**: the first sync of a course says "added 40 items" once.
 - **IMPLEMENT**, the tray: Sync now, and "Last sync 2:10 pm" or the problem in words. It calls the same functions as the page.
@@ -796,6 +804,7 @@ finish: ok | partial (names what failed) | failed; then one activity entry per c
 - **IMPLEMENT**, getting a file out: [Save a copy] writes it to `exports\files\` under a safe name, and the window opens that folder (`pc_only`). WebView2 is never told to download, and the app never opens a course file itself. On the phone there is only the link to Canvas.
 - **GOTCHA**: a web page or program inside a course must never run because of the app. Files from outside get Windows' mark for the internet (`Zone.Identifier`), written by `src-tauri` through `Platform.mark_from_internet`, so Office opens them in its protected view.
 - **GOTCHA**: file names are untrusted. They are shown as text, and never used as a path.
+- **IMPLEMENT**, the Courses screen of the UX design (`CoursesPage.tsx`): for each followed course the last sync, what was read, what is blocked, and the recent changes with old and new values; its files with [Open in Canvas] and [Save a copy]. "Choose courses" stays reachable from it.
 - **VALIDATE**: tests for one download on two requests, a changed file, a size that lies, a broken download (nothing kept), and a name like `..\..\x`.
 
 #### 01b, Task 10: Whole-section proof
@@ -854,9 +863,9 @@ finish: ok | partial (names what failed) | failed; then one activity entry per c
 The same as in [part 01a](#part-01a-foundation): `npm run check`, `npm test`, `npm run build`, `npm run test:e2e`. EXPECT: all pass, without internet. The tests must never contact a real Canvas: `make_test_app` refuses any address that is not local.
 
 ### Acceptance Criteria
-- [ ] All tasks done, and every trace row has a passing test
+- [x] All tasks done, and every trace row has a passing test
 - [ ] The six "Done when" lines in the PRD are ticked, with the real-course check done by the user, or Section 1 stays "waiting for 0E"
-- [ ] Nothing outside `crates/engine/src/canvas` knows how the login works. `architecture.rs` checks that no other folder uses `login`, `token_login` or `client`, and that `reqwest` is named only in `canvas`, `core/public_fetch.rs`, and later `ai` and `notify`.
+- [x] Nothing outside `crates/engine/src/canvas` knows how the login works. `architecture.rs` checks that no other folder uses `login`, `token_login` or `client`, and that `reqwest` is named only in `canvas`, `core/public_fetch.rs`, and later `ai` and `notify`.
 - [ ] The private-words check from Section 0, Task 2 passes before every commit. Without your private list it cannot run: then only made-up data is used, and the debrief says so.
 
 ### Risks
@@ -870,5 +879,5 @@ The same as in [part 01a](#part-01a-foundation): `npm run check`, `npm test`, `n
 
 ### Notes
 - **For Section 2**: call `import_records` for the calendar link and uploads. Add quiz limits (S2-12) and grade groups as new record kinds. Descriptions, pages and the syllabus are stored as untrusted HTML text.
-- **For Section 5**: send messages from `connection_state` and `due_reminder`. Don't work them out again.
+- **For Section 5**: send messages from `read_canvas_info` (state and words) and `find_reminder`. Don't work them out again.
 - **Confidence**: 7 out of 10. The logic is well covered by the fake. The uncertain part is how this school's Canvas really behaves.

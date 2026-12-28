@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-Product facts for design work, confirmed 2026-12-27. Requirements live in [docs/PRD.md](docs/PRD.md), which wins if the two disagree. No app screens exist yet.
+Product facts for design work, confirmed 2026-12-27. Requirements live in [docs/PRD.md](docs/PRD.md), which wins if the two disagree. The shell and Settings exist, and each section adds its screens.
 
 ## Platform
 
@@ -35,7 +35,7 @@ A missed lecture becomes a scheduled catch-up block with that day's topic, slide
 
 ## Capabilities and Constraints
 
-Everything here is planned, not built. Section 0 is still testing whether slide matching, local AI, phone messages and Canvas access work well enough.
+Most of this is planned, not built: [docs/PRD.md](docs/PRD.md) says what exists. Section 0 is still testing whether slide matching, local AI, phone messages and Canvas access work well enough.
 
 - **Screens:** Today, Needs you, Calendar, Course, Library, Study, Chat, Activity, Settings.
 - **Stack, already decided:** one Tauri 2 app for Windows. Rust decides, stores and connects, and TypeScript with React only draws. Details are in [docs/plans/SHARED.md](docs/plans/SHARED.md).

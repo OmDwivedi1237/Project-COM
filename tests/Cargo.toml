@@ -1,0 +1,60 @@
+[package]
+name = "tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# The shared rules without the two about `unwrap` and `expect`: a test may stop with a panic.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+await_holding_lock = "deny"
+
+[lib]
+name = "support"
+path = "support/lib.rs"
+
+# The engine with fakes, on a port of this PC, for Playwright. Not a part of the app.
+[[bin]]
+name = "test-app"
+path = "support/bin/test_app.rs"
+
+[[test]]
+name = "rules"
+path = "rules/main.rs"
+
+[[test]]
+name = "engine"
+path = "engine/main.rs"
+
+# A program of its own, because it empties the made-up store of secrets, which all tests of a program share.
+[[test]]
+name = "delete_all"
+path = "engine/backup/delete_all.rs"
+
+[[test]]
+name = "architecture"
+path = "architecture.rs"
+
+[dependencies]
+async-trait = "0.1"
+axum = "0.8"
+# With `test-routes`, which no release build may have. So `--workspace` only works for debug builds,
+# and the release build is made by `tauri build`, from the package `study-app` alone.
+engine = { path = "../crates/engine", features = ["test-routes"] }
+jiff = { version = "0.2", features = ["serde"] }
+keyring-core = "1.1"
+rules = { path = "../crates/rules" }
+rusqlite = "0.44"
+serde_json = "1"
+sha2 = "0.11"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "test-util", "time"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }
+ts-rs = { version = "12", features = ["jiff-impl"] }

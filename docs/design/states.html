@@ -117,7 +117,37 @@
     <li><div><b>Canvas</b><small>Connected, read 12 min ago</small></div><button class="button">Replace token</button></li>
     <li><div><b>Backup</b><small class="urgent"><svg class="icon" aria-hidden="true"><use href="#alert"/></svg>The last one is 3 days old</small></div><button class="button">Back up now</button></li>
     <li><div><b>Bio reading moved to Sunday</b><small>Today 8:02, because you work on Saturday</small></div><button class="button">Undo</button></li>
+    <li><div><b>sam@example.com wants access</b><small>At made-up-pc.tail0000.ts.net</small></div><div class="actions"><button class="button">Allow</button><button class="button">Refuse</button></div></li>
+    <li><div><label class="check-line"><input class="check" type="checkbox" checked><span><b><i class="dot" data-course="coral"></i> Biology 101</b><small>Fall 2026, runs until Dec 17</small></span></label></div><input class="input short-name" aria-label="Short name of Biology 101" value="Bio"></li>
     <li><div><b>Summary of lecture 7</b><small><span class="tag">AI-generated</span> <span class="tag">Maybe</span> Check it against the slides</small></div><button class="button">Open</button></li>
+  </ul>
+  <div class="save-bar"><button class="button button-main">Save courses</button><p>Not saved yet.</p></div>
+</section>
+<section class="followed" aria-labelledby="followed-title">
+  <h2 id="followed-title"><i class="dot" data-course="coral"></i> BIO 101 Introduction to Biology</h2>
+  <p>24 assignments, 4 files. Read Tue Oct 6, 2:30.</p>
+  <ul class="rows">
+    <li><div><b>Lab report</b><small>due Fri Oct 9, 11:59 pm, was Wed Oct 7, 11:59 pm</small></div><span class="soft">Seen <time>Tue Oct 6, 2:30</time></span></li>
+    <li><div><b>Reading 1.pdf</b></div><div class="actions"><a href="#followed-title">Open in Canvas</a><button class="button">Save a copy</button></div></li>
+  </ul>
+  <button class="button">Show the last 60 changes</button><button class="button">Show 4 files</button>
+</section>
+<section aria-labelledby="delete-title">
+  <h2 id="delete-title">Settings: what a button opens, below its row</h2>
+  <ul class="rows">
+    <li><div><b>Delete everything</b><small>Empties the app on this PC</small></div><button class="button" aria-expanded="true">Delete...</button>
+      <div class="fields">
+        <p id="delete-help" tabindex="-1">This deletes your courses, plans, files, settings, exports and logs, and the passwords and tokens in Windows. The app then restarts and is empty. Only a backup can bring it back. The last one is from <time>Tue Oct 6, 7:00 am</time>. The app keeps the newest 14, so the old ones go away as new ones come.</p>
+        <label class="check-line"><input class="check" type="checkbox"><span>Also delete the backups on this PC and in the second folder</span></label>
+        <div class="field"><label for="delete-word">Type DELETE to confirm</label><input class="input" id="delete-word" value="delete" aria-invalid="true" aria-describedby="delete-help delete-error"></div>
+        <p class="field-error" id="delete-error"><svg class="icon" aria-hidden="true"><use href="#alert"/></svg>Nothing was deleted. Type the word DELETE in capital letters.</p>
+        <div class="actions"><button class="button">Delete everything</button><button class="button">Cancel</button></div>
+      </div></li>
+    <li><div><b>Export everything</b><small>A copy that other programs can read, with your files. It holds your scores.</small></div><div class="actions"><button class="button">Export</button><button class="button">Open the folder</button></div><p role="status">The export is in D:\Study\exports\2026-10-06T12-00-00Z.</p></li>
+    <li><div><b>Restore a backup</b><small>Goes back to an earlier day</small></div><button class="button" aria-expanded="true" aria-disabled="true">Choose a backup</button>
+      <div class="fields">
+        <div class="actions"><button class="button" aria-disabled="true">Restoring...</button><button class="button" aria-disabled="true">Cancel</button></div>
+      </div></li>
   </ul>
 </section>
 <section aria-labelledby="empty-title">

@@ -193,7 +193,7 @@ The first five stay apart from each other with red-green color blindness (at lea
 | `--text-time` | 2.75rem, weight 600 | The time of what is next. 3.25rem on phones and in the timer |
 | `--text-title` | 1.625rem, weight 600 | `h1`. 1.5rem on phones |
 | `--text-lead` | 1.1875rem, weight 500 | The one sentence a page is about, and scores in blocks |
-| `--text-large` | 1rem | The name of what is next, a question, the app's answers in chat, the title of a side panel |
+| `--text-large` | 1rem | The name of what is next, a question, the app's answers in chat, the title of a side panel, the name of a course above what is in it |
 | `--text-body` | 0.875rem | Everything else. `h2` is this size at weight 600 |
 | `--text-small` | 0.8125rem | Blocks, second lines, quotes. `h3` is this size at weight 600 |
 | `--text-tiny` | 0.75rem | Times in blocks, scale lines, tags. Nothing is smaller |
@@ -297,7 +297,12 @@ The window draws its own title bar: the name, the command box in the middle, and
 
 ### Lists and quotes
 
-`ul.rows` for every list of things: a `div` with `b` and `small`, then a dot or one button. `.quote` with a `cite` shows where a fact comes from. `.course` is a dot and the course's name, above a title.
+`ul.rows` for every list of things: a `div` with `b` and `small`, then a dot, one button, or `.actions` with two. Two buttons go below the words when there is no room beside them. What a button opens is `.fields` inside the same `li`, below the row and as wide as it: words, fields, the error, then its buttons with Cancel last. The keyboard starts at its first field, or at the words if something is deleted. While its request runs, Cancel and the button that opened it are `aria-disabled`. How it went is a `p` below the row whose button was pressed. An error has an `id`, and its field names it in `aria-describedby`. `.quote` with a `cite` shows where a fact comes from. `.course` is a dot and the course's name, above a title.
+
+- `.short-name`: an `.input` in a row of `ul.rows`, for the name that the student gives a thing. On the phone it stands below the words.
+- `.followed`: a course on the Courses page. Its dot and name, what was read in a sentence, `ul.rows` with the last 5 changes, and a `.button` each for all changes and for its files. A row of a file has a link and one button.
+- `.save-bar`: the main button and how it went, at the foot of a long list. It stays in view while the list scrolls.
+- `.step-drawing`: our own drawing of where to press in another program, in grays and `--ink`. Never a copy of its screen or logo.
 
 ### Messages, empty and loading
 
@@ -325,7 +330,7 @@ The window draws its own title bar: the name, the command box in the middle, and
 - the month and the semester in the calendar, and "Month" on Today
 - the filters in the calendar, and the dialog that shows a block on the phone
 - the results in the command box, the page behind More, menus and dialogs (only `.float` exists)
-- Library, Rules and the list of files, beyond `.rows`
+- Library and Rules, beyond `.rows`
 - review cards and practice questions
 
 To add a part:

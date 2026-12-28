@@ -305,14 +305,14 @@ pub enum SendResult { Accepted, Refused, NotReached, Unknown }   // Unknown: it 
 
 - **IMPLEMENT**, `brief`: pieces in this order, each added only if the whole stays within 39 words (PRD: under 40): exams today; "{2} classes, first {11:00 am}."; up to 2 things due today that are not handed in (`is_work_done` alone doesn't count), then "{2} more due."; "{2} study blocks, {1 h 45}, first {12:15 pm}."; up to 3 lines, then "{4} more changes in the app.". Titles are cut after 6 words. An empty day without lines sends nothing.
 - **IMPLEMENT**, "As of {Mon 6:10 pm}:" stands first when the last good sync will be more than 12 hours old at `send_at`. With the PC on, the next sync takes it away.
-- **IMPLEMENT**, `connection`, from `connection_state` and `due_reminder` (01b), never worked out again:
+- **IMPLEMENT**, `connection`, from `read_canvas_info` and `find_reminder` (01b), never worked out again:
 
 | Case | Text | Urgent |
 |---|---|---|
 | `expired` | "Canvas no longer accepts the login. Dates may be old. Make a new token in the app on your PC." Once for each time it stops. | `canvas_stopped` |
 | `blocked` | "Your school blocks the app's access to Canvas. Dates may be old. Tap to see what still works." Once for each time it stops. | `canvas_stopped` |
 | No good sync for 24 hours | "Canvas was last checked {Tue 6:10 pm}. Is your PC on?" `send_at` is the last good sync plus 24 hours, rounded up to the next full 6 hours. It always waits at ntfy, and every sync pushes it on. **So it also arrives when the PC is off**, which no program on the PC could do. | `canvas_stopped` |
-| `due_reminder`: 7, 3, 1 days | "Your Canvas token ends {Fri Oct 9}. Making a new one in the app on your PC takes 2 minutes." | no |
+| `find_reminder`: 7, 3, 1 days | "Your Canvas token ends {Fri Oct 9}. Making a new one in the app on your PC takes 2 minutes." | no |
 
 - **IMPLEMENT**, `not_connected` by choice: only the 24-hour case, with the calendar link's last success.
 - **GOTCHA**: no text may contain a grade, points, a percentage, an absence count, a room, a professor's name, or a title of a personal event or busy time (03a). `write` gets only what `collect` put in `data`.

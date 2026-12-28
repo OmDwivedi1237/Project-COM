@@ -68,7 +68,7 @@ Checked 2026-12-26.
 | Files | [`/courses/:id/files`](https://developerdocs.instructure.com/services/canvas/resources/files), then `/courses/:id/files/:file_id` | The second may work when the list is hidden. That is the point of the test. |
 | Pages | [`/courses/:id/pages`](https://developerdocs.instructure.com/services/canvas/resources/pages)`?include[]=body` and `/front_page` | |
 | Announcements | [`/announcements`](https://developerdocs.instructure.com/services/canvas/resources/announcements)`?context_codes[]=course_:id` | Covers only the last 14 days unless `start_date` and `end_date` are set. Use the term dates. |
-| Calendar | [`/calendar_events`](https://developerdocs.instructure.com/services/canvas/resources/calendar_events)`?all_events=true&context_codes[]=course_:id` | Run for `type=event` and `type=assignment`. At most 10 courses a call. |
+| Calendar | [`/calendar_events`](https://developerdocs.instructure.com/services/canvas/resources/calendar_events)`?all_events=true&context_codes[]=course_:id` | Run for `type=event` and `type=assignment` (the app itself asks only for `event`). At most 10 courses a call. |
 
 ## Patterns to Mirror
 No earlier plan exists. The pattern below is **planned, not yet real code**, and applies only to `experiments/`.

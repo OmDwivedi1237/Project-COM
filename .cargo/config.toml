@@ -1,0 +1,5 @@
+[env]
+# `cargo test` writes the TypeScript types here. `npm run check` compares them.
+TS_RS_EXPORT_DIR = { value = "src/web/api-types", relative = true }
+# JSON has no `bigint`, and none of our numbers comes near 2^53.
+TS_RS_LARGE_INT = "number"

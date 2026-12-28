@@ -625,7 +625,7 @@ pub fn read_quick_add(text: &str, context: &QuickAddContext) -> QuickAddDraft;
 - **IMPLEMENT**: `first_question` is the first of `list_questions` that is not `is_private` (02b), since the phone keeps this answer (05b). `question_count` counts all.
 - **IMPLEMENT**: the main link of each kind: a class opens its course page until Section 6 brings slides; a deadline opens Canvas, or its panel if it has no address; a block gets [Start] from Section 4.
 - **IMPLEMENT**, [Done]: `set_user_value` for `hand_in` with `handed_in`. The row says "Marked done. [Undo]" and stays until the page is left, with no timer. The undo is the activity entry's own. It never touches Canvas, and the panel says so.
-- **IMPLEMENT**, freshness, from `connection_state` (01b, 02b) and the calendar link's last success. Nothing is worked out a second time:
+- **IMPLEMENT**, freshness, from `read_canvas_info` (01b, 02b) and the calendar link's last success. Nothing is worked out a second time:
 
 | Data | On Today |
 |---|---|

@@ -723,7 +723,7 @@ update hand_in_state; write one activity entry per course, with undo
 | `kind` | `assignment` if the UID or URL contains "assignment", else `calendar_event` | How far back and ahead does the file reach? |
 
 - **IMPLEMENT**, times: `Z` is UTC. A `TZID` that `jiff` knows by name is used. Outlook writes names such as "Eastern Standard Time": a fixed table of Windows zone names, taken from Unicode's list, turns them into known ones. For any other name the zone rules in the file are not worked out by us: the time counts as the school's, and the event is marked "time zone unclear". A time without a zone is in the school's zone. A repeating event is expanded inside the term, at most 400 times. An event with `RECURRENCE-ID` replaces the one repeat it names.
-- **IMPLEMENT**, courses: a label that equals a followed course's name or code is linked by itself. Others ask once (`course_label`): one of my courses, a new course, or ignore. A new course gets `source_id` of the link and no Canvas id.
+- **IMPLEMENT**, courses: a label that equals a followed course's name or code is linked by itself. Others ask once (`course_label`): one of my courses, a new course, or ignore. A new course gets `source_id` of the link and no Canvas id. A Canvas sync leaves such a course out by itself (`IS_READ`, 01b), but the Courses page then says "Not read yet." about it, because `list_followed` knows only what Canvas brought: take the last success of the link for it.
 - **IMPLEMENT**, leaving out old events is normal for such files, so a missing item is not always a removed one. `import_records` gets the optional `removals_from`: only items due or starting **after** that moment may be marked removed. The link passes "tomorrow", and `is_complete` is true only when every event could be read and there was at least one.
 - **IMPLEMENT**: a `Job` with the timing rules of 01b. Its last success and problem are on the status line, with the same words.
 - **GOTCHA**: the link says nothing about hand-ins, points or descriptions being complete. Those stay null, "this source does not say".
@@ -740,7 +740,7 @@ update hand_in_state; write one activity entry per course, with undo
 - **ACTION**: Build `questions.rs`, `QuestionCard.tsx`, `CoursePage.tsx`, `Autonomy.tsx`; update `connect.rs` and `connection_state.rs`.
 - **MIRROR**: QUESTION_CONTRACT
 - **IMPLEMENT**, the small way to answer until Section 3: each course page shows its open questions on top, soonest first, and the course list shows their number. `QuestionCard` draws any question from its contract alone, so Section 3 reuses it as it is.
-- **IMPLEMENT**: "Disconnect Canvas" (`pc_only`) deletes the token, keeps all data, and reminds the student to delete it in Canvas too. `connection_state` answers `not_connected` when there is no Canvas login by choice, and the status line then speaks about the calendar link: "Using your calendar link, updated 20 min ago". It is not a problem state.
+- **IMPLEMENT**: "Disconnect Canvas" (`pc_only`) deletes the token, keeps all data, and reminds the student to delete it in Canvas too. `find_connection_state` answers `not_connected` when there is no Canvas login by choice, and the status line then speaks about the calendar link: "Using your calendar link, updated 20 min ago". It is not a problem state.
 - **IMPLEMENT**: the first page offers three ways in: connect Canvas, paste a calendar link, or restore a backup.
 - **GOTCHA**: titles, quotes and labels are other people's text. React shows them as text; never as HTML. Links are shown only if they are `http` or `https`, with `rel="noreferrer"`.
 - **VALIDATE**: unit tests for the same key twice, an answered question with old and new evidence, hidden until, past dates, undo of an answer. Playwright at phone width and by keyboard: answer a conflict, correct a date, undo it. **First half of the part 9 proof**: with Canvas disconnected, and again in an app that never had it, the link fills the course page, conflicts and corrections work, and the fake Canvas counts zero requests.
@@ -922,7 +922,7 @@ pub fn check_coverage(input: &CoverageInput) -> Vec<CoverageLine>;
 - **ACTION**: Write migration `0005` and `reading_job.rs`.
 - **MIRROR**: READING_STATE, JOB_PATTERN, AI_BOUNDARY
 - **IMPLEMENT**: the job is due when something waits, and does one document per run. Order: a syllabus the student is waiting for, other syllabi, announcements newest first, descriptions by nearest deadline. Only followed courses. A description under 40 letters is skipped. Items whose deadline has passed are not read.
-- **IMPLEMENT**: files come through `ensure_file`, HTML texts straight from the record. Everything becomes a `document` first, so the review and the quotes always have the text that was read.
+- **IMPLEMENT**: files come through `ensure_file` (one at a time, each up to 10 minutes: while many are read, "Save a copy" waits, so let its turn come first), HTML texts straight from the record. Everything becomes a `document` first, so the review and the quotes always have the text that was read.
 - **IMPLEMENT**: `waiting` from `fill_form` leaves the row as it is. `failed` is tried again once the next day, then stays failed and becomes a coverage line with [Try again]. A new model does not read everything again by itself; Settings offers it.
 - **GOTCHA**: a crash in the middle leaves the row `waiting`, and it is simply read again. Items are written in one transaction with the state.
 - **VALIDATE**: order; the same text twice (one reading); a changed description (read again); AI missing for a day; a crash; two owners with the same file.
@@ -1014,8 +1014,8 @@ then rebuild_course, which finds conflicts;  one activity entry for all, with on
 
 #### 02c, Task 8: Activity screen (S2-33)
 - **ACTION**: Build `ActivityPage.tsx` and its route.
-- **IMPLEMENT**: newest first, 50 at a time, grouped by day. Each shows what, who (you or the app), why, and [Undo] when it has one. An entry that can't be undone says so. Undoing is an entry too.
-- **VALIDATE**: one test walks through **every** activity kind registered in Sections 1 and 2 and checks that it has a reason, and either an undo that restores the earlier state or a stated "cannot be undone". A new kind fails this test until it is covered. No entry holds a token, link, score or document text beyond the quote.
+- **IMPLEMENT**: newest first, 50 at a time, grouped by day. Each shows what, who (you or the app), why, and [Undo] when it has one. An action that can't be undone says so. News from Canvas and reminders are no actions (01a, ACTIVITY_PATTERN). Undoing is an entry too.
+- **VALIDATE**: one test walks through **every** activity kind registered in Sections 1 and 2 and checks that it has a reason, and either an undo that restores the earlier state or a stated "cannot be undone", unless it only tells news from Canvas or reminds. A new kind fails this test until it is covered. No entry holds a token, link, score or document text beyond the quote.
 
 #### 02c, Task 9: Whole-section proof
 - **ACTION**: Write the tests that close Section 2.
