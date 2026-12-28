@@ -12,7 +12,8 @@ use engine::core::caller::Caller;
 use engine::core::errors::AppError;
 use engine::core::owner_db::OwnerDb;
 use engine::core::settings::{
-    APPROVED_PHONE, PHONE_ACCESS, SECOND_BACKUP, SecondBackup, read_setting, save_setting,
+    APPROVED_PHONE, PHONE_ACCESS, SECOND_BACKUP, START_WITH_WINDOWS, SecondBackup, read_setting,
+    save_setting,
 };
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -49,6 +50,7 @@ async fn make_app_with_old_choices(then: &Path) -> (RunningApp, std::path::PathB
         });
         app.db(owner, move |db| {
             save_setting(db, &PHONE_ACCESS, &true)?;
+            save_setting(db, &START_WITH_WINDOWS, &true)?;
             save_setting(db, &APPROVED_PHONE, &phone)?;
             save_setting(db, &SECOND_BACKUP, &second)
         })
@@ -71,6 +73,8 @@ async fn a_restore_brings_back_no_phone_access_no_second_folder_and_no_old_probl
     ] {
         let (app, folder) = make_app_with_old_choices(then.path()).await;
         choose_second_folder(&app, today).await;
+        app.db("ana", |db| save_setting(db, &START_WITH_WINDOWS, &false))
+            .await;
         assert_eq!(restore(&app, &folder).await.status, StatusCode::OK);
         let app = app.close();
         if !is_data_there {
@@ -79,6 +83,8 @@ async fn a_restore_brings_back_no_phone_access_no_second_folder_and_no_old_probl
         }
         let app = app.open();
         assert_eq!(read_second_folder(&app).await, json!(today));
+        let starts = app.db("ana", |db| read_setting(db, &START_WITH_WINDOWS));
+        assert!(!starts.await);
         for owner in ["ana", "ben"] {
             let read = |db: &OwnerDb| {
                 let is_on = read_setting(db, &PHONE_ACCESS)?;

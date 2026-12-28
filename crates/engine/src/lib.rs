@@ -17,6 +17,7 @@ pub mod backup {
 pub mod core {
     pub mod access_guard;
     pub mod activity;
+    pub mod autostart;
     pub mod caller;
     pub mod config;
     pub mod database;

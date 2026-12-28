@@ -17,12 +17,13 @@ use crate::fakes::{Asked, TestClock, make_fake_platform, use_mock_secrets};
 /// Windows chooses a free one, so no test meets an app that runs on this PC.
 pub const ANY_PORT: u16 = 0;
 
-/// A folder of its own for one test, removed at the end.
+/// A folder of its own for one test, removed at the end. Its name is one that a student could choose.
 pub struct TestFolder(PathBuf);
 
 impl TestFolder {
     pub fn new() -> Self {
-        let path = std::env::temp_dir().join(format!("study-app-test-{}", uuid::Uuid::new_v4()));
+        let path =
+            std::env::temp_dir().join(format!("study-app-test Übung {}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&path).expect("the temporary folder can be made");
         Self(path)
     }

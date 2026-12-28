@@ -15,5 +15,5 @@ pub struct Platform {
     /// Asks for it and comes back at once. The program ends a moment later.
     pub restart: Box<dyn Fn() + Send + Sync>,
     pub set_autostart: Box<dyn Fn(bool) -> Result<()> + Send + Sync>,
-    pub is_autostart_on: Box<dyn Fn() -> Result<bool> + Send + Sync>,
+    pub is_autostart_on: Box<dyn Fn() -> bool + Send + Sync>,
 }

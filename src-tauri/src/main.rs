@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod api;
+mod autostart;
 mod platform;
 mod secret_store;
 mod stop;
@@ -52,6 +53,8 @@ fn start(app: &App) -> Result<(), String> {
     app.manage(api::SeenIds::default());
     app.manage(engine.clone());
     let has_restarted_itself = engine.has_restarted_itself();
+    let installed = engine.clone();
+    tauri::async_runtime::spawn(async move { installed.keep_autostart().await });
     let phone = engine.clone();
     tauri::async_runtime::spawn(async move { phone.start_phone_access().await });
     tauri::async_runtime::spawn(engine.run_jobs());

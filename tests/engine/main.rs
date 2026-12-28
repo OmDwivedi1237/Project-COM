@@ -11,6 +11,7 @@ mod backup {
 mod core {
     mod access_guard;
     mod activity;
+    mod autostart;
     mod config;
     mod database;
     mod errors;

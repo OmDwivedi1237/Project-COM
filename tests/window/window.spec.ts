@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { join } from "node:path";
@@ -53,7 +54,7 @@ test.describe("the open window", () => {
     for (let count = 0; count < 2; count++) {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
       await expect(page.getByText(/^Version \d+\.\d+\.\d+$/)).toBeVisible();
-      await expect(page.getByRole("button", { name: "Turn on" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Turn on", exact: true })).toBeVisible();
       await page.reload();
     }
     expect(await readLastJob(page)).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
@@ -186,6 +187,13 @@ test.describe("the open window", () => {
     await expect(askAsPhone("/")).rejects.toThrow("ECONNREFUSED");
   });
 
+  test("never lets a development build start with Windows", async () => {
+    await expect(page.getByText("Start with Windows")).toBeVisible();
+    await page.getByRole("button", { name: "Turn on starting with Windows" }).click();
+    await expect(page.getByRole("alert")).toContainText("Only the installed app can start with Windows");
+    expect(readStartEntries()).not.toMatch(/study-app|Project COM/);
+  });
+
   test("still answers after a request panicked", async () => {
     const read = (path: string) =>
       page.evaluate(async (path) => {
@@ -268,6 +276,13 @@ test("the app goes on without its window, and a second start opens it again", as
   expect(last_job_at).toBeLessThan(opened_at);
 });
 
+test("a second start while the first one is still starting leaves one app with one window", async () => {
+  app = await startApp();
+  await app.startAgain();
+  expect(app.isRunning()).toBe(true);
+  await expect.poll(app.findWindows).toEqual([TITLE]);
+});
+
 test("started with --hidden there is no window, and the tray's Open and Quit do what they say", async () => {
   app = await startApp("--hidden");
   await new Promise((done) => setTimeout(done, 4_000));
@@ -288,7 +303,7 @@ test("a restore restarts the app, which opens its window again although it was s
   app = await startApp("--hidden");
   await app.startAgain();
   let page = await app.findPage();
-  const turnOn = () => page.getByRole("button", { name: "Turn on" });
+  const turnOn = () => page.getByRole("button", { name: "Turn on", exact: true });
   const list = async (): Promise<unknown[]> => page.evaluate(async () => (await window.callApi("/api/backups")).json());
   await expect.poll(async () => (await list()).length).toBe(1); // the first one is made by itself
   await turnOn().click();
@@ -365,6 +380,10 @@ test("a later window that can't be built is told too, and the app goes on", asyn
 });
 
 /** WebView2 is part of Windows 11 and keeps each version in a folder of its own. */
+/** What Windows starts after signing in. Only read. */
+const readStartEntries = () =>
+  execFileSync("reg.exe", ["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"], { encoding: "utf8" });
+
 function findInstalledBrowser() {
   const folder = "C:/Program Files (x86)/Microsoft/EdgeWebView/Application";
   const versions = readdirSync(folder).filter((name) => /^\d+(\.\d+){3}$/.test(name));

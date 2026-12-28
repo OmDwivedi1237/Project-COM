@@ -18,8 +18,8 @@ use crate::app::Engine;
 use crate::core::database::{Database, MIGRATIONS};
 use crate::core::errors::{AppError, ErrorCode, Result};
 use crate::core::settings::{
-    APPROVED_PHONE, LAST_BACKUP_AT, PHONE_ACCESS, RESTORED_AT, SECOND_BACKUP, SecondBackup,
-    read_setting,
+    APPROVED_PHONE, LAST_BACKUP_AT, PHONE_ACCESS, RESTORED_AT, SECOND_BACKUP, START_WITH_WINDOWS,
+    SecondBackup, read_setting,
 };
 
 impl Engine {
@@ -67,18 +67,18 @@ impl Engine {
         pass_step(home, "database of data.new");
 
         let now = self.now();
-        let (is_all_saved, backups) = match self.copy_data(now) {
+        let (is_all_saved, choices) = match self.copy_data(now) {
             Ok(missing) => {
-                let backups = BackupsOfThisPc {
+                let choices = ChoicesOfThisPc {
                     last_backup_at: Some(now),
-                    ..self.read_backups_of_this_pc(owner)?
+                    ..self.read_choices_of_this_pc(owner)?
                 };
-                (missing == 0, backups)
+                (missing == 0, choices)
             }
             // The student restores because of that.
             Err(error) if error.is_database_damaged() => {
-                let backups = self.read_backups_of_this_pc(owner);
-                (false, backups.unwrap_or_default())
+                let choices = self.read_choices_of_this_pc(owner);
+                (false, choices.unwrap_or_default())
             }
             Err(error) => return Err(error),
         };
@@ -90,18 +90,19 @@ impl Engine {
             Some(find_free_name(home, &name)?)
         };
         pass_step(home, "safety backup");
-        keep_choices_of_this_pc(&database, now, &backups)?;
+        keep_choices_of_this_pc(&database, now, &choices)?;
         pass_step(home, "choices of this PC");
         copy_files(folder, manifest, new)?;
         pass_step(home, "data.new");
         write_pending(home, &Pending::Restore { kept_as })
     }
 
-    fn read_backups_of_this_pc(&self, owner: &Id) -> Result<BackupsOfThisPc> {
+    fn read_choices_of_this_pc(&self, owner: &Id) -> Result<ChoicesOfThisPc> {
         self.with_db_here(owner, |db| {
-            Ok(BackupsOfThisPc {
+            Ok(ChoicesOfThisPc {
                 last_backup_at: read_setting(db, &LAST_BACKUP_AT)?,
                 second_backup: read_setting(db, &SECOND_BACKUP)?,
+                start_with_windows: Some(read_setting(db, &START_WITH_WINDOWS)?),
             })
         })
     }
@@ -109,9 +110,11 @@ impl Engine {
 
 /// What is true today. In the backup it can be long out of date, or of another PC.
 #[derive(Default)]
-struct BackupsOfThisPc {
+struct ChoicesOfThisPc {
     last_backup_at: Option<Timestamp>,
     second_backup: Option<SecondBackup>,
+    /// Empty if nobody can read it any more.
+    start_with_windows: Option<bool>,
 }
 
 /// The stored files are beside the backup, once for all of them.
@@ -184,22 +187,19 @@ fn copy_files(folder: &Path, manifest: &Manifest, target: &Path) -> Result<()> {
 }
 
 /// Else a phone that lost its access would have it again, and scores would go to a folder that the student gave up.
-fn keep_choices_of_this_pc(
-    database: &Path,
-    now: Timestamp,
-    backups: &BackupsOfThisPc,
-) -> Result<()> {
+fn keep_choices_of_this_pc(database: &Path, now: Timestamp, today: &ChoicesOfThisPc) -> Result<()> {
     // Migrated first: a later migration could rename a setting, and an old choice would come back under its new name.
     let database = Database::open(database, &MIGRATIONS, |_| Ok(()))?;
     let mut connection = database.lock();
     let transaction = connection.transaction()?;
     transaction.execute(
-        "DELETE FROM setting WHERE key IN (?1, ?2, ?3, ?4)",
+        "DELETE FROM setting WHERE key IN (?1, ?2, ?3, ?4, ?5)",
         [
             PHONE_ACCESS.key,
             APPROVED_PHONE.key,
             SECOND_BACKUP.key,
             LAST_BACKUP_AT.key,
+            START_WITH_WINDOWS.key,
         ],
     )?;
     let restored_at = serde_json::to_string(&now).map_err(AppError::internal)?;
@@ -211,11 +211,15 @@ fn keep_choices_of_this_pc(
     let choices = [
         (
             LAST_BACKUP_AT.key,
-            serde_json::to_string(&backups.last_backup_at),
+            serde_json::to_string(&today.last_backup_at),
         ),
         (
             SECOND_BACKUP.key,
-            serde_json::to_string(&backups.second_backup),
+            serde_json::to_string(&today.second_backup),
+        ),
+        (
+            START_WITH_WINDOWS.key,
+            serde_json::to_string(&today.start_with_windows.unwrap_or(true)),
         ),
     ];
     for (key, value) in choices {

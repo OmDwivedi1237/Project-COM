@@ -1,5 +1,5 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -67,6 +67,8 @@ export async function startAppIn(home: string, moreEnv: NodeJS.ProcessEnv, ...ar
 
     /** Starts the program again, as the student does, and waits until this second copy has ended. */
     async startAgain(...moreArgs: string[]) {
+      // It logs only once it is the one that stays. Before that, the second copy could be.
+      await expect.poll(() => existsSync(join(home, "logs")), { intervals: [5], timeout: 20_000 }).toBe(true);
       const second = spawn(PROGRAM, moreArgs, { env, stdio: "ignore" });
       await expect.poll(() => isRunning(second), { timeout: 20_000 }).toBe(false);
       expect(second.exitCode).toBe(0);

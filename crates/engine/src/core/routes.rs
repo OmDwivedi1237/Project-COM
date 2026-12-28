@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::access_guard::PhoneLogin;
+use super::autostart::{AutostartSwitch, PcSettings};
 use super::caller::Caller;
 use super::errors::{AppError, ErrorCode, Result};
 use super::http::{Input, pc_only};
@@ -35,6 +36,10 @@ pub fn routes() -> Router<Engine> {
         .route(
             "/api/settings/phone/refuse",
             post(refuse_phone).layer(pc_only()),
+        )
+        .route(
+            "/api/settings/autostart",
+            post(switch_autostart).layer(pc_only()),
         )
         .route("/api/open", post(open_target).layer(pc_only()))
 }
@@ -97,15 +102,16 @@ async fn read_health(State(engine): State<Engine>, caller: Caller) -> Result<Jso
 #[derive(Serialize, TS)]
 #[ts(export)]
 struct Settings {
-    /// Only for the window: the logins are not for the phone.
+    /// Only for the window, as the two below: paths and logins are not for the phone.
+    pc: Option<PcSettings>,
     phone: Option<PhoneState>,
-    /// Only for the window too.
     backup: Option<BackupSettings>,
 }
 
 async fn read_settings(State(engine): State<Engine>, caller: Caller) -> Result<Json<Settings>> {
-    let (phone, backup) = match caller {
+    let (pc, phone, backup) = match caller {
         Caller::Window => (
+            Some(engine.read_pc_settings()),
             Some(engine.read_phone_state().await?),
             Some(
                 engine
@@ -113,9 +119,16 @@ async fn read_settings(State(engine): State<Engine>, caller: Caller) -> Result<J
                     .await?,
             ),
         ),
-        Caller::Phone => (None, None),
+        Caller::Phone => (None, None, None),
     };
-    Ok(Json(Settings { phone, backup }))
+    Ok(Json(Settings { pc, phone, backup }))
+}
+
+async fn switch_autostart(
+    State(engine): State<Engine>,
+    Input(switch): Input<AutostartSwitch>,
+) -> Result<()> {
+    engine.switch_autostart(switch.is_on).await
 }
 
 #[derive(Deserialize, TS)]

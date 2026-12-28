@@ -42,9 +42,13 @@ async fn main() -> std::result::Result<(), Box<dyn Error>> {
     use_mock_secrets();
     let clock = TestClock::new(FIRST_MOMENT.parse()?);
     let platform = make_fake_platform().0;
-    let engine = Engine::open(&home, Parts::new(clock.reader(), platform, ANY_PORT))?;
+    let mut parts = Parts::new(clock.reader(), platform, ANY_PORT);
+    // The switch of the made-up platform. Nothing is written on this PC.
+    parts.is_installed = true;
+    let engine = Engine::open(&home, parts)?;
     // After the data, because that may first have to delete the old logs.
     start_log(&home)?;
+    engine.keep_autostart().await;
     run_due_jobs(&engine).await?;
 
     let app = TestApp {

@@ -1,5 +1,6 @@
 //! What stands in for Windows, the clock and the web side.
 use std::path::{Component, Path};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Once, PoisonError};
 
 use engine::core::platform::Platform;
@@ -58,7 +59,9 @@ impl Asked {
 pub fn make_fake_platform() -> (Platform, Asked) {
     let asked = Asked::default();
     let note = || asked.clone();
-    let (url, folder, restart, set, is_on) = (note(), note(), note(), note(), note());
+    let (url, folder, restart, set) = (note(), note(), note(), note());
+    let entry = Arc::new(AtomicBool::new(false));
+    let is_there = Arc::clone(&entry);
     let platform = Platform {
         read_asset: Box::new(read_web_file),
         open_url: Box::new(move |address| {
@@ -72,12 +75,10 @@ pub fn make_fake_platform() -> (Platform, Asked) {
         restart: Box::new(move || restart.note("restart".to_owned())),
         set_autostart: Box::new(move |is_on| {
             set.note(format!("set_autostart {is_on}"));
+            entry.store(is_on, Ordering::Relaxed);
             Ok(())
         }),
-        is_autostart_on: Box::new(move || {
-            is_on.note("is_autostart_on".to_owned());
-            Ok(false)
-        }),
+        is_autostart_on: Box::new(move || is_there.load(Ordering::Relaxed)),
     };
     (platform, asked)
 }

@@ -36,6 +36,8 @@ pub struct Parts {
     pub jobs: Vec<Arc<dyn Job>>,
     /// Where the phone listener answers, on this PC only.
     pub phone_port: u16,
+    /// See `Config`.
+    pub is_installed: bool,
 }
 
 impl Parts {
@@ -50,6 +52,7 @@ impl Parts {
             registry: build_registry(),
             jobs: build_jobs(),
             phone_port,
+            is_installed: false,
         }
     }
 }
@@ -87,6 +90,7 @@ pub struct Engine {
     /// Held by a backup, a restore, an export and "delete everything". `true`: the app is about to restart.
     pub(crate) data_work: Arc<Mutex<bool>>,
     pub(crate) start_news: Arc<StartNews>,
+    pub(crate) is_installed: bool,
     owner: Id,
     clock: Arc<Clock>,
 }
@@ -95,11 +99,19 @@ impl Engine {
     /// The log first, then the data. The error is the text for the message box.
     pub fn start(config: Result<Config>, platform: Platform) -> std::result::Result<Self, String> {
         // A folder that was refused gets no file either.
-        let Config { home, port } = config.map_err(|error| error.message)?;
+        let Config {
+            home,
+            port,
+            is_installed,
+        } = config.map_err(|error| error.message)?;
         finish_deletion(&home)
             .and_then(|news| {
                 start_log(&home)?;
-                Self::open_data(&home, Parts::new(Timestamp::now, platform, port), news)
+                let parts = Parts {
+                    is_installed,
+                    ..Parts::new(Timestamp::now, platform, port)
+                };
+                Self::open_data(&home, parts, news)
             })
             .map_err(|error| {
                 let reason = explain_start_failure(&error, &home);
@@ -130,6 +142,7 @@ impl Engine {
             home: home.into(),
             data_work: Arc::default(),
             start_news: Arc::new(news),
+            is_installed: parts.is_installed,
             clock: Arc::new(parts.clock),
         })
     }

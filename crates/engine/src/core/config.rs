@@ -13,6 +13,8 @@ pub struct Config {
     pub home: PathBuf,
     /// Where the phone listener answers.
     pub port: u16,
+    /// Not a development build, and no data folder of its own by `STUDY_HOME`. Only this one starts with Windows.
+    pub is_installed: bool,
 }
 
 pub fn read_config(is_development: bool) -> Result<Config> {
@@ -28,7 +30,9 @@ pub fn check_config(
     } else {
         ("study-app-data", 8787)
     };
-    let home = match read("STUDY_HOME") {
+    let own_home = read("STUDY_HOME");
+    let is_installed = !is_development && own_home.is_none();
+    let home = match own_home {
         Some(home) => check_home(Path::new(&home), &read)?,
         None => read("LOCALAPPDATA")
             .map(|parent| Path::new(&parent).join(folder))
@@ -38,7 +42,11 @@ pub fn check_config(
         Some(port) => check_port(&port.to_string_lossy())?,
         None => port,
     };
-    Ok(Config { home, port })
+    Ok(Config {
+        home,
+        port,
+        is_installed,
+    })
 }
 
 fn refuse(message: &str) -> AppError {

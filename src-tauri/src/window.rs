@@ -1,4 +1,5 @@
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 use tauri::{AppHandle, Manager, WebviewWindowBuilder};
 
@@ -9,6 +10,9 @@ const OWN_ADDRESS: &str = "http://tauri.localhost/";
 
 /// Whether there ever was a window, or a message that there can't be one.
 static HAS_ANSWERED: AtomicBool = AtomicBool::new(false);
+
+/// One after the other, or a double click on the app's icon asks twice before there is a window, and gets two.
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 /// The one way to the window: at the start, from the tray and at a second start.
 /// As a task, because building a window inside an event handler deadlocks on Windows.
@@ -33,6 +37,7 @@ pub fn open_window(app: &AppHandle) {
 }
 
 fn show_or_build(app: &AppHandle) -> tauri::Result<()> {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(window) = app.get_webview_window(LABEL) {
         window.unminimize()?;
         window.show()?;

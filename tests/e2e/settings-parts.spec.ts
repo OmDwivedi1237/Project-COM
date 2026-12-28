@@ -106,6 +106,7 @@ test("giving up the second folder closes the part that changes it, so an error i
   page,
 }) => {
   const settings: Settings = {
+    pc: { starts_with_windows: false, data_folder: LONG_PATH },
     phone: { is_on: false, approved: null, waiting: [] },
     backup: { folder: "D:\\Study", second_folder: "D:\\Backups", restored_at: null, old_data: [], missing_secrets: [] },
   };
@@ -226,6 +227,7 @@ test("changing the second folder starts with the one of now, and giving it up sa
 
 test("a long path without a space wraps everywhere, and a time never breaks before its am", async ({ page }) => {
   const settings: Settings = {
+    pc: { starts_with_windows: false, data_folder: LONG_PATH },
     phone: { is_on: false, approved: null, waiting: [] },
     backup: {
       folder: LONG_PATH,
@@ -290,4 +292,22 @@ test("a row that has nothing to say yet is as high above its words as below them
     return { above, below: outside.bottom - Math.max(...boxes.map((box) => box.bottom)) };
   });
   expect(Math.abs(spaces.above - spaces.below)).toBeLessThanOrEqual(1);
+});
+
+test("starting with Windows is switched where the folder of the data is told", async ({ page }) => {
+  const thisPc = page.getByRole("region", { name: "This PC" });
+  const row = findRow(page, "Start with Windows");
+  await expect(row).toContainText("On, in the background after you sign in");
+  await row.getByRole("button", { name: "Turn off" }).click();
+  await expect(row.getByRole("status")).toHaveText("The app no longer starts with Windows.");
+  await expect(row.getByRole("button", { name: "Turn on" })).toBeFocused();
+
+  // An update or the Task Manager may refuse it, and the words of the app say so in this row.
+  await page.route("**/api/settings/autostart", fail("Made up: it failed."));
+  await row.getByRole("button", { name: "Turn on" }).click();
+  await expect(row.getByRole("alert")).toHaveText("Made up: it failed.");
+  await expect(row).toContainText("Off");
+
+  await expect(thisPc).toContainText(`In the folder ${app.home}.`);
+  await expect(thisPc).toContainText("If you uninstall the app, this folder stays.");
 });

@@ -38,6 +38,20 @@ fn the_installed_app_and_a_development_build_share_neither_folder_nor_port() {
 }
 
 #[test]
+fn only_the_installed_app_with_its_own_data_may_start_with_windows() {
+    let own_home = [LOCAL, ("STUDY_HOME", "D:\\Made up")];
+    for (environment, is_development, is_installed) in [
+        (&own_home[..1], false, true),
+        (&own_home[..], false, false),
+        (&own_home[..1], true, false),
+        (&own_home[..], true, false),
+    ] {
+        let config = check(environment, is_development).unwrap();
+        assert_eq!(config.is_installed, is_installed, "{environment:?}");
+    }
+}
+
+#[test]
 fn a_refused_study_home_never_means_the_real_data() {
     for home in ["", "study", "..\\study", "\\study", "C:study"] {
         let error = check_home(home).unwrap_err();

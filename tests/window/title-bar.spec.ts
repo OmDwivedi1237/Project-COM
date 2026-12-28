@@ -130,5 +130,5 @@ test("a screen that breaks leaves the title bar, and can be loaded again", async
   await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
   await page.getByRole("button", { name: "Load again" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
-  await expect(page.getByRole("button", { name: "Turn on" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Turn on", exact: true })).toBeVisible();
 });

@@ -24,6 +24,13 @@ pub const SYNC_MINUTES: Setting<u32> = Setting {
     is_ok: |minutes| *minutes >= 15,
 };
 
+/// Only the installed app does it, see `autostart.rs`.
+pub const START_WITH_WINDOWS: Setting<bool> = Setting {
+    key: "start_with_windows",
+    fallback: || true,
+    is_ok: |_| true,
+};
+
 /// Whether the phone listener runs.
 pub const PHONE_ACCESS: Setting<bool> = Setting {
     key: "phone_access",

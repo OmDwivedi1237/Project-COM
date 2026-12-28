@@ -26,3 +26,4 @@ tracing = "0.1"
 # The version that Tauri brings along.
 windows = { version = "0.62", features = ["Win32_UI_WindowsAndMessaging"] }
 windows-native-keyring-store = "1.1"
+windows-registry = "0.6"

@@ -126,13 +126,19 @@ async fn a_backup_restored_into_another_data_folder_brings_back_every_table_and_
     let mut restored = read_tables(&new.home().join("data/app.db"));
     let text = |text: &str| SqlValue::Text(text.to_owned());
     let settings = restored.get_mut("setting").unwrap();
-    // What is true for this PC: the restore for both owners, and its own last backup and second folder.
-    let of_this_pc = ["restored_at", "last_backup_at", "second_backup"].map(text);
+    // What is true for this PC: the restore for both owners, and its own last backup, second folder and start.
+    let of_this_pc = [
+        "restored_at",
+        "last_backup_at",
+        "second_backup",
+        "start_with_windows",
+    ]
+    .map(text);
     let (mut added, rest): (Vec<_>, Vec<_>) = std::mem::take(settings)
         .into_iter()
         .partition(|row| of_this_pc.contains(&row[1]));
     *settings = rest;
-    added.retain(|row| row[1] != of_this_pc[2] || row[2] != text("null"));
+    added.retain(|row| row[2] != text("null") && row[2] != text("true"));
     assert_eq!(added.len(), 3);
     let now = text("\"2026-10-09T08:00:00Z\"");
     assert!(added.iter().all(|row| row[2] == now));

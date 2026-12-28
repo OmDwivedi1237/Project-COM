@@ -46,7 +46,7 @@ for (const caller of ["window", "phone"] as const) {
       const isWindow = caller === "window";
       await expect(page.getByRole("heading", { name: "Phone", exact: true })).toHaveCount(isWindow ? 1 : 0);
       await expect(page.getByRole("heading", { name: "Backups", exact: true })).toHaveCount(isWindow ? 1 : 0);
-      await expect(page.getByRole("button")).toHaveCount(isWindow ? 7 : 0);
+      await expect(page.getByRole("button")).toHaveCount(isWindow ? 8 : 0);
       await expect(page.locator(".titlebar")).toHaveCount(isWindow ? 1 : 0);
       await expect(page.locator(".window-buttons")).toHaveCount(0); // a browser has its own
       await expect(page.locator("main")).toBeInViewport({ ratio: 0.9 });
@@ -60,7 +60,7 @@ test("skipping to the content leaves the navigation behind", async ({ page }) =>
   await page.keyboard.press("Enter");
   await expect(page.locator("main")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Turn on" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Turn off starting with Windows" })).toBeFocused();
 });
 
 test("with no problem the status line is there and empty", async ({ page }) => {
@@ -212,7 +212,7 @@ test("an outside link in the window is opened by the app, and a failure is told"
 test("an outside link on the phone is a plain link", async ({ page }) => {
   app = await startTestApp("phone");
   // No screen of the phone has one yet, so it is shown the part of the window.
-  const settings: Settings = { phone: { is_on: true, approved: null, waiting: [] }, backup: null };
+  const settings: Settings = { pc: null, phone: { is_on: true, approved: null, waiting: [] }, backup: null };
   await page.route("**/api/settings", (route) => route.fulfill({ json: settings }));
   await page.goto(app.address);
   const link = page.getByRole("link", { name: /Tailscale/ });

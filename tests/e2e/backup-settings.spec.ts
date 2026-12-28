@@ -156,6 +156,7 @@ test("a late backup is told in bold, with what is missing on this PC, and nothin
 }) => {
   const deep = `C:\\${"a-long-name-of-a-folder\\".repeat(8)}${"b".repeat(80)}`;
   const settings: Settings = {
+    pc: null,
     phone: { is_on: false, approved: null, waiting: [] },
     backup: {
       folder: deep,

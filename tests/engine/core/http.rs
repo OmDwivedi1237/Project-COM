@@ -14,12 +14,13 @@ use super::log::ThreadLog;
 
 /// Every route, written by hand: `true` means that it only works in the window. A new route is added here, and one
 /// for the window only also stands in A2 of SHARED.md.
-const ROUTES: [(&str, &str, bool); 18] = [
+const ROUTES: [(&str, &str, bool); 19] = [
     ("GET", "/api/health", false),
     ("GET", "/api/me", false),
     ("GET", "/api/settings", false),
     ("POST", "/api/open", true),
     ("POST", "/api/settings/phone", true),
+    ("POST", "/api/settings/autostart", true),
     ("POST", "/api/settings/phone/allow", true),
     ("POST", "/api/settings/phone/refuse", true),
     ("GET", "/api/backups", true),
