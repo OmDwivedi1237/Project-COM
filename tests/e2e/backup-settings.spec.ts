@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import type { BackupAge } from "../../src/web/api-types/BackupAge.ts";
@@ -132,6 +132,22 @@ test("everything is deleted only after the word was typed, and the app is empty 
   expect(existsSync(join(app.home, "exports"))).toBe(false);
 });
 
+test("before everything is deleted, the page says that saved copies of course files stay, and where", async ({
+  page,
+}) => {
+  await press(data(page), "Delete...");
+  await expect(data(page)).not.toContainText("Copies of course files");
+  await expect(data(page).getByRole("button", { name: /Open the folder/ })).toHaveCount(0);
+  const copies = join(app.home, "exports", "files");
+  mkdirSync(copies, { recursive: true });
+  writeFileSync(join(copies, "Reading.pdf"), "made up");
+  await page.reload();
+  await press(data(page), "Delete...");
+  await expect(data(page)).toContainText(`Copies of course files that you saved stay in ${copies}. Delete them there.`);
+  await press(data(page), "Open the folder with the exports");
+  await expect(readAnswer(data(page))).toHaveText("The folder is open.");
+});
+
 test("the dangerous parts close again, and the keyboard goes on from their heading", async ({ page }) => {
   for (const [part, name] of [
     [backups(page), "Choose a folder for a second backup"],
@@ -163,6 +179,7 @@ test("a late backup is told in bold, with what is missing on this PC, and nothin
       second_folder: deep,
       restored_at: "2026-10-05T12:00:00Z",
       old_data: [],
+      saved_copies: null,
       missing_secrets: ["Canvas token", "AI key"],
     },
   };

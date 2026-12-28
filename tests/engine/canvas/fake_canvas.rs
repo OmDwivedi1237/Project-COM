@@ -78,7 +78,11 @@ async fn it_knows_who_asks_and_lets_nobody_in_whose_time_is_over() {
     canvas.change(|state| {
         let ends_at = Some("2026-10-06T13:00:00Z".parse().unwrap());
         let person = json!({ "id": 7 });
-        let login = FakeLogin { person, ends_at };
+        let login = FakeLogin {
+            person,
+            ends_at,
+            courses: None,
+        };
         state.logins.insert("made-up-short-token".into(), login);
     });
     let short = connect("made-up-short-token");

@@ -49,6 +49,25 @@ pub fn make_course(id: u64, code: &str, state: &str) -> FakeCourse {
     }
 }
 
+/// With the numbers of Sam's courses, but every word and score is another one.
+pub fn make_courses_of_kim() -> Vec<FakeCourse> {
+    let mut bio = make_bio();
+    bio.info["name"] = json!("BIO 101 Evening course");
+    bio.info["enrollments"][0]["computed_current_score"] = json!(62.25);
+    bio.info["syllabus_body"] = json!("<p>Evening rules</p>");
+    for item in bio.lists.values_mut().flatten() {
+        for name in ["name", "title", "display_name"] {
+            if let Some(title) = item[name].as_str() {
+                item[name] = json!(format!("Evening {title}"));
+            }
+        }
+    }
+    bio.list("assignments")[0]["submission"]["score"] = json!(3.25);
+    let mut chemistry = make_course(102, "CHE 102", "active");
+    chemistry.info["name"] = json!("CHE 102 Evening course");
+    vec![bio, chemistry, make_closed_course(103)]
+}
+
 /// All that Canvas says about a course that the school has locked.
 pub fn make_closed_course(id: u64) -> FakeCourse {
     FakeCourse {

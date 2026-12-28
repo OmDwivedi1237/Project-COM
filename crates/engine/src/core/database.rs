@@ -78,10 +78,12 @@ impl Database {
     }
 }
 
-/// On a thread for things that take a moment. A panic in it goes on in the caller.
+/// On a thread for things that take a moment, with the log of the caller. A panic in it goes on in the caller.
 pub(crate) async fn run_blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {
+    let log = tracing::dispatcher::get_default(Clone::clone);
+    let work = move || tracing::dispatcher::with_default(&log, work);
     match tokio::task::spawn_blocking(work).await {
         Ok(result) => result,
         Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),

@@ -12,6 +12,8 @@ pub struct Platform {
     /// In the student's own browser.
     pub open_url: Ask<str, Result<()>>,
     pub open_folder: Ask<Path, Result<()>>,
+    /// So that Windows and Office are careful with this file, as with a download.
+    pub mark_from_internet: Ask<Path, Result<()>>,
     /// Asks for it and comes back at once. The program ends a moment later.
     pub restart: Box<dyn Fn() + Send + Sync>,
     pub set_autostart: Box<dyn Fn(bool) -> Result<()> + Send + Sync>,

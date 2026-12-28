@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use ts_rs::TS;
 
 use super::backup::{FILES, explain};
-use super::files::{LONGEST_WAIT, MANIFEST, build_folder, copy_checked, write_whole};
+use super::files::{LONGEST_WAIT, MANIFEST, build_folder, copy_checked, remove, write_whole};
 use super::stops::pass_step;
 use crate::app::Engine;
 use crate::core::errors::{AppError, Result};
@@ -20,16 +20,36 @@ use crate::core::file_store::StoredFile;
 /// In the data folder.
 pub const EXPORTS: &str = "exports";
 const FORMAT_VERSION: u32 = 1;
+/// Explorer reads these by itself when their folder opens, and can follow them to another computer.
+const READ_BY_EXPLORER: [&str; 12] = [
+    "ini",
+    "lnk",
+    "url",
+    "website",
+    "pif",
+    "scf",
+    "library-ms",
+    "searchconnector-ms",
+    "search-ms",
+    "theme",
+    "themepack",
+    "deskthemepack",
+];
 /// Of a file name, in characters. Windows allows 255.
 const LONGEST_NAME: usize = 120;
 /// Longer than any real ending, with its dot.
 const LONGEST_ENDING: usize = 12;
 
+/// In the data folder too. Beside the exports, and no export: the student may work in these copies.
+pub(crate) fn copies_folder() -> PathBuf {
+    [EXPORTS, FILES].iter().collect()
+}
+
 #[derive(Serialize, TS)]
 #[ts(export)]
 pub struct Export {
     folder: String,
-    /// Stored files that are gone or were changed, so they are not in it.
+    /// Stored files that are not in it: they are gone, were changed, or can't be marked.
     missing_files: u32,
 }
 
@@ -60,7 +80,7 @@ impl Engine {
             // One lock for all tables, so that they fit together. Copying the files doesn't need it.
             let stored = write_tables(&self.database.lock(), owner, partial)?;
             pass_step(home, "tables");
-            let (files, missing) = copy_files(home, partial, owner, stored)?;
+            let (files, missing) = self.copy_files(partial, owner, stored)?;
             pass_step(home, "files");
             let manifest = json!({
                 "format_version": FORMAT_VERSION,
@@ -77,6 +97,47 @@ impl Engine {
             folder: folder.display().to_string(),
             missing_files,
         })
+    }
+
+    /// Each with the mark of a file from the internet, so that Windows and Office are careful with it.
+    fn copy_files(
+        &self,
+        folder: &Path,
+        owner: &Id,
+        stored: Vec<(String, String)>,
+    ) -> Result<(Vec<ExportedFile>, u32)> {
+        let source = self.home.join("data").join(FILES);
+        let mut files = Vec::new();
+        let mut missing = 0;
+        let mut wait = LONGEST_WAIT;
+        for (index, (sha256, original_name)) in stored.into_iter().enumerate() {
+            // The number keeps two files with the same name apart.
+            let name = format!("{:04} {}", index + 1, make_safe_name(&original_name));
+            let file = StoredFile {
+                owner_id: owner.as_str().to_owned(),
+                sha256,
+            };
+            let target: PathBuf = [FILES, &name].iter().collect();
+            let from = (&*source, &*file.path()?);
+            if !copy_checked(from, (folder, &target), &file.sha256, &mut wait)? {
+                missing += 1;
+                continue;
+            }
+            let target = folder.join(target);
+            if let Err(error) = (self.services.platform.mark_from_internet)(&target) {
+                let cause = error.describe_cause();
+                tracing::warn!(cause, "a file was left out of an export, without its mark");
+                remove(&target)?;
+                missing += 1;
+                continue;
+            }
+            files.push(ExportedFile {
+                name,
+                original_name,
+                sha256: file.sha256,
+            });
+        }
+        Ok((files, missing))
     }
 }
 
@@ -150,43 +211,32 @@ fn to_json(value: ValueRef) -> Value {
     }
 }
 
-fn copy_files(
-    home: &Path,
-    folder: &Path,
-    owner: &Id,
-    stored: Vec<(String, String)>,
-) -> Result<(Vec<ExportedFile>, u32)> {
-    let source = home.join("data").join(FILES);
-    let mut files = Vec::new();
-    let mut missing = 0;
-    let mut wait = LONGEST_WAIT;
-    for (index, (sha256, original_name)) in stored.into_iter().enumerate() {
-        // The number keeps two files with the same name apart, and "CON" from being the name of a device.
-        let name = format!("{:04} {}", index + 1, clean_name(&original_name));
-        let file = StoredFile {
-            owner_id: owner.as_str().to_owned(),
-            sha256,
-        };
-        let target: PathBuf = [FILES, &name].iter().collect();
-        let from = (&*source, &*file.path()?);
-        if copy_checked(from, (folder, &target), &file.sha256, &mut wait)? {
-            files.push(ExportedFile {
-                name,
-                original_name,
-                sha256: file.sha256,
-            });
-        } else {
-            missing += 1;
-        }
-    }
-    Ok((files, missing))
+/// The name comes from outside, for example from a course. What is left can't leave the folder, shows as it is, and
+/// neither Windows nor Explorer does anything with it by itself.
+pub(crate) fn make_safe_name(name: &str) -> String {
+    let name = clean_name(name);
+    let ending = name.rsplit('.').next().unwrap_or_default();
+    let is_read = READ_BY_EXPLORER.contains(&ending.to_ascii_lowercase().as_str());
+    format!("{name}{}", if is_read { "_" } else { "" })
 }
 
-/// The name comes from outside, for example from a course. What is left can't leave the folder, and shows as it is.
+/// Windows takes these for a device, with any ending.
+fn is_device(name: &str) -> bool {
+    let name = name.split('.').next().unwrap_or_default();
+    let name = name.trim_end().to_uppercase();
+    let is_port = |kind: &str| {
+        let number = name.strip_prefix(kind).unwrap_or_default();
+        number.chars().count() == 1 && "0123456789\u{b9}\u{b2}\u{b3}".contains(number)
+    };
+    ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(&&*name)
+        || is_port("COM")
+        || is_port("LPT")
+}
+
 fn clean_name(name: &str) -> String {
     let is_bad = |sign: char| {
         let turns_text_around = matches!(sign,
-            '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+            '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
         sign.is_control() || turns_text_around || "<>:\"/\\|?*".contains(sign)
     };
     let name = name.replace(is_bad, "_");
@@ -194,9 +244,10 @@ fn clean_name(name: &str) -> String {
     if name.is_empty() {
         return "file".to_owned();
     }
+    let name = format!("{}{name}", if is_device(name) { "_" } else { "" });
     let count = name.chars().count();
     if count <= LONGEST_NAME {
-        return name.to_owned();
+        return name;
     }
     let ending = name
         .rfind('.')
@@ -204,5 +255,6 @@ fn clean_name(name: &str) -> String {
         .filter(|ending| ending.chars().count() <= LONGEST_ENDING)
         .unwrap_or_default();
     let kept = LONGEST_NAME - ending.chars().count();
-    name.chars().take(kept).chain(ending.chars()).collect()
+    let start: String = name.chars().take(kept).collect();
+    format!("{}{ending}", start.trim_end_matches(['.', ' ']))
 }

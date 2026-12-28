@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import type { Health } from "./api-types/Health.ts";
 import type { Me } from "./api-types/Me.ts";
+import { ChooseCourses } from "./canvas/ChooseCourses.tsx";
 import { Courses } from "./canvas/Courses.tsx";
 import { AppShell } from "./core/AppShell.tsx";
 import { callApi } from "./core/call-api.ts";
@@ -24,6 +25,7 @@ function App() {
         <Routes>
           <Route path="/settings" element={<Settings health={health} />} />
           <Route path="/courses" element={<Courses />} />
+          <Route path="/courses/choose" element={<ChooseCourses />} />
           <Route path="*" element={<Navigate to="/courses" replace />} />
         </Routes>
       </AppShell>

@@ -300,6 +300,7 @@ The window draws its own title bar: the name, the command box in the middle, and
 `ul.rows` for every list of things: a `div` with `b` and `small`, then a dot, one button, or `.actions` with two. Two buttons go below the words when there is no room beside them. What a button opens is `.fields` inside the same `li`, below the row and as wide as it: words, fields, the error, then its buttons with Cancel last. The keyboard starts at its first field, or at the words if something is deleted. While its request runs, Cancel and the button that opened it are `aria-disabled`. How it went is a `p` below the row whose button was pressed. An error has an `id`, and its field names it in `aria-describedby`. `.quote` with a `cite` shows where a fact comes from. `.course` is a dot and the course's name, above a title.
 
 - `.short-name`: an `.input` in a row of `ul.rows`, for the name that the student gives a thing. On the phone it stands below the words.
+- `.followed`: a course on the Courses page. Its dot and name, what was read in a sentence, `ul.rows` with the last 5 changes, and a `.button` each for all changes and for its files. A row of a file has a link and one button.
 - `.save-bar`: the main button and how it went, at the foot of a long list. It stays in view while the list scrolls.
 - `.step-drawing`: our own drawing of where to press in another program, in grays and `--ink`. Never a copy of its screen or logo.
 
@@ -329,7 +330,7 @@ The window draws its own title bar: the name, the command box in the middle, and
 - the month and the semester in the calendar, and "Month" on Today
 - the filters in the calendar, and the dialog that shows a block on the phone
 - the results in the command box, the page behind More, menus and dialogs (only `.float` exists)
-- Library, Rules and the list of files, beyond `.rows`
+- Library and Rules, beyond `.rows`
 - review cards and practice questions
 
 To add a part:

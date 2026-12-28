@@ -15,8 +15,12 @@ mod canvas {
     mod connection_status;
     mod courses;
     mod fake_canvas;
+    mod files;
+    mod followed_courses;
     mod hidden_lists;
     mod logins;
+    mod no_readable_token;
+    mod proof;
     mod read_courses;
     mod read_records;
     mod refusals;
@@ -31,7 +35,7 @@ mod core {
     mod config;
     mod database;
     mod errors;
-    mod http;
+    pub mod http;
     mod jobs;
     pub mod log;
     mod owner_db;

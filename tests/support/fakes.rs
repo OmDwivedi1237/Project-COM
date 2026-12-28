@@ -3,6 +3,7 @@ use std::path::{Component, Path};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Once, PoisonError};
 
+use engine::core::errors::AppError;
 use engine::core::platform::Platform;
 use jiff::Timestamp;
 
@@ -41,18 +42,22 @@ pub fn use_mock_secrets() {
 
 /// What the engine asked of the platform, in order: `open_url https://example.com/`.
 #[derive(Clone, Default)]
-pub struct Asked(Arc<Mutex<Vec<String>>>);
+pub struct Asked {
+    list: Arc<Mutex<Vec<String>>>,
+    /// Windows can't mark files as coming from the internet, as on a USB stick.
+    pub refuses_marks: Arc<AtomicBool>,
+}
 
 impl Asked {
     pub fn list(&self) -> Vec<String> {
-        self.0
+        self.list
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
     }
 
     fn note(&self, what: String) {
-        self.0
+        self.list
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(what);
@@ -63,7 +68,7 @@ impl Asked {
 pub fn make_fake_platform() -> (Platform, Asked) {
     let asked = Asked::default();
     let note = || asked.clone();
-    let (url, folder, restart, set) = (note(), note(), note(), note());
+    let (url, folder, mark, restart, set) = (note(), note(), note(), note(), note());
     let entry = Arc::new(AtomicBool::new(false));
     let is_there = Arc::clone(&entry);
     let platform = Platform {
@@ -74,6 +79,14 @@ pub fn make_fake_platform() -> (Platform, Asked) {
         }),
         open_folder: Box::new(move |path| {
             folder.note(format!("open_folder {}", path.display()));
+            Ok(())
+        }),
+        mark_from_internet: Box::new(move |file| {
+            if mark.refuses_marks.load(Ordering::Relaxed) {
+                return Err(AppError::internal("no marks on this disk"));
+            }
+            let content = std::fs::read(file)?;
+            mark.note(format!("mark {} bytes", content.len()));
             Ok(())
         }),
         restart: Box::new(move || restart.note("restart".to_owned())),

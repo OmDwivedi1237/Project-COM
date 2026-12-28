@@ -1,3 +1,5 @@
+use std::sync::atomic::Ordering;
+
 use axum::http::StatusCode;
 use engine::backup::stops::{list_steps, stop_after};
 use engine::core::secret::Secret;
@@ -124,13 +126,23 @@ async fn names_of_files_come_from_outside_and_never_leave_the_folder() {
     let wanted = [
         ("..\\..\\up.txt", "_.._up.txt"),
         ("../../up.txt", "_.._up.txt"),
-        ("C:\\Windows\\win.ini", "C__Windows_win.ini"),
-        ("CON", "CON"),
+        ("C:\\Windows\\win.ini", "C__Windows_win.ini_"),
+        ("CON", "_CON"),
         ("a:b?*<>|\".pdf", "a_b______.pdf"),
         ("same.txt", "same.txt"),
         ("SAME.txt", "SAME.txt"),
         ("dots and spaces. . ", "dots and spaces"),
         ("", "file"),
+        ("nul.tar.gz", "_nul.tar.gz"),
+        ("Com\u{b9} .txt", "_Com\u{b9} .txt"),
+        ("Console.txt", "Console.txt"),
+        ("COM.txt", "COM.txt"),
+        ("lpt10.txt", "lpt10.txt"),
+        // Explorer itself reads these when the folder opens.
+        ("desktop.ini", "desktop.ini_"),
+        ("Course.Website", "Course.Website_"),
+        ("a.theme", "a.theme_"),
+        ("arabic\u{61c}fdp.exe", "arabic_fdp.exe"),
         ("line\r\nbreak\u{0}.txt", "line__break_.txt"),
         ("backwards\u{202e}fdp.exe", "backwards_fdp.exe"),
         (long.as_str(), ""),
@@ -142,6 +154,9 @@ async fn names_of_files_come_from_outside_and_never_leave_the_folder() {
     let folder = app.home().join("exports").join(STAMP);
     let files = read_tree(&folder.join("files"));
     assert_eq!(files.len(), wanted.len());
+    let marked = app.asked.list().into_iter();
+    let marked = marked.filter(|it| it.starts_with("mark "));
+    assert_eq!(marked.count(), wanted.len());
     for (index, (name, safe)) in wanted.iter().enumerate() {
         let content = format!("number {index}").into_bytes();
         let (found, _) = files.iter().find(|(_, bytes)| **bytes == content).unwrap();
@@ -171,6 +186,17 @@ async fn a_file_that_is_gone_is_counted_and_the_rest_is_exported() {
     assert_eq!(export(&app).await.json()["missing_files"], 1);
     let files = read_tree(&app.home().join("exports").join(STAMP).join("files"));
     assert_eq!(files.into_values().collect::<Vec<_>>(), [b"there"]);
+}
+
+#[tokio::test]
+async fn a_file_that_windows_can_not_mark_as_a_download_is_left_out_and_counted() {
+    let app = make_test_app(TestApp::default()).await;
+    plant_file(&app, "ana", "a.txt", b"made up").await;
+    app.asked.refuses_marks.store(true, Ordering::Relaxed);
+    assert_eq!(export(&app).await.json()["missing_files"], 1);
+    let folder = app.home().join("exports").join(STAMP);
+    assert!(folder.join("manifest.json").is_file());
+    assert!(read_tree(&folder.join("files")).is_empty());
 }
 
 #[tokio::test]

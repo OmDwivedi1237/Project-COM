@@ -29,6 +29,25 @@ pub(super) const LAST_PARTS: &str = "SELECT part.course_id, part.kind, part.outc
     FROM sync_part AS part
     JOIN sync_run AS run ON run.owner_id = part.owner_id AND run.id = part.run_id
     WHERE part.owner_id = :owner_id AND run.started_at <= :now GROUP BY part.course_id, part.kind";
+/// The same with `good_at`, when it was last read. That can be before the newest answer.
+pub(super) fn select_good_parts() -> String {
+    format!(
+        "SELECT last.course_id, last.kind, last.outcome, last.is_daily,
+            (SELECT max(finished_at) FROM sync_part AS part
+             WHERE part.owner_id = :owner_id AND part.course_id = last.course_id AND part.kind = last.kind
+               AND part.outcome = 'ok' AND part.finished_at <= :now) AS good_at
+         FROM ({LAST_PARTS}) AS last"
+    )
+}
+
+/// Each `ChangeRow`. More conditions and the order come after it.
+pub(super) const CHANGES: &str =
+    "SELECT record.course_id, course.short_name, course.time_zone, record.title,
+        record.kind, it.change, it.field, it.old_value, it.new_value, it.seen_at, it.run_id
+    FROM record_change AS it
+    JOIN source_record AS record ON record.owner_id = it.owner_id AND record.id = it.record_id
+    JOIN course ON course.owner_id = it.owner_id AND course.id = record.course_id
+    WHERE it.owner_id = :owner_id";
 /// The courses that a sync reads.
 pub(super) const IS_READ: &str =
     "course.is_followed = 1 AND course.is_closed = 0 AND course.removed_at IS NULL";
@@ -129,7 +148,8 @@ pub(super) fn find_trouble(db: &OwnerDb, now: Timestamp) -> Result<(Option<Times
     Ok((last_run_at, trouble))
 }
 
-fn needs_student(problem: Option<ErrorCode>) -> bool {
+/// The app doesn't try again by itself.
+pub(super) fn needs_student(problem: Option<ErrorCode>) -> bool {
     use ErrorCode::{Blocked, BlockedBySchool, DifferentCanvasUser, LoginRefused};
     matches!(
         problem,
@@ -169,13 +189,15 @@ pub(super) fn start_run(db: &OwnerDb, connection: Connection, now: Timestamp) ->
 }
 
 #[derive(Deserialize)]
-struct ChangeRow {
+pub(super) struct ChangeRow {
     course_id: Id,
     short_name: String,
     time_zone: Option<String>,
-    title: String,
+    pub(super) title: String,
     kind: RecordKind,
-    change: ChangeKind,
+    pub(super) change: ChangeKind,
+    pub(super) seen_at: Timestamp,
+    pub(super) run_id: Option<Id>,
     field: Option<String>,
     old_value: Option<Json<Value>>,
     new_value: Option<Json<Value>>,
@@ -195,16 +217,11 @@ pub(super) fn finish_run(
              WHERE owner_id = :owner_id AND id = :id",
             json!({ "id": run_id, "outcome": outcome, "problem": problem, "now": now }),
         )?;
-        let rows: Vec<ChangeRow> = db.all(
-            "SELECT record.course_id, course.short_name, course.time_zone, record.title, record.kind,
-                    it.change, it.field, it.old_value, it.new_value
-             FROM record_change AS it
-             JOIN source_record AS record ON record.owner_id = it.owner_id AND record.id = it.record_id
-             JOIN course ON course.owner_id = it.owner_id AND course.id = record.course_id
-             WHERE it.owner_id = :owner_id AND it.run_id = :id
-             ORDER BY course.short_name, course.id, record.due_at, record.title, it.field",
-            json!({ "id": run_id }),
-        )?;
+        let sql = format!(
+            "{CHANGES} AND it.run_id = :id
+             ORDER BY course.short_name, course.id, record.due_at, record.title, it.field"
+        );
+        let rows: Vec<ChangeRow> = db.all(&sql, json!({ "id": run_id }))?;
         let is_same_course = |one: &ChangeRow, next: &ChangeRow| one.course_id == next.course_id;
         for rows in rows.chunk_by(is_same_course) {
             let course = &rows[0];
@@ -214,16 +231,18 @@ pub(super) fn finish_run(
                 record_news(db, summary, now)?;
             }
         }
-        let sql = "DELETE FROM sync_part AS old WHERE owner_id = :owner_id AND finished_at < :before
+        let sql =
+            "DELETE FROM sync_part AS old WHERE owner_id = :owner_id AND finished_at < :before
             AND (outcome = 'failed' OR EXISTS (SELECT 1 FROM sync_part AS newer
                 WHERE newer.owner_id = old.owner_id AND newer.course_id = old.course_id
                   AND newer.kind = old.kind AND newer.outcome <> 'failed'
                   AND newer.finished_at > old.finished_at))";
-        db.run(sql, json!({ "before": now - KEEPS_PARTS_FOR })).map(drop)
+        db.run(sql, json!({ "before": now - KEEPS_PARTS_FOR }))
+            .map(drop)
     })
 }
 
-fn read_change(row: &ChangeRow) -> Change {
+pub(super) fn read_change(row: &ChangeRow) -> Change {
     let read = |value: &Option<Json<Value>>| value.as_ref().map(|value| value.0.clone());
     Change {
         title: row.title.clone(),

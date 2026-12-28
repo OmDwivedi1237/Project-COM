@@ -1,14 +1,17 @@
 //! What takes a token is only for the window, and no answer ever has one in it.
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use jiff::civil::Date;
+use rules::ids::Id;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::address::CanvasAddress;
 use super::canvas_source::CourseState;
 use super::courses::{Course, CourseChoice, CoursesRead, choose_courses, list_courses};
+use super::files::SavedCopy;
+use super::followed_courses::{FollowedCourse, list_followed};
 use super::status::CanvasInfo;
 use crate::app::Engine;
 use crate::core::caller::Caller;
@@ -21,12 +24,14 @@ pub fn routes() -> Router<Engine> {
         .route("/api/canvas/check-address", post(check_address))
         .route("/api/canvas/connect", post(connect))
         .route("/api/canvas/token", post(replace_token))
+        .route("/api/files/{record_id}/save", post(save_copy))
         .route_layer(pc_only());
     Router::new()
         .route("/api/canvas", get(read_info))
         .route("/api/canvas/sync", post(sync_now))
         .route("/api/courses", get(show_courses).post(save_choice))
         .route("/api/courses/read", post(read_courses))
+        .route("/api/courses/followed", get(show_followed))
         .merge(for_the_window)
 }
 
@@ -103,9 +108,30 @@ async fn replace_token(
         .await
 }
 
+async fn save_copy(
+    State(engine): State<Engine>,
+    caller: Caller,
+    Path(record_id): Path<Id>,
+) -> Result<Json<SavedCopy>> {
+    let owner = engine.owner_of(&caller);
+    engine.save_copy(&owner, &record_id).await.map(Json)
+}
+
 async fn show_courses(State(engine): State<Engine>, caller: Caller) -> Result<Json<Vec<Course>>> {
     let now = engine.now();
     let list = move |db: &OwnerDb| list_courses(db, now);
+    engine
+        .with_db(&engine.owner_of(&caller), list)
+        .await
+        .map(Json)
+}
+
+async fn show_followed(
+    State(engine): State<Engine>,
+    caller: Caller,
+) -> Result<Json<Vec<FollowedCourse>>> {
+    let now = engine.now();
+    let list = move |db: &OwnerDb| list_followed(db, now);
     engine
         .with_db(&engine.owner_of(&caller), list)
         .await

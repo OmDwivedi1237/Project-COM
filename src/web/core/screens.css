@@ -69,7 +69,10 @@
 .side .rows > li > div:not(.actions) { flex-basis: 100%; }
 .side .rows > li { flex-wrap: wrap; }
 
-/* Choose courses */
+/* Courses, and choosing them */
+.followed h2 { overflow-wrap: anywhere; }
+.followed > .button { margin: 8px 8px 0 0; }
+.followed .actions { align-items: center; } /* a link beside a button */
 .rows > li:has(> .short-name) { flex-wrap: wrap; }
 .rows > li:has(> .short-name) > div { flex-basis: 13rem; }
 .short-name { flex: 0 1 11rem; }

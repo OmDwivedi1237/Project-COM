@@ -55,9 +55,9 @@ fn a_run_without_a_change_has_no_entry() {
 fn four_moved_dates_are_named_and_five_become_one_line() {
     let four = summarize(&move_dates(&[24; 4])).unwrap();
     assert!(four.starts_with(
-        "Bio: \"Task 0\": due date Tue Oct 6, 11:59 pm, now Wed Oct 7, 11:59 pm; \"Task 1\": "
+        "Bio: \"Task 0\": due Wed Oct 7, 11:59 pm, was Tue Oct 6, 11:59 pm; \"Task 1\": "
     ));
-    assert_eq!(four.matches("due date").count(), 4);
+    assert_eq!(four.matches("\": due ").count(), 4);
     for (hours, words) in [
         (7 * 24, "7 days later"),
         (-24, "1 day earlier"),
@@ -76,14 +76,14 @@ fn what_does_not_fit_the_common_move_is_named() {
     assert_eq!(
         summarize(&move_dates(&hours)).unwrap(),
         "Bio: 30 due dates changed, 29 of them moved 7 days later; \
-         \"Task 3\": due date Fri Oct 9, 11:59 pm, now Sat Oct 10, 11:59 pm"
+         \"Task 3\": due Sat Oct 10, 11:59 pm, was Fri Oct 9, 11:59 pm"
     );
     let mut changes = move_dates(&[7 * 24; 5]);
     changes[0].new = None;
     assert_eq!(
         summarize(&changes).unwrap(),
         "Bio: 5 due dates changed, 4 of them moved 7 days later; \
-         \"Task 0\": due date Tue Oct 6, 11:59 pm, now none"
+         \"Task 0\": no due date, was Tue Oct 6, 11:59 pm"
     );
     let summary = summarize(&move_dates(&[24, 48, 72, 96, 120, 144]));
     assert_eq!(
@@ -130,7 +130,7 @@ fn a_week_is_a_week_also_when_the_clocks_change() {
 #[test]
 fn the_first_sync_is_one_line_and_a_few_new_things_are_named() {
     let many: Vec<_> = (0..40).map(|_| make(ChangeKind::Added, "Essay")).collect();
-    assert_eq!(summarize(&many).unwrap(), "Bio: added 40 items");
+    assert_eq!(summarize(&many).unwrap(), "Bio: 40 items added");
     let few = [
         make(ChangeKind::Added, "Essay"),
         make(ChangeKind::Removed, "Quiz"),
@@ -138,13 +138,13 @@ fn the_first_sync_is_one_line_and_a_few_new_things_are_named() {
     ];
     assert_eq!(
         summarize(&few).unwrap(),
-        "Bio: added the assignment \"Essay\"; no longer in Canvas: the assignment \"Quiz\"; \
-         back in Canvas: the assignment \"Lab\""
+        "Bio: \"Essay\": assignment added; \"Quiz\": assignment removed in Canvas; \
+         \"Lab\": assignment back in Canvas"
     );
 }
 
 #[test]
-fn other_fields_have_their_old_and_new_value_but_a_long_text_has_none() {
+fn other_fields_have_their_old_and_new_value_but_a_long_text_and_a_score_have_none() {
     let few = [
         change("Essay", "submission.score", json!("7.5"), json!("8")),
         change(
@@ -175,9 +175,9 @@ fn other_fields_have_their_old_and_new_value_but_a_long_text_has_none() {
     ];
     assert_eq!(
         summarize(&few).unwrap(),
-        "Bio: \"Essay\": text changed; \"Trip\": day Tue Oct 6, now Wed Oct 7; \
-         \"Essay\": score 7.5, now 8; \"Essay\": hand-in state not handed in, now graded; \
-         \"2026-10-07\": name 2026-10-06, now 2026-10-07"
+        "Bio: \"Essay\": text changed; \"Trip\": day Wed Oct 7, was Tue Oct 6; \
+         \"Essay\": score changed; \"Essay\": hand-in state graded, was not handed in; \
+         \"2026-10-07\": name 2026-10-07, was 2026-10-06"
     );
     let scores: Vec<_> = (0..5)
         .map(|_| change("Essay", "submission.score", Value::Null, json!("8")))

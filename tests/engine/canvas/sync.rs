@@ -7,7 +7,7 @@ use jiff::SignedDuration;
 use serde_json::json;
 use support::describe_for_each_login;
 use support::fake_canvas::sample_courses::make_course;
-use support::fake_canvas::server::{FakeAnswer, allow_only};
+use support::fake_canvas::server::{FakeAnswer, FakeServer, allow_only};
 use support::fake_canvas::state::{ALWAYS, FakeCanvas, TOKEN_OF_KIM, TOKEN_OF_SAM};
 use support::fakes::TestClock;
 use support::fast_time::run_fast;
@@ -57,7 +57,11 @@ impl Synced {
     }
 
     pub async fn wait(&self) {
-        while read_connection(&self.app, "ana").await["is_syncing"] == true {
+        self.wait_for("ana").await;
+    }
+
+    pub async fn wait_for(&self, owner: &str) {
+        while read_connection(&self.app, owner).await["is_syncing"] == true {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
     }
@@ -104,8 +108,13 @@ impl Synced {
 
 /// Connected, with BIO 101 and ART 102 followed, and nothing read yet.
 pub async fn start_followed(login: LoginKind) -> Synced {
+    start_followed_beside(login, &[]).await
+}
+
+/// With other servers on the internet, where Canvas may lead to.
+pub async fn start_followed_beside(login: LoginKind, others: &[&FakeServer]) -> Synced {
     let (canvas, clock) = start_canvas().await;
-    let network = allow_only(&[&canvas.server]);
+    let network = allow_only(&[&[&canvas.server], others].concat());
     let wanted = TestApp {
         now: NOW,
         owners: &["ana", "ben"],
@@ -135,7 +144,7 @@ describe_for_each_login! {
         synced.tick("2026-10-06T12:01:00Z").await;
         let items = synced.count("source_record");
         assert!(items > 10);
-        assert_eq!(synced.take_news(&mut seen), [format!("BIO 101: added {items} items")]);
+        assert_eq!(synced.take_news(&mut seen), [format!("BIO 101: {items} items added")]);
 
         // Nothing new, and no entry.
         synced.tick("2026-10-06T13:01:00Z").await;
@@ -150,8 +159,8 @@ describe_for_each_login! {
         synced.tick("2026-10-06T14:01:00Z").await;
         assert_eq!(
             synced.take_news(&mut seen),
-            ["BIO 101: no longer in Canvas: the assignment \"Quiz\"; \
-              \"Essay\": due date Thu Oct 8, 9:59 pm, now Fri Oct 9, 9:59 pm"]
+            ["BIO 101: \"Quiz\": assignment removed in Canvas; \
+              \"Essay\": due Fri Oct 9, 9:59 pm, was Thu Oct 8, 9:59 pm"]
         );
         let history = "SELECT old_value || new_value FROM record_change WHERE field = 'due_at'";
         assert_eq!(synced.list(history), ["\"2026-10-09T03:59:00Z\"\"2026-10-10T03:59:00Z\""]);
@@ -344,7 +353,7 @@ async fn courses_come_go_and_come_back_and_the_students_choice_stays() {
         synced.take_news(&mut seen),
         [
             "BIO 101 is back in Canvas",
-            "BIO 101: added the assignment \"Makeup\""
+            "BIO 101: \"Makeup\": assignment added"
         ]
     );
 }
@@ -382,10 +391,7 @@ async fn the_sync_of_one_student_never_touches_what_belongs_to_another() {
     let synced = start_followed(LoginKind::Token).await;
     let answer = connect(&synced.app, &synced.canvas, "ben", TOKEN_OF_KIM).await;
     assert!(answer.status.is_success());
-    let is_syncing = async || read_connection(&synced.app, "ben").await["is_syncing"] == true;
-    while is_syncing().await {
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
+    synced.wait_for("ben").await;
     synced.follow("ben", &["BIO 101"]).await;
     synced.tick("2026-10-06T12:01:00Z").await;
     let ben = synced.app.owner("ben").as_str().to_owned();

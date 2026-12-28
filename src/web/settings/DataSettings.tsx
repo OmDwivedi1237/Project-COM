@@ -5,8 +5,11 @@ import { ActionButton } from "../core/ActionButton.tsx";
 import { Moment, RESTARTS } from "./BackupSettings.tsx";
 import { ChangeProblem, focusOnce, type Row, RowAnswer, RowButton, useChange, useRowWithPart } from "./use-change.tsx";
 
+/** `copies`: the folder with those of course files that the student saved. */
+type Props = { ages: BackupAge[]; copies: string | null };
+
 /** Taking everything along, and deleting it. */
-export function DataSettings({ ages }: { ages: BackupAge[] }) {
+export function DataSettings({ ages, copies }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   return (
     <section aria-labelledby="data-title">
@@ -14,14 +17,14 @@ export function DataSettings({ ages }: { ages: BackupAge[] }) {
         Your data
       </h2>
       <ul className="rows">
-        <ExportEverything />
-        <DeleteEverything ages={ages} heading={heading} />
+        <ExportEverything hasCopies={copies !== null} />
+        <DeleteEverything ages={ages} copies={copies} heading={heading} />
       </ul>
     </section>
   );
 }
 
-function ExportEverything() {
+function ExportEverything({ hasCopies }: { hasCopies: boolean }) {
   const row = useChange();
   const [isExported, setIsExported] = useState(false);
   return (
@@ -37,7 +40,7 @@ function ExportEverything() {
         >
           Export
         </ActionButton>
-        {isExported && (
+        {(isExported || hasCopies) && (
           <ActionButton
             busyWords="Opening..."
             onPress={() => row.change("/api/open", { folder: "exports" }, "The folder is open.")}
@@ -54,11 +57,11 @@ function ExportEverything() {
 async function describeExport(answer: Response): Promise<string> {
   const { folder, missing_files }: Export = await answer.json();
   const missing =
-    missing_files > 0 ? ` Not in it, because they are missing or damaged: ${missing_files} of your files.` : "";
+    missing_files > 0 ? ` Not in it, because the app couldn't copy them safely: ${missing_files} of your files.` : "";
   return `The export is in ${folder}.${missing}`;
 }
 
-function DeleteEverything({ ages, heading }: { ages: BackupAge[]; heading: RefObject<HTMLElement | null> }) {
+function DeleteEverything({ ages, copies, heading }: Props & { heading: RefObject<HTMLElement | null> }) {
   const row = useRowWithPart(heading);
   return (
     <li>
@@ -70,12 +73,12 @@ function DeleteEverything({ ages, heading }: { ages: BackupAge[]; heading: RefOb
         Delete...
       </RowButton>
       <RowAnswer {...row} />
-      {row.isOpen && <ConfirmDeletion row={row} ages={ages} />}
+      {row.isOpen && <ConfirmDeletion row={row} ages={ages} copies={copies} />}
     </li>
   );
 }
 
-function ConfirmDeletion({ row, ages }: { row: Row; ages: BackupAge[] }) {
+function ConfirmDeletion({ row, ages, copies }: Props & { row: Row }) {
   const [word, setWord] = useState("");
   const [with_backups, setWithBackups] = useState(false);
   const id = useId();
@@ -90,6 +93,7 @@ function ConfirmDeletion({ row, ages }: { row: Row; ages: BackupAge[] }) {
         ) : (
           <WayBack ages={ages} />
         )}
+        {copies && ` Copies of course files that you saved stay in ${copies}. Delete them there.`}
       </p>
       <label className="check-line">
         <input

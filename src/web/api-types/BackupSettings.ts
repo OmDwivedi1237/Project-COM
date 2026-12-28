@@ -10,6 +10,11 @@ restored_at: string | null,
  */
 old_data: Array<string>, 
 /**
+ * The folder with the copies of course files that the student saved, if there are any. "Delete everything" leaves
+ * them there.
+ */
+saved_copies: string | null, 
+/**
  * What this PC doesn't have, like "Canvas token", because no backup holds it.
  * `None`: Windows didn't open its store.
  */

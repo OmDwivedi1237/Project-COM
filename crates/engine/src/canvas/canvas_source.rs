@@ -126,18 +126,19 @@ impl CanvasSource {
         }
     }
 
-    /// The address of a file is signed for a short time, so it is asked for each time. The ids are those of the records.
+    /// With the size that Canvas says it has now. The address of a file is signed for a short time, so it is asked for
+    /// each time. The ids are those of the records.
     pub async fn open_file(
         &self,
         course_id: &str,
         file_id: &str,
         limits: FetchLimits,
-    ) -> Result<WebStream> {
+    ) -> Result<(Option<u64>, WebStream)> {
         let path = endpoints::file(course_id, file_id);
         let file: FileAnswer = self.client.read_one(&path).await?;
         let url = file.url.filter(|url| !url.is_empty());
         let url = url.ok_or_else(explain_blocked)?;
-        self.client.open_file(&url, limits).await
+        Ok((file.size, self.client.open_file(&url, limits).await?))
     }
 
     fn place<'a>(&'a self, course: &'a CourseInput) -> Place<'a> {

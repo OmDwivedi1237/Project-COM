@@ -34,6 +34,8 @@ pub enum ErrorCode {
     /// The new token is of another person.
     DifferentCanvasUser,
     TooLarge,
+    /// A file that the app doesn't store. It opens in Canvas.
+    TooLargeLinkOnly,
     Internal,
 }
 
@@ -147,7 +149,7 @@ impl IntoResponse for AppError {
             | ErrorCode::Blocked
             | ErrorCode::BlockedBySchool
             | ErrorCode::CanvasBusy => StatusCode::BAD_GATEWAY,
-            ErrorCode::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            ErrorCode::TooLarge | ErrorCode::TooLargeLinkOnly => StatusCode::PAYLOAD_TOO_LARGE,
             ErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         };
         if self.source.is_some() || !self.context.is_empty() {

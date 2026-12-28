@@ -57,3 +57,39 @@ Expected: the app restarts by itself, its window opens, and the setting is as it
 **12. After that, "Delete everything", once without the backups.**
 Expected: the app restarts by itself and is empty, and the backup from step 11 can still be restored.
 - Result:
+
+## 01b: Canvas
+
+Only after decision 1: whether the app may use your own Canvas account. Nothing in Canvas is changed. In this order, and with no course, title, score or name in a result: "all the same" or "2 of 40 differ" is enough.
+
+**13. Connect Canvas with a token, as the first screen says, and choose two courses.**
+Expected: it greets you, and the classes of this semester are ticked. A minute later both courses say what was read.
+- Result:
+
+**14. For both courses, count the assignments in Canvas.**
+Expected: the same number as on the Courses screen.
+- Result:
+
+**15. Compare three due dates of each course with Canvas, one of them at midnight if there is one.** The first sync says only "items added", so look at them in `source_record.json` of an export: `due_at`, in UTC.
+Expected: the same moments.
+- Result:
+
+**16. Compare whether one assignment is handed in**, in the same file: `submission.state` in `payload`.
+Expected: as in Canvas.
+- Result:
+
+**17. Wait until a professor changes a date.** Don't change anything yourself.
+Expected: within an hour the course shows the new and the old date.
+- Result:
+
+**18. Press [Save a copy] at a PDF.** Then look at Properties of the file.
+Expected: its folder opens and the file doesn't. Properties says that the file came from another computer.
+- Result:
+
+**19. Open the Courses screen on the phone, and a file there.**
+Expected: the link leads to Canvas, and there is no [Save a copy].
+- Result:
+
+**20. Delete the token in Canvas, wait for the next sync, and enter a new one.**
+Expected: every screen says that the login is over, and the courses stay readable. After the new token nothing is there twice.
+- Result:

@@ -178,7 +178,7 @@ async fn a_run_that_the_app_did_not_survive_is_closed_and_what_it_found_is_told(
     );
     assert_eq!(
         synced.take_news(&mut seen),
-        [format!("BIO 101: added {items} items")]
+        [format!("BIO 101: {items} items added")]
     );
     // It goes on where the other one was.
     let asked = synced.canvas.server.asked_addresses().split_off(asked);

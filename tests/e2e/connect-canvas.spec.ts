@@ -65,7 +65,7 @@ test("without Canvas the first page connects it, and then the courses are chosen
 
   await connect(page);
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
-  await expect(page).toHaveTitle("Courses - Project COM");
+  await expect(page).toHaveTitle("Choose courses - Project COM");
   await expect(page.getByRole("checkbox", { name: /BIO 101/ })).toBeChecked();
 });
 

@@ -17,7 +17,7 @@ use ts_rs::TS;
 use super::address::CanvasAddress;
 use super::connect::{Connection, TOKEN_LASTS_DAYS, find_connection, find_origin, read_connection};
 use super::login::LoginKind;
-use super::sync_store::{IS_READ, LAST_PARTS, read_zone};
+use super::sync_store::{IS_READ, LAST_PARTS, read_zone, select_good_parts};
 use super::token_login::{StoredToken, read_token};
 use crate::app::Engine;
 use crate::core::activity::{Activity, Actor, record_activity};
@@ -285,12 +285,9 @@ fn find_oldest_data(db: &OwnerDb, now: Timestamp) -> Result<Option<Timestamp>> {
     let sql = format!(
         "SELECT (SELECT count(*) FROM course WHERE owner_id = :owner_id AND {IS_READ}) > 0,
             coalesce(min(CASE WHEN outcome = 'ok' THEN good_at END), min(good_at))
-         FROM (SELECT last.outcome, (SELECT max(finished_at) FROM sync_part AS part
-                 WHERE part.owner_id = :owner_id AND part.course_id = last.course_id
-                   AND part.kind = last.kind AND part.outcome = 'ok' AND part.finished_at <= :now) AS good_at
-               FROM ({LAST_PARTS}) AS last
-               JOIN course ON course.owner_id = :owner_id AND course.id = last.course_id
-               WHERE NOT last.is_daily AND {IS_READ})"
+         FROM ({}) AS part JOIN course ON course.owner_id = :owner_id AND course.id = part.course_id
+         WHERE NOT part.is_daily AND {IS_READ}",
+        select_good_parts()
     );
     let found: Option<(bool, Option<Timestamp>)> = db.get(&sql, json!({ "now": now }))?;
     let (reads_courses, oldest) = found.unwrap_or_default();

@@ -11,6 +11,7 @@ use super::backup::{
     BACKUPS, MissingFiles, SECOND_BACKUPS, copy_backup, copy_into, delete_old_backups, explain,
     make_backup,
 };
+use super::export::copies_folder;
 use super::pending::list_old_data;
 use super::second_folder::{check_second_folder, read_path};
 use crate::app::Engine;
@@ -270,6 +271,9 @@ pub struct BackupSettings {
     pub restored_at: Option<Timestamp>,
     /// Folders with the data from before a restore that no backup holds whole. Only the student deletes them.
     pub old_data: Vec<String>,
+    /// The folder with the copies of course files that the student saved, if there are any. "Delete everything" leaves
+    /// them there.
+    pub saved_copies: Option<String>,
     /// What this PC doesn't have, like "Canvas token", because no backup holds it.
     /// `None`: Windows didn't open its store.
     pub missing_secrets: Option<Vec<String>>,
@@ -278,6 +282,7 @@ pub struct BackupSettings {
 impl Engine {
     pub async fn read_backup_settings(&self, owner: &Id) -> Result<BackupSettings> {
         let home = Arc::clone(&self.home);
+        let copies = self.home.join(copies_folder());
         let read = move |db: &OwnerDb| {
             let second = read_setting(db, &SECOND_BACKUP)?;
             let missing = list_missing_secrets(db).inspect_err(|error| {
@@ -294,6 +299,9 @@ impl Engine {
                     .iter()
                     .map(|folder| folder.display().to_string())
                     .collect(),
+                saved_copies: std::fs::read_dir(&copies)
+                    .is_ok_and(|mut copies| copies.next().is_some())
+                    .then(|| copies.display().to_string()),
                 missing_secrets: missing
                     .ok()
                     .map(|missing| missing.into_iter().map(|secret| secret.label).collect()),

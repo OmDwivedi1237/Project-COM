@@ -13,7 +13,7 @@ async function open(page: Page) {
   const data = { address: await app.findCanvas(), token: "made-up-token-of-sam", expires_on: "2026-11-04" };
   const answer = await page.request.post(`${app.address}/api/canvas/connect`, { data });
   expect(answer.ok()).toBe(true);
-  await page.goto(app.address);
+  await page.goto(`${app.address}/courses/choose`);
 }
 
 const tick = (page: Page, name: string) => page.getByRole("checkbox", { name });
@@ -23,7 +23,7 @@ const answers = (page: Page) => page.locator("main").getByRole("status").filter(
 
 test("classes of now are ticked, with the reason, and nothing is saved before the button", async ({ page }) => {
   await open(page);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Courses");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Choose courses");
   await expect(tick(page, "BIO 101")).toBeChecked();
   await expect(page.getByRole("listitem").filter({ hasText: "ART 102" })).toContainText("Fall 2026, runs until Dec 17");
   await expect(page.getByText("1 more course that it can't show yet")).toBeVisible();

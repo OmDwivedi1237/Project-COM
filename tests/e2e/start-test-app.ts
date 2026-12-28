@@ -35,6 +35,11 @@ export async function startTestApp(caller: "window" | "phone") {
       return (await fetch(`${program.address}/test/canvas`)).text();
     },
 
+    /** The professor moves the essay of BIO 101. Nobody tells the app. */
+    async moveEssay(dueAt: string) {
+      await post(`${program.address}/test/canvas`, dueAt);
+    },
+
     /** Somebody opens the app's address on a phone. Gives back the status that the guard answers with. */
     async knock(login: string, host: string) {
       return (await post(`${program.address}/test/visit`, { login, host })).status;

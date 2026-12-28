@@ -10,13 +10,13 @@ use engine::core::secret::Secret;
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
-use super::sample_courses::{make_bio, make_closed_course, make_course};
+use super::sample_courses::{make_bio, make_closed_course, make_course, make_courses_of_kim};
 use super::server::{Asked, FakeAnswer, FakeServer, allow_only};
 use crate::fakes::TestClock;
 use crate::simulated_official_login::SimulatedOfficialLogin;
 
 pub const TOKEN_OF_SAM: &str = "made-up-token-of-sam";
-/// Another person at the same school.
+/// Another person at the same school, who has courses of the same numbers with other things in them.
 pub const TOKEN_OF_KIM: &str = "made-up-token-of-kim";
 pub const RENEWAL_OF_SAM: &str = "made-up-renewal-of-sam";
 
@@ -53,6 +53,8 @@ pub struct CanvasState {
 pub struct FakeLogin {
     pub person: Value,
     pub ends_at: Option<Timestamp>,
+    /// `None`: those of Sam, in the state.
+    pub courses: Option<Vec<FakeCourse>>,
 }
 
 /// In the words of Canvas. `ORIGIN` in a text becomes the address of the server, `SIGNATURE` another word in each answer.
@@ -77,9 +79,10 @@ impl FakeCanvas {
     /// Sam's Canvas: the course 101 with something of every kind, the empty 102, the closed 103, and 90 from last year.
     pub async fn start(clock: &TestClock) -> Self {
         let server = FakeServer::start().await;
-        let person = |id: u64, name: &str| FakeLogin {
+        let person = |id: u64, name: &str, courses| FakeLogin {
             person: json!({ "id": id, "name": name, "time_zone": "America/Denver" }),
             ends_at: None,
+            courses,
         };
         let state = Arc::new(Mutex::new(CanvasState {
             clock: clock.clone(),
@@ -90,8 +93,11 @@ impl FakeCanvas {
                 make_course(90, "MAT 90", "completed"),
             ],
             logins: BTreeMap::from([
-                (TOKEN_OF_SAM.to_owned(), person(7, "Sam Example")),
-                (TOKEN_OF_KIM.to_owned(), person(8, "Kim Example")),
+                (TOKEN_OF_SAM.to_owned(), person(7, "Sam Example", None)),
+                (
+                    TOKEN_OF_KIM.to_owned(),
+                    person(8, "Kim Example", Some(make_courses_of_kim())),
+                ),
             ]),
             is_approved: true,
             renewal_takes: Duration::ZERO,
@@ -189,6 +195,7 @@ impl CanvasState {
         let Some(login) = login.filter(|it| it.ends_at.is_none_or(is_open)) else {
             return FakeAnswer::status(401, "{}").with("content-type", "application/json");
         };
+        let courses = login.courses.as_ref().unwrap_or(&self.courses);
         let (path, query) = asked
             .address
             .split_once('?')
@@ -204,8 +211,8 @@ impl CanvasState {
             .collect();
         match parts[..] {
             ["users", "self"] => FakeAnswer::json(&login.person),
-            ["files", id, "download"] => FakeAnswer::json(format!("Made-up content of file {id}")),
-            _ => match self.find_items(&parts, &query) {
+            ["files", id, "download"] => make_download(login, courses, id),
+            _ => match self.find_items(courses, &parts, &query) {
                 Some(Found::One(item)) => FakeAnswer::json(item),
                 Some(Found::List(items)) => self.make_page(&asked.address, &query, items),
                 None => FakeAnswer::status(404, "{}"),
@@ -213,18 +220,22 @@ impl CanvasState {
         }
     }
 
-    fn find_items(&self, parts: &[&str], query: &[(&str, &str)]) -> Option<Found> {
+    fn find_items(
+        &self,
+        courses: &[FakeCourse],
+        parts: &[&str],
+        query: &[(&str, &str)],
+    ) -> Option<Found> {
         let get = |name: &str| Some(query.iter().find(|(key, _)| *key == name)?.1);
         let list = |id: &str, name: &str| {
-            let mut courses = self.courses.iter();
-            let course = courses.find(|course| has_id(&course.info, id))?;
+            let course = courses.iter().find(|course| has_id(&course.info, id))?;
             Some(course.lists.get(name).cloned().unwrap_or_default())
         };
         let list_of_context = |name| list(get("context_codes[]")?.strip_prefix("course_")?, name);
         let mut items = match *parts {
             ["courses"] => {
                 let state = get("enrollment_state")?;
-                let courses = self.courses.iter().map(|course| &course.info);
+                let courses = courses.iter().map(|course| &course.info);
                 let is_wanted = |info: &&Value| {
                     let own = info["enrollments"][0]["enrollment_state"].as_str();
                     own.unwrap_or("active") == state
@@ -315,6 +326,18 @@ impl CanvasState {
         let next = format!("<{}{base}&page={}>; rel=\"next\"", self.origin, page + 1);
         answer.with("link", next)
     }
+}
+
+/// As long as Canvas says, and of the kind that it says. With the name of the student, so that nobody gets another's.
+fn make_download(login: &FakeLogin, courses: &[FakeCourse], id: &str) -> FakeAnswer {
+    let files = courses.iter().filter_map(|it| it.lists.get("files"));
+    let file = files.flatten().find(|file| has_id(file, id));
+    let size = file.and_then(|file| file["size"].as_u64()).unwrap_or(0) as usize;
+    let kind = file.and_then(|file| file["content-type"].as_str());
+    let name = login.person["name"].as_str().unwrap_or_default();
+    let content = format!("Made-up content of file {id} for {name}");
+    let answer = FakeAnswer::json(format!("{content:size$}"));
+    answer.with("content-type", kind.unwrap_or("application/octet-stream"))
 }
 
 fn has_id(item: &Value, id: &str) -> bool {

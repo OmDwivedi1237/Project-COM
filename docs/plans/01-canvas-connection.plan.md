@@ -453,7 +453,7 @@ at the next start, before the database is opened:
 - **IMPLEMENT**: a crash at any line leaves a state that the next start finishes or takes back, because `pending.json` goes last. After a restore the setting `restored_at` holds the moment, so that Section 5 doesn't tell old things again. On a fresh start, "Restore a backup" takes the path of a backup folder. Afterwards Settings lists what `list_missing_secrets` finds.
 - **IMPLEMENT**: restore, export and delete everything are `pc_only`, as is choosing the second backup folder (Task 9).
 - **IMPLEMENT**: export writes `exports\<stamp>\` with one JSON file per table and the files under safe names. The page shows the folder and [Open the folder].
-- **IMPLEMENT**: delete everything needs the word DELETE. The secrets go at once. Then `pending.json { "do": "delete" }` and a restart, which removes `data\`, `logs\`, `exports\` and, if ticked, the backups made by the app in both folders. Then it starts empty.
+- **IMPLEMENT**: delete everything needs the word DELETE. The secrets go at once. Then `pending.json { "do": "delete" }` and a restart, which removes `data\`, `logs\`, the exports and, if ticked, the backups made by the app in both folders. Then it starts empty. Copies of course files that the student saved (`exports\files\`) stay, because the student may have worked in them, and the page says so before.
 - **GOTCHA**: delete only folders that the app made, known by `manifest.json`. Never a whole folder that the student picked.
 - **GOTCHA**: a virus scanner may hold a file for a moment. Renaming is tried again for 10 seconds, then the start stops with words.
 - **VALIDATE**: **proof for PRD part 9**: a test backs up, restores into another `STUDY_HOME`, starts a second engine there, and compares every table. Also: damaged backup (refused, nothing changed), newer backup (refused), a stop after each line of the block above, failed start (old data back), delete with files of the student's own beside ours (untouched).
@@ -552,7 +552,7 @@ An empty app -> followed courses that sync hourly, keep every change, and say wh
 | 0A: how Canvas answers for blocked pages | Task 2 asks "does the login still work?" and does not rely on 401 or 403 alone. Only the fake's examples change. |
 | 0A: field names differ | The mapping file in Task 4, and the fake |
 
-**Confirm in 0A** (unverified, not looked up again because Canvas's policy also covers its documentation): `/users/self` and its fields; which code a blocked page returns; `time_zone` on courses; `access_restricted_by_date`; the `Retry-After` and rate headers; whether file downloads redirect to another host; the address of the token page (`/profile/settings`); whether a locked page or assignment has the text `null`; whether `updated_at` moves by itself; whether course texts link files as `/files?preview=ID`; the fields of a closed course.
+**Confirm in 0A** (unverified, not looked up again because Canvas's policy also covers its documentation): `/users/self` and its fields; which code a blocked page returns; `time_zone` on courses; `access_restricted_by_date`; the `Retry-After` and rate headers; whether file downloads redirect to another host; the address of the token page (`/profile/settings`); whether a locked page or assignment has the text `null`; whether `updated_at` moves by itself; whether course texts link files as `/files?preview=ID`; the fields of a closed course; whether a text that the teacher emptied comes as `null` or as `""` (`null` keeps the old text); what Canvas answers without a login (the check of the address takes any 401 or 403 in JSON); whether a course whose start moved into the future is left out of both lists (it would be told as no longer in Canvas).
 
 ### UX Design
 ```
@@ -592,11 +592,12 @@ This plan adds three, also **planned, not yet real code**.
 ```rust
 // crates/engine/src/canvas/canvas_source.rs - what the rest of the app may use
 // Built as a struct: there is one Canvas source, and what differs is the login behind it.
-#[async_trait] pub trait CanvasSource: Send + Sync {
-    async fn who_am_i(&self) -> Result<CanvasPerson>;                          // { external_id, name, time_zone }
-    async fn list_courses(&self) -> Result<Vec<CourseInput>>;
-    async fn read(&self, course: &CourseRef, kind: RecordKind) -> ReadResult;
-    async fn open_file(&self, file: &FileRef) -> Result<ByteStream>;
+pub struct CanvasSource { /* private */ }
+impl CanvasSource {
+    pub async fn who_am_i(&self) -> Result<CanvasPerson>;                          // { external_id, name, time_zone }
+    pub async fn list_courses(&self) -> Result<Vec<CourseInput>>;
+    pub async fn read(&self, course: &CourseRef, kind: RecordKind) -> ReadResult;
+    pub async fn open_file(&self, course_id: &str, file_id: &str, limits: FetchLimits) -> Result<(Option<u64>, WebStream)>;
 }
 pub enum ReadResult {
     Ok { records: Vec<RecordInput>, is_complete: bool },   // false: nothing may be marked removed

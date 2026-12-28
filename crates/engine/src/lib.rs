@@ -4,7 +4,7 @@ pub mod backup {
     #[allow(clippy::module_inception)]
     pub mod backup;
     pub(crate) mod delete_all;
-    mod export;
+    pub(crate) mod export;
     pub mod files;
     pub mod job;
     pub mod pending;
@@ -21,6 +21,8 @@ pub mod canvas {
     pub mod connect;
     pub mod courses;
     mod endpoints;
+    pub mod files;
+    mod followed_courses;
     pub mod login;
     pub mod map_records;
     pub(crate) mod routes;

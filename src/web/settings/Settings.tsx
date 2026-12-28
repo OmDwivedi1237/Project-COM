@@ -37,7 +37,9 @@ export function Settings({ health }: { health: Loaded<Health> }) {
           )}
           {settings.data?.phone && <PhoneSettings phone={settings.data.phone} />}
           {settings.data?.backup && <BackupSettings backup={settings.data.backup} ages={health.data?.backups ?? []} />}
-          {settings.data?.backup && <DataSettings ages={health.data?.backups ?? []} />}
+          {settings.data?.backup && (
+            <DataSettings ages={health.data?.backups ?? []} copies={settings.data.backup.saved_copies} />
+          )}
           {settings.loading && (
             <div role="status" aria-label="Loading your settings">
               <div className="waiting" />

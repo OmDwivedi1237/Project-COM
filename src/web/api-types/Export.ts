@@ -2,6 +2,6 @@
 
 export type Export = { folder: string, 
 /**
- * Stored files that are gone or were changed, so they are not in it.
+ * Stored files that are not in it: they are gone, were changed, or can't be marked.
  */
 missing_files: number, };

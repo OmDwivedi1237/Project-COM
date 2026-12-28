@@ -290,6 +290,27 @@ async fn nothing_is_left_when_there_was_nothing_of_the_student() {
 }
 
 #[tokio::test]
+async fn copies_that_the_student_saved_stay_and_the_settings_say_where_before() {
+    let _alone = ONE_BY_ONE.lock().await;
+    let app = make_test_app(TestApp::default()).await;
+    let read_copies =
+        async || app.get("/api/settings").await.json()["backup"]["saved_copies"].clone();
+    assert_eq!(read_copies().await, Value::Null);
+    let export = post(&app, "/api/export", json!({})).await;
+    assert_eq!(export.status, StatusCode::OK);
+    let folder = app.home().join("exports").join("files");
+    // Also with the name by which the app knows its own folders.
+    for name in ["Reading.pdf", "manifest.json"] {
+        write(&folder.join(name), b"with notes of the student");
+    }
+    assert_eq!(read_copies().await, json!(folder));
+    assert_eq!(delete_everything(&app, true).await.status, StatusCode::OK);
+    let app = app.close().open();
+    assert_eq!(list_names(&app.home().join("exports")), ["files"]);
+    assert_eq!(list_names(&folder), ["Reading.pdf", "manifest.json"]);
+}
+
+#[tokio::test]
 async fn a_second_folder_that_is_gone_is_told_before_and_after() {
     let _alone = ONE_BY_ONE.lock().await;
     let app = make_test_app(TestApp::default()).await;

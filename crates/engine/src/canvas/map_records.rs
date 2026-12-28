@@ -277,7 +277,7 @@ pub(super) fn map_page(page: PageAnswer, place: Place) -> RecordInput {
 pub(super) struct FileAnswer {
     id: u64,
     display_name: Option<String>,
-    size: Option<u64>,
+    pub size: Option<u64>,
     #[serde(rename = "content-type")]
     content_type: Option<String>,
     updated_at: Option<Timestamp>,

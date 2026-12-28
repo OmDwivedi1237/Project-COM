@@ -99,6 +99,8 @@ pub struct Engine {
     pub(crate) home: Arc<Path>,
     /// Held by a backup, a restore, an export and "delete everything". `true`: the app is about to restart.
     pub(crate) data_work: Arc<Mutex<bool>>,
+    /// Held while a course file comes from Canvas.
+    pub(crate) downloads: Arc<Mutex<()>>,
     pub(crate) start_news: Arc<StartNews>,
     pub(crate) canvas: Arc<OpenSources>,
     pub(crate) syncs: Arc<Syncs>,
@@ -155,6 +157,7 @@ impl Engine {
             phone: Arc::new(PhoneAccess::new(parts.phone_port)),
             home: home.into(),
             data_work: Arc::default(),
+            downloads: Arc::default(),
             start_news: Arc::new(news),
             canvas: Arc::default(),
             syncs: Arc::default(),

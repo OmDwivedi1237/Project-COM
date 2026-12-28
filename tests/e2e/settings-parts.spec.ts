@@ -108,7 +108,14 @@ test("giving up the second folder closes the part that changes it, so an error i
   const settings: Settings = {
     pc: { starts_with_windows: false, data_folder: LONG_PATH },
     phone: { is_on: false, approved: null, waiting: [] },
-    backup: { folder: "D:\\Study", second_folder: "D:\\Backups", restored_at: null, old_data: [], missing_secrets: [] },
+    backup: {
+      folder: "D:\\Study",
+      second_folder: "D:\\Backups",
+      restored_at: null,
+      old_data: [],
+      saved_copies: null,
+      missing_secrets: [],
+    },
   };
   await page.route("**/api/settings", (route) => route.fulfill({ json: settings }));
   await page.route("**/api/backups/second-folder", fail("Made up: it failed."));
@@ -235,6 +242,7 @@ test("a long path without a space wraps everywhere, and a time never breaks befo
       restored_at: "2026-10-05T05:00:00Z", // midnight, the longest words that a time has
       old_data: [LONG_PATH],
       missing_secrets: [],
+      saved_copies: LONG_PATH,
     },
   };
   await page.route("**/api/settings", (route) => route.fulfill({ json: settings }));
@@ -261,6 +269,7 @@ test("a long path without a space wraps everywhere, and a time never breaks befo
     `Old data is still in ${LONG_PATH}. It holds course data and scores.`,
   );
   await expect(page.getByText(`The export is in ${LONG_PATH}`)).toBeVisible();
+  await page.getByRole("button", { name: "Delete...", exact: true }).click();
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 600 });
     const tooWide = await page.evaluate(() =>
@@ -279,7 +288,7 @@ test("a long path without a space wraps everywhere, and a time never breaks befo
     const lines = await page
       .locator("main .rows time")
       .evaluateAll((times) => times.map((it) => it.getClientRects().length));
-    expect(lines, `${width} px`).toEqual([1, 1, 1]);
+    expect(lines, `${width} px`).toEqual([1, 1, 1, 1]);
   }
 });
 

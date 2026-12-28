@@ -6,6 +6,7 @@
 use std::error::Error;
 use std::io;
 use std::net::IpAddr;
+use std::sync::Arc;
 
 use axum::body::Body;
 use axum::extract::{Request, State};
@@ -21,6 +22,7 @@ use engine::core::config::read_config;
 use engine::core::errors::{AppError, Result};
 use engine::core::log::start_log;
 use jiff::Timestamp;
+use serde_json::json;
 use support::fake_canvas::server::allow_with_names;
 use support::fake_canvas::state::FakeCanvas;
 use support::fakes::{TestClock, make_fake_platform, use_mock_secrets};
@@ -35,6 +37,7 @@ struct TestApp {
     engine: Engine,
     router: Router,
     clock: TestClock,
+    canvas: Arc<FakeCanvas>,
 }
 
 #[tokio::main]
@@ -48,7 +51,7 @@ async fn main() -> std::result::Result<(), Box<dyn Error>> {
     let clock = TestClock::new(FIRST_MOMENT.parse()?);
     let platform = make_fake_platform().0;
     let mut parts = Parts::new(clock.reader(), platform, ANY_PORT);
-    let canvas = FakeCanvas::start(&clock).await;
+    let canvas = Arc::new(FakeCanvas::start(&clock).await);
     // The internet is there, and no school has the name that was typed.
     parts.network = allow_with_names(&[&canvas.server], |name| match name {
         "instructure.com" => Ok(vec![IpAddr::from([8, 8, 8, 8])]),
@@ -67,11 +70,15 @@ async fn main() -> std::result::Result<(), Box<dyn Error>> {
         router: engine.router(caller),
         engine: engine.clone(),
         clock,
+        canvas,
     };
     let router = Router::new()
         .route("/test/clock", post(move_clock))
         .route("/test/visit", post(knock_as_phone))
-        .route("/test/canvas", get(async || canvas_address))
+        .route(
+            "/test/canvas",
+            get(async || canvas_address).post(move_essay),
+        )
         .fallback(answer_as_engine)
         .with_state(app);
     let router = match caller {
@@ -98,6 +105,12 @@ fn read_caller(args: Vec<String>) -> std::result::Result<Caller, &'static str> {
 async fn move_clock(State(app): State<TestApp>, Json(now): Json<Timestamp>) -> Result<()> {
     app.clock.move_to(now);
     run_due_jobs(&app.engine).await
+}
+
+/// What a professor does: the essay of BIO 101 is due at another moment.
+async fn move_essay(State(app): State<TestApp>, Json(due_at): Json<Timestamp>) {
+    app.canvas
+        .change(|state| state.course(101).list("assignments")[0]["due_at"] = json!(due_at));
 }
 
 /// The answer is that of the guard.

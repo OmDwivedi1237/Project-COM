@@ -25,19 +25,17 @@ pub struct Change {
 
 /// `None`: nothing that a student wants to hear of.
 pub fn summarize_run(course: &str, changes: &[Change], zone: &TimeZone) -> Option<String> {
+    let tell = |change: &Change| {
+        let words = describe_change(change, zone)?;
+        Some(format!("\"{}\": {words}", change.title))
+    };
     let mut lines = Vec::new();
-    for (change, verb) in [
-        (ChangeKind::Added, "added"),
-        (ChangeKind::Removed, "no longer in Canvas:"),
-        (ChangeKind::Returned, "back in Canvas:"),
-    ] {
-        let items: Vec<_> = changes.iter().filter(|it| it.change == change).collect();
-        if items.len() >= MANY {
-            lines.push(format!("{verb} {} items", items.len()));
-            continue;
+    for kind in [ChangeKind::Added, ChangeKind::Removed, ChangeKind::Returned] {
+        let items: Vec<_> = changes.iter().filter(|it| it.change == kind).collect();
+        match describe_many(kind, items.len()) {
+            Some(words) => lines.push(words),
+            None => lines.extend(items.into_iter().filter_map(tell)),
         }
-        let name = |item: &&Change| format!("{verb} the {} \"{}\"", item.kind.name().0, item.title);
-        lines.extend(items.iter().map(name));
     }
     let mut fields: BTreeMap<&str, (&str, Vec<&Change>)> = BTreeMap::new();
     for change in changes {
@@ -51,16 +49,42 @@ pub fn summarize_run(course: &str, changes: &[Change], zone: &TimeZone) -> Optio
         }
     }
     for (field, (name, changes)) in fields {
-        let is_date = is_date(field);
         if changes.len() < MANY {
-            lines.extend(changes.iter().map(|it| describe(name, is_date, it, zone)));
-        } else if is_date {
+            lines.extend(changes.into_iter().filter_map(tell));
+        } else if is_date(field) {
             lines.extend(sum_up_dates(name, &changes, zone));
         } else {
             lines.push(format!("{} {name}s changed", changes.len()));
         }
     }
     (!lines.is_empty()).then(|| format!("{course}: {}", lines.join("; ")))
+}
+
+/// What happened to one item, in the words of the activity and of the list of changes. The name of the item isn't in it.
+/// `None`: nothing that a student wants to hear of.
+pub fn describe_change(change: &Change, zone: &TimeZone) -> Option<String> {
+    if let Some(event) = name_event(change.change) {
+        return Some(format!("{} {event}", change.kind.name().0));
+    }
+    let field = change.field.as_deref().unwrap_or_default();
+    let name = name_field(change.kind, field)?;
+    Some(describe_values(name, is_date(field), change, zone))
+}
+
+/// One line instead of one for each item. `None`: they are few enough to be named.
+pub fn describe_many(kind: ChangeKind, count: usize) -> Option<String> {
+    let event = name_event(kind).filter(|_| count >= MANY)?;
+    Some(format!("{count} items {event}"))
+}
+
+/// `None`: the item stays where it is, and one of its fields is another.
+fn name_event(change: ChangeKind) -> Option<&'static str> {
+    match change {
+        ChangeKind::Added => Some("added"),
+        ChangeKind::Removed => Some("removed in Canvas"),
+        ChangeKind::Returned => Some("back in Canvas"),
+        ChangeKind::Changed => None,
+    }
 }
 
 /// In the words of the student. `None` for what only says how Canvas keeps it, such as an address or a position.
@@ -93,8 +117,10 @@ fn is_date(field: &str) -> bool {
     field != "updated_at" && (field.ends_with("_at") || field.ends_with("_on"))
 }
 
-fn describe(name: &str, is_date: bool, change: &Change, zone: &TimeZone) -> String {
+fn describe_values(name: &str, is_date: bool, change: &Change, zone: &TimeZone) -> String {
     let show = |value: &Option<Value>| match value {
+        // Grades stand on the course page only.
+        _ if name == "score" => None,
         None => Some("none".to_owned()),
         Some(Value::String(text)) if is_date => Some(show_date(text, zone)),
         Some(Value::String(text)) if name == "hand-in state" => Some(text.replace('_', " ")),
@@ -103,10 +129,14 @@ fn describe(name: &str, is_date: bool, change: &Change, zone: &TimeZone) -> Stri
         Some(Value::Bool(is_so)) => Some(if *is_so { "yes" } else { "no" }.to_owned()),
         Some(_) => None,
     };
-    let title = &change.title;
-    match (show(&change.old), show(&change.new)) {
-        (Some(old), Some(new)) => format!("\"{title}\": {name} {old}, now {new}"),
-        _ => format!("\"{title}\": {name} changed"),
+    let (old, new) = (show(&change.old), show(&change.new));
+    let Some((old, new)) = old.zip(new) else {
+        return format!("{name} changed");
+    };
+    let label = if name == "due date" { "due" } else { name };
+    match change.new {
+        Some(_) => format!("{label} {new}, was {old}"),
+        None => format!("no {name}, was {old}"),
     }
 }
 
@@ -144,7 +174,10 @@ fn sum_up_dates(name: &str, changes: &[&Change], zone: &TimeZone) -> Vec<String>
     let others = changes
         .iter()
         .filter(|it| describe_move(it, zone) != common);
-    lines.extend(others.map(|it| describe(name, true, it, zone)));
+    lines.extend(others.map(|it| {
+        let words = describe_values(name, true, it, zone);
+        format!("\"{}\": {words}", it.title)
+    }));
     lines
 }
 

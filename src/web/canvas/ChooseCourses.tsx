@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from "react";
+import { Link } from "react-router";
 import type { Course } from "../api-types/Course.ts";
 import type { CourseChoice } from "../api-types/CourseChoice.ts";
 import type { CoursesRead } from "../api-types/CoursesRead.ts";
@@ -7,15 +8,23 @@ import { changeApi, explain } from "../core/call-api.ts";
 import { ReadProblem } from "../core/Problem.tsx";
 import { refreshAll, useApi } from "../core/use-api.ts";
 import { ChangeProblem, focusOnce, useChange } from "../settings/use-change.tsx";
+import { CourseDot } from "./CourseDot.tsx";
 
-/** `course.color` counts from 1. */
-const COLORS = ["coral", "blue", "yellow", "violet", "green", "pink", "ice", "lime"];
 /** `LONGEST_SHORT_NAME` of the engine. */
 const LONGEST_SHORT_NAME = 40;
 
+/** What the link back says to the page. */
+export const BACK = "back";
+
 type Choices = Record<string, CourseChoice>;
 
-export function ChooseCourses({ greeting }: { greeting: string | undefined }) {
+type Props = {
+  greeting?: string | undefined;
+  /** The first choice. Without it there is a page to go back to. */
+  onChosen?: () => void;
+};
+
+export function ChooseCourses({ greeting, onChosen }: Props) {
   const courses = useApi<Course[]>("/api/courses");
   const [isOlderShown, setIsOlderShown] = useState(false);
   const reading = useCanvasRead(false, true);
@@ -40,9 +49,14 @@ export function ChooseCourses({ greeting }: { greeting: string | undefined }) {
     let isSaved = false;
     await saving.change("/api/courses", unsaved, `Saved. The app follows ${count} ${name(count)}.`, () => {
       isSaved = true;
+      onChosen?.();
     });
+    if (!isSaved) return;
+    // Else the first courses would wait a minute for it. If it can't start now, it begins by itself then.
+    await changeApi("/api/canvas/sync", {}).catch(() => undefined);
+    await refreshAll();
     // Only now, when the saved ones were read, and not what was changed in the meantime.
-    if (isSaved) setChanged((now) => Object.fromEntries(Object.entries(now).filter(([, it]) => !unsaved.includes(it))));
+    setChanged((now) => Object.fromEntries(Object.entries(now).filter(([, it]) => !unsaved.includes(it))));
   };
 
   const show = (course: Course) => (
@@ -56,14 +70,19 @@ export function ChooseCourses({ greeting }: { greeting: string | undefined }) {
         </ReadProblem>
       )}
       <div className="page">
-        <title>Courses - Project COM</title>
+        <title>Choose courses - Project COM</title>
         <header className="page-head">
           <div>
-            <h1 ref={greeting ? focusOnce : undefined} tabIndex={-1}>
-              {greeting ?? "Courses"}
+            <h1 ref={focusOnce} tabIndex={-1}>
+              {greeting ?? "Choose courses"}
             </h1>
             <p>Tick the courses that the app follows. You can change the short name that stands in lists and plans.</p>
           </div>
+          {!onChosen && (
+            <Link className="button" to="/courses" state={BACK}>
+              Back to your courses
+            </Link>
+          )}
         </header>
         <div className="column">
           <section aria-label="Your courses">
@@ -178,7 +197,7 @@ function CourseRow({ course, choice, onChoose }: RowProps) {
           />
           <span>
             <b>
-              <i className="dot" data-course={COLORS[course.color - 1]} /> {course.name}
+              <CourseDot color={course.color} /> {course.name}
             </b>
             <small>{[course.term_name, course.reason].filter(Boolean).join(", ")}</small>
           </span>

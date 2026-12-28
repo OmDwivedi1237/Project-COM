@@ -106,13 +106,14 @@ async fn a_file_opens_with_a_new_address_each_time() {
     let (canvas, _) = start_canvas().await;
     let source = canvas.connect(LoginKind::Token);
     let limits = FetchLimits {
-        max_bytes: 1000,
+        max_bytes: 5000,
         timeout: Duration::from_secs(20),
     };
     for _ in 0..2 {
-        let mut file = source.open_file("101", "55", limits).await.unwrap();
+        let (size, mut file) = source.open_file("101", "55", limits).await.unwrap();
+        assert_eq!(size, Some(2048));
         let bytes = file.next_chunk().await.unwrap().unwrap();
-        assert_eq!(bytes, "Made-up content of file 55");
+        assert!(bytes.starts_with(b"Made-up content of file 55 "));
     }
     let mut asked = canvas.server.asked_addresses();
     assert_eq!(asked.len(), 4);

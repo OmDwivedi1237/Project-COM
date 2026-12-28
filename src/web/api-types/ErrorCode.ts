@@ -3,4 +3,4 @@
 /**
  * Each area adds its own here.
  */
-export type ErrorCode = "bad_request" | "not_found" | "forbidden" | "conflict" | "offline" | "login_refused" | "blocked" | "blocked_by_school" | "canvas_busy" | "wrong_address" | "different_canvas_user" | "too_large" | "internal";
+export type ErrorCode = "bad_request" | "not_found" | "forbidden" | "conflict" | "offline" | "login_refused" | "blocked" | "blocked_by_school" | "canvas_busy" | "wrong_address" | "different_canvas_user" | "too_large" | "too_large_link_only" | "internal";
