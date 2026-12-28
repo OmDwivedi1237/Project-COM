@@ -187,7 +187,7 @@ impl CanvasState {
         let now = self.clock.now();
         let is_open = |end| self.is_approved && now < end;
         let Some(login) = login.filter(|it| it.ends_at.is_none_or(is_open)) else {
-            return FakeAnswer::status(401, "{}");
+            return FakeAnswer::status(401, "{}").with("content-type", "application/json");
         };
         let (path, query) = asked
             .address

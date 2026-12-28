@@ -60,9 +60,9 @@ fn is_older(last: Option<Timestamp>, now: Timestamp, than: SignedDuration) -> bo
 }
 
 impl Engine {
-    /// Backup, restore, export and delete run one after the other, on a thread that may take its time.
+    /// Backup, restore, export, delete and saving a token run one after the other, on a thread that may take its time.
     /// None begins once the app is about to restart, because its result would be lost.
-    pub(super) async fn work_alone<T: Send + 'static>(
+    pub(crate) async fn work_alone<T: Send + 'static>(
         &self,
         restarts: bool,
         work: impl FnOnce(&Engine) -> Result<T> + Send + 'static,

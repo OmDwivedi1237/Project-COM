@@ -45,16 +45,27 @@ pub fn save_secret(
          ON CONFLICT (owner_id, name) DO UPDATE SET label = excluded.label, saved_at = excluded.saved_at",
         json!({ "name": name, "label": label, "now": now }),
     );
-    if saved.is_err() {
-        let taken_back = match previous {
-            Some(previous) => entry.set_secret(&previous),
-            None => entry.delete_credential(),
-        };
-        if let Err(error) = taken_back {
-            tracing::error!(name, cause = %error, "a secret could not be taken back");
-        }
+    if saved.is_err()
+        && let Err(error) = put_back(&entry, previous.as_deref())
+    {
+        tracing::error!(name, cause = %error, "a secret could not be taken back");
     }
     saved.map(drop)
+}
+
+/// After `save_secret`, if what belongs to the new secret could not be saved. Only the store, because the database may be
+/// what is broken. So one that was missing before is missing again.
+pub fn take_back_secret(db: &OwnerDb, name: &str, previous: Option<&Secret>) -> Result<()> {
+    refuse_in_transaction(db)?;
+    let previous = previous.map(|previous| previous.reveal().as_bytes());
+    put_back(&find_entry(db, name)?, previous).map_err(explain)
+}
+
+fn put_back(entry: &Entry, previous: Option<&[u8]>) -> keyring_core::Result<()> {
+    match previous {
+        Some(previous) => entry.set_secret(previous),
+        None => entry.delete_credential(),
+    }
 }
 
 /// `None` is a normal answer, for example after a restore on another PC: the student enters it again.

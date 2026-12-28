@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { showMoment } from "../../src/web/core/show-time.ts";
+import { showDate, showMoment } from "../../src/web/core/show-time.ts";
 
 const SCHOOL = "America/New_York";
 
@@ -27,6 +27,12 @@ for (const [name, at, shown] of [
     expect(showMoment(at, SCHOOL)).toBe(shown);
   });
 }
+
+test("a day of another year is shown with its year", () => {
+  const now = new Date(2026, 11, 28);
+  expect(showDate("2026-12-31", now)).toBe("Thu Dec 31");
+  expect(showDate("2027-01-01", now)).toBe("Fri Jan 1, 2027");
+});
 
 test("a PC in another time zone shows the same", () => {
   const before = process.env.TZ;

@@ -217,6 +217,7 @@ fn find_media_type(path: &str) -> &'static str {
         Some("js") => "text/javascript",
         Some("css") => "text/css",
         Some("woff2") => "font/woff2",
+        Some("svg") => "image/svg+xml",
         _ => "application/octet-stream",
     }
 }

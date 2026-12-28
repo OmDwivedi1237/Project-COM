@@ -4,10 +4,10 @@ use std::path::Path;
 
 /// Does nothing in the app itself.
 #[cfg(not(feature = "test-routes"))]
-pub(super) fn pass_step(_home: &Path, _name: &'static str) {}
+pub(crate) fn pass_step(_home: &Path, _name: &'static str) {}
 
 #[cfg(feature = "test-routes")]
-pub use for_tests::{list_steps, pass_step, stop_after};
+pub use for_tests::{do_at, list_steps, pass_step, stop_after};
 
 #[cfg(feature = "test-routes")]
 mod for_tests {
@@ -21,7 +21,10 @@ mod for_tests {
     struct Steps {
         passed: Vec<&'static str>,
         stops_at: Option<usize>,
+        work: Option<(&'static str, Work)>,
     }
+
+    type Work = Box<dyn FnOnce() + Send>;
 
     /// By data folder, because tests run side by side.
     static STEPS: Mutex<BTreeMap<PathBuf, Steps>> = Mutex::new(BTreeMap::new());
@@ -33,8 +36,17 @@ mod for_tests {
     /// From now on the program in this data folder stops once, when it has passed so many steps.
     pub fn stop_after(home: &Path, count: usize) {
         let steps = Steps {
-            passed: Vec::new(),
             stops_at: Some(count),
+            ..Steps::default()
+        };
+        lock().insert(home.to_owned(), steps);
+    }
+
+    /// When the program passes this step, `work` happens first, like another program that comes in between.
+    pub fn do_at(home: &Path, name: &'static str, work: impl FnOnce() + Send + 'static) {
+        let steps = Steps {
+            work: Some((name, Box::new(work))),
+            ..Steps::default()
         };
         lock().insert(home.to_owned(), steps);
     }
@@ -55,6 +67,9 @@ mod for_tests {
             return;
         };
         steps.passed.push(name);
+        if let Some((_, work)) = steps.work.take_if(|(at, _)| *at == name) {
+            work();
+        }
         if steps.stops_at == Some(steps.passed.len()) {
             drop(all);
             std::panic::resume_unwind(Box::new("stopped on purpose"));

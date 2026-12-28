@@ -15,7 +15,7 @@ let app: TestApp;
 
 test.afterEach(() => app.stop());
 
-async function open(page: Page, caller: "window" | "phone", path = "/") {
+async function open(page: Page, caller: "window" | "phone", path = "/settings") {
   app = await startTestApp(caller);
   await page.goto(app.address + path);
 }
@@ -26,14 +26,18 @@ for (const caller of ["window", "phone"] as const) {
   for (const width of [390, 1280]) {
     test(`Settings opens with the keyboard only, as the ${caller}, ${width} px wide`, async ({ page }) => {
       await page.setViewportSize({ width, height: 600 });
-      await open(page, caller);
-      await expect(page).toHaveTitle("Settings - Project COM");
+      await open(page, caller, "/");
+      await expect(page).toHaveTitle("Connect Canvas - Project COM");
 
       await page.keyboard.press("Tab");
       await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
       await expect(page.getByRole("link", { name: "Skip to content" })).toBeInViewport();
+      const nav = page.getByRole("navigation", { name: "Main" });
       await page.keyboard.press("Tab");
-      const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Settings" });
+      await expect(nav.getByRole("link", { name: "Courses" })).toBeFocused();
+      await expect(nav.getByRole("link", { name: "Courses" })).toHaveAttribute("aria-current", "page");
+      await page.keyboard.press("Tab");
+      const link = nav.getByRole("link", { name: "Settings" });
       await expect(link).toBeFocused();
       await expect(link).toHaveCSS("outline-width", "2px");
       await page.keyboard.press("Enter");
@@ -55,7 +59,7 @@ for (const caller of ["window", "phone"] as const) {
 }
 
 test("skipping to the content leaves the navigation behind", async ({ page }) => {
-  await open(page, "window", "/settings");
+  await open(page, "window");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(page.locator("main")).toBeFocused();
@@ -79,7 +83,7 @@ test("the status line tells each problem in words, the most serious first", asyn
   health.start_problem = "Made up: the backup couldn't be opened.";
   let isAnswering = true;
   await page.route("**/api/health", (route) => (isAnswering ? route.fulfill({ json: health }) : route.abort()));
-  await page.goto(app.address);
+  await page.goto(`${app.address}/settings`);
 
   const problems = problemsOf(page);
   await expect(problems).toHaveCount(3);
@@ -117,7 +121,7 @@ test("an engine that never answers is told too", async ({ page }) => {
   app = await startTestApp("window");
   await page.clock.install();
   await page.route("**/api/health", () => {}); // left open
-  await page.goto(app.address);
+  await page.goto(`${app.address}/settings`);
   await expect(page.getByRole("button", { name: "Turn on" })).toBeVisible();
   await page.clock.runFor(16_000);
   await expect(problemsOf(page)).toContainText("isn't answering");
@@ -131,7 +135,7 @@ test("a screen reads its data again every 60 seconds and when it is shown again"
     count++;
     return route.continue();
   });
-  await page.goto(app.address);
+  await page.goto(`${app.address}/settings`);
   await expect(page.getByRole("button", { name: "Turn on" })).toBeVisible();
   expect(count).toBe(1);
   await page.clock.runFor(59_000);
@@ -152,14 +156,14 @@ test("a screen reads its data again every 60 seconds and when it is shown again"
 test("an answer that isn't JSON is told in words", async ({ page }) => {
   app = await startTestApp("phone");
   await page.route("**/api/health", (route) => route.fulfill({ contentType: "text/html", body: "<p>Made up</p>" }));
-  await page.goto(app.address);
+  await page.goto(`${app.address}/settings`);
   await expect(problemsOf(page)).toContainText("Your PC isn't answering.");
 });
 
 test("a screen that breaks says so and can be loaded again", async ({ page }) => {
   app = await startTestApp("window");
   await page.route("**/api/settings", (route) => route.fulfill({ json: { phone: { is_on: true } } }));
-  await page.goto(app.address);
+  await page.goto(`${app.address}/settings`);
   await expect(page.getByRole("alert")).toContainText("This screen stopped working.");
   await expect(page.locator("main")).toBeInViewport({ ratio: 0.9 });
   expect((await page.locator("main").boundingBox())?.width).toBe(page.viewportSize()?.width);
@@ -183,7 +187,7 @@ test("a phone held sideways has large buttons, and nothing under its camera", as
   const page = await context.newPage();
   const devtools = await context.newCDPSession(page);
   await devtools.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: 47, right: 47 } });
-  await page.goto(app.address);
+  await page.goto(`${app.address}/settings`);
   const button = await page.getByRole("button", { name: "Turn on" }).boundingBox();
   const link = await page.getByRole("link", { name: "Settings" }).boundingBox();
   const main = await page.locator("main").boundingBox();
@@ -195,7 +199,7 @@ test("a phone held sideways has large buttons, and nothing under its camera", as
 });
 
 test("an outside link in the window is opened by the app, and a failure is told", async ({ page }) => {
-  await open(page, "window", "/settings");
+  await open(page, "window");
   const opened = page.waitForRequest("**/api/open");
   const link = page.getByRole("link", { name: /Tailscale/ });
   await link.click();
@@ -216,7 +220,7 @@ test("an outside link on the phone is a plain link", async ({ page }) => {
   // No screen of the phone has one yet, so it is shown the part of the window.
   const settings: Settings = { pc: null, phone: { is_on: true, approved: null, waiting: [] }, backup: null };
   await page.route("**/api/settings", (route) => route.fulfill({ json: settings }));
-  await page.goto(app.address);
+  await page.goto(`${app.address}/settings`);
   const link = page.getByRole("link", { name: /Tailscale/ });
   await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   // Not followed, so that no test goes to a real website: the browser would, because nothing stops the click.

@@ -14,7 +14,7 @@ use super::log::ThreadLog;
 
 /// Every route, written by hand: `true` means that it only works in the window. A new route is added here, and one
 /// for the window only also stands in A2 of SHARED.md.
-const ROUTES: [(&str, &str, bool); 19] = [
+const ROUTES: [(&str, &str, bool); 26] = [
     ("GET", "/api/health", false),
     ("GET", "/api/me", false),
     ("GET", "/api/settings", false),
@@ -29,6 +29,13 @@ const ROUTES: [(&str, &str, bool); 19] = [
     ("POST", "/api/backups/restore", true),
     ("POST", "/api/export", true),
     ("POST", "/api/delete-everything", true),
+    ("GET", "/api/canvas", false),
+    ("POST", "/api/canvas/check-address", true),
+    ("POST", "/api/canvas/connect", true),
+    ("POST", "/api/canvas/token", true),
+    ("GET", "/api/courses", false),
+    ("POST", "/api/courses", false),
+    ("POST", "/api/courses/read", false),
     // Only with the feature `test-routes`.
     ("GET", "/api/test/error", false),
     ("GET", "/api/test/panic", false),

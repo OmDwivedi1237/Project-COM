@@ -747,7 +747,7 @@ stop at max_bytes while reading. Errors name the host only, never the path or qu
 
 - **IMPLEMENT**: expiry defaults to 30 days from today, and must be in the future. A date over 30 days away gets a gentle warning, since Canvas limits student tokens to 30 days.
 - **IMPLEMENT**: replacing compares `canvas_user_id`. A different person is refused with `different_canvas_user`, and nothing changes. Otherwise `save_secret` writes the new token (01a, Task 5), then one transaction saves the date and the activity entry with `undo: null`. If that fails, the old token, still held in memory, is written back. Then sync.
-- **GOTCHA**: the token field is `type="password"` with `autocomplete="off"`, cleared after sending. No route ever returns the token, not even its last letters.
+- **GOTCHA**: the token field is `type="password"` with `autocomplete="off"`. It is emptied once Canvas has accepted or refused the token, and keeps it when nothing was decided (no internet, Canvas busy), because Canvas shows a token only once. If this PC has no token for the saved address, for example after a restore, the student types the address of the school as well, because the one in a backup can have been changed. No route ever returns the token, not even its last letters.
 - **VALIDATE**: a test for each cause, a wrong person, and that the old token still works after a failed replacement. By hand: a stranger to the app connects in under 5 minutes, and replacing takes under one.
 
 #### 01b, Task 6: Choose courses (S1-04, S1-05)

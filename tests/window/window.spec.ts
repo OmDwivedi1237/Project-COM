@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import type { callApi as CallApi } from "../../src/web/core/call-api.ts";
 import development from "../../src-tauri/tauri.dev.conf.json" with { type: "json" };
-import { type App, FIRST_SCREEN, makeHome, startApp, startAppIn } from "./start-app.ts";
+import { type App, FIRST_SCREEN, makeHome, openSettings, startApp, startAppIn } from "./start-app.ts";
 
 declare global {
   interface Window {
@@ -50,7 +50,16 @@ test.describe("the open window", () => {
     page = await app.findPage();
   });
 
-  test("shows Settings with what the engine says, also after the page was loaded again", async () => {
+  test("shows the first page and Settings with what the engine says, also after they were loaded again", async () => {
+    // The drawing is a file of its own, which the security policy has to let in.
+    const measureDrawing = () => page.locator(".step-drawing use").evaluate((it: SVGUseElement) => it.getBBox().width);
+    for (let count = 0; count < 2; count++) {
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Connect Canvas");
+      await expect.poll(measureDrawing).toBeGreaterThan(400);
+      await page.reload();
+    }
+    expect(page.url()).toBe(FIRST_SCREEN);
+    await openSettings(page);
     for (let count = 0; count < 2; count++) {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
       await expect(page.getByText(/^Version \d+\.\d+\.\d+$/)).toBeVisible();
@@ -58,7 +67,6 @@ test.describe("the open window", () => {
       await page.reload();
     }
     expect(await readLastJob(page)).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
-    expect(page.url()).toBe(FIRST_SCREEN);
     expect(app.findWindows()).toEqual([TITLE]);
   });
 
@@ -188,6 +196,7 @@ test.describe("the open window", () => {
   });
 
   test("never lets a development build start with Windows", async () => {
+    await openSettings(page);
     await expect(page.getByText("Start with Windows")).toBeVisible();
     await page.getByRole("button", { name: "Turn on starting with Windows" }).click();
     await expect(page.getByRole("alert")).toContainText("Only the installed app can start with Windows");
@@ -303,6 +312,7 @@ test("a restore restarts the app, which opens its window again although it was s
   app = await startApp("--hidden");
   await app.startAgain();
   let page = await app.findPage();
+  await openSettings(page);
   const turnOn = () => page.getByRole("button", { name: "Turn on", exact: true });
   const list = async (): Promise<unknown[]> => page.evaluate(async () => (await window.callApi("/api/backups")).json());
   await expect.poll(async () => (await list()).length).toBe(1); // the first one is made by itself
@@ -314,6 +324,7 @@ test("a restore restarts the app, which opens its window again although it was s
   await expect.poll(() => app.isRunning(), { timeout: 20_000 }).toBe(false);
   try {
     page = await app.findPage();
+    await openSettings(page);
     await expect(turnOn()).toBeVisible();
     await expect(page.getByText(/^Last restored /)).toBeVisible();
     expect(await list()).toHaveLength(2); // the safety backup too

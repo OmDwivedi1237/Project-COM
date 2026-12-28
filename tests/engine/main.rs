@@ -5,18 +5,21 @@ mod backup {
     mod export;
     mod held_files;
     mod refused_backups;
-    mod restore;
+    pub mod restore;
     mod this_pc;
 }
 mod canvas {
     mod address;
     mod client;
+    mod connect;
+    mod courses;
     mod fake_canvas;
     mod hidden_lists;
     mod logins;
     mod read_courses;
     mod read_records;
     mod refusals;
+    mod replace_token;
 }
 mod core {
     mod access_guard;

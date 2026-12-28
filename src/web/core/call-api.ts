@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import type { ErrorCode } from "../api-types/ErrorCode.ts";
 
 /**
  * Calls a route like `fetch` does, from the window and from the phone.
@@ -61,6 +62,15 @@ export async function changeApi(path: string, body: object): Promise<Response> {
   return ask(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
 
+/** What the engine refused, and why. */
+export class Refusal extends Error {
+  code: ErrorCode;
+  constructor({ code, message }: { code: ErrorCode; message: string }) {
+    super(message);
+    this.code = code;
+  }
+}
+
 async function ask(path: string, init?: RequestInit): Promise<Response> {
   let answer: Response;
   try {
@@ -70,8 +80,8 @@ async function ask(path: string, init?: RequestInit): Promise<Response> {
   }
   if (answer.ok) return answer;
   // Not our error shape if something between the phone and the app answered, such as Tailscale.
-  const body: { error?: { message?: string } } | null = await answer.json().catch(() => null);
-  throw new Error(body?.error?.message ?? NO_ANSWER);
+  const body: { error?: { code: ErrorCode; message: string } } | null = await answer.json().catch(() => null);
+  throw body?.error ? new Refusal(body.error) : new Error(NO_ANSWER);
 }
 
 export const explain = (error: unknown) => (error instanceof Error ? error.message : String(error));

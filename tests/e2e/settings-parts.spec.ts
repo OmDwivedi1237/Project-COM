@@ -309,5 +309,5 @@ test("starting with Windows is switched where the folder of the data is told", a
   await expect(row).toContainText("Off");
 
   await expect(thisPc).toContainText(`In the folder ${app.home}.`);
-  await expect(thisPc).toContainText("If you uninstall the app, this folder stays.");
+  await expect(thisPc).toContainText("If you uninstall the app, this folder stays, and so do the logins");
 });

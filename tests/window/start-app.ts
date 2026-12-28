@@ -14,7 +14,12 @@ type WindowState = Record<
 const PROGRAM = resolve("target/debug/study-app.exe");
 const OWN_ADDRESS = "http://tauri.localhost/";
 /** Where `/` leads to. */
-export const FIRST_SCREEN = `${OWN_ADDRESS}settings`;
+export const FIRST_SCREEN = `${OWN_ADDRESS}courses`;
+
+export async function openSettings(page: Page) {
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+}
 
 /** Refuses first, so that nothing is left behind. */
 export function makeHome() {

@@ -30,6 +30,11 @@ export async function startTestApp(caller: "window" | "phone") {
       if (!answer.ok) throw new Error(`the clock didn't move: ${await answer.text()}`);
     },
 
+    /** The address of the made-up Canvas. */
+    async findCanvas() {
+      return (await fetch(`${program.address}/test/canvas`)).text();
+    },
+
     /** Somebody opens the app's address on a phone. Gives back the status that the guard answers with. */
     async knock(login: string, host: string) {
       return (await post(`${program.address}/test/visit`, { login, host })).status;

@@ -3,6 +3,7 @@
 pub mod canvas {
     pub mod course_text;
     pub mod judge_answer;
+    pub mod suggest_courses;
 }
 pub mod ids;
 pub mod sources {

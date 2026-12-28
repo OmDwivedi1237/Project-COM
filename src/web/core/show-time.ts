@@ -16,6 +16,12 @@ export function showMoment(at: string | Date, timeZone: string): string {
 export const showLocalMoment = (at: string | Date): string =>
   showMoment(at, Intl.DateTimeFormat().resolvedOptions().timeZone);
 
+/** "Tue Oct 20" for a day without a time, such as `2026-10-20`. In another year than now with the year. */
+export function showDate(day: string, now = new Date()): string {
+  const year = day.slice(0, 4);
+  return showDay(new Date(day), "UTC") + (year === String(now.getFullYear()) ? "" : `, ${year}`);
+}
+
 function showDay(moment: Date, timeZone: string): string {
   const { weekday, month, day } = readParts(moment, timeZone);
   return `${weekday} ${month} ${day}`;

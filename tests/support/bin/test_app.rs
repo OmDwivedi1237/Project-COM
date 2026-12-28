@@ -1,15 +1,18 @@
 //! The engine with fakes, on a free port of this PC, for Playwright: `test-app --as window|phone`.
 //! It needs `STUDY_HOME`, and its first line says where it answers.
 //! `POST /test/clock` with a moment as text moves the clock, and lets the jobs look at it as each minute does.
+//! `GET /test/canvas` gives the address of a made-up Canvas. Sam and Kim can log in there.
 //! `POST /test/visit` with `{ login, host }` lets somebody knock as a phone does.
 use std::error::Error;
+use std::io;
+use std::net::IpAddr;
 
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, header};
 use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use engine::app::{Engine, Parts, answer};
 use engine::core::access_guard::PhoneLogin;
@@ -18,6 +21,8 @@ use engine::core::config::read_config;
 use engine::core::errors::{AppError, Result};
 use engine::core::log::start_log;
 use jiff::Timestamp;
+use support::fake_canvas::server::allow_with_names;
+use support::fake_canvas::state::FakeCanvas;
 use support::fakes::{TestClock, make_fake_platform, use_mock_secrets};
 use support::make_test_app::ANY_PORT;
 use support::phone::{HOST, LOGIN, ORIGIN, approve_phone};
@@ -43,6 +48,13 @@ async fn main() -> std::result::Result<(), Box<dyn Error>> {
     let clock = TestClock::new(FIRST_MOMENT.parse()?);
     let platform = make_fake_platform().0;
     let mut parts = Parts::new(clock.reader(), platform, ANY_PORT);
+    let canvas = FakeCanvas::start(&clock).await;
+    // The internet is there, and no school has the name that was typed.
+    parts.network = allow_with_names(&[&canvas.server], |name| match name {
+        "instructure.com" => Ok(vec![IpAddr::from([8, 8, 8, 8])]),
+        _ => Err(io::ErrorKind::NotFound.into()),
+    });
+    let canvas_address = canvas.server.origin.clone();
     // The switch of the made-up platform. Nothing is written on this PC.
     parts.is_installed = true;
     let engine = Engine::open(&home, parts)?;
@@ -59,6 +71,7 @@ async fn main() -> std::result::Result<(), Box<dyn Error>> {
     let router = Router::new()
         .route("/test/clock", post(move_clock))
         .route("/test/visit", post(knock_as_phone))
+        .route("/test/canvas", get(async || canvas_address))
         .fallback(answer_as_engine)
         .with_state(app);
     let router = match caller {

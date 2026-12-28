@@ -13,6 +13,7 @@ use tower::ServiceExt;
 use crate::backup::delete_all::finish_deletion;
 use crate::backup::job::BackupJob;
 use crate::backup::pending::{StartNews, open_data};
+use crate::canvas::connect::OpenSources;
 use crate::core::caller::Caller;
 use crate::core::config::Config;
 use crate::core::database::Database;
@@ -62,12 +63,16 @@ impl Parts {
 
 /// The only list of areas.
 pub fn build_registry() -> Registry {
-    Registry::default()
+    let mut registry = Registry::default();
+    crate::canvas::courses::register_undos(&mut registry);
+    registry
 }
 
 /// The routes of every area.
 fn build_routes() -> Router<Engine> {
-    let routes = routes::routes().merge(crate::backup::routes::routes());
+    let routes = routes::routes()
+        .merge(crate::backup::routes::routes())
+        .merge(crate::canvas::routes::routes());
     #[cfg(feature = "test-routes")]
     let routes = routes.merge(crate::core::test_routes::routes());
     routes
@@ -93,6 +98,7 @@ pub struct Engine {
     /// Held by a backup, a restore, an export and "delete everything". `true`: the app is about to restart.
     pub(crate) data_work: Arc<Mutex<bool>>,
     pub(crate) start_news: Arc<StartNews>,
+    pub(crate) canvas: Arc<OpenSources>,
     pub(crate) is_installed: bool,
     network: Network,
     owner: Id,
@@ -147,6 +153,7 @@ impl Engine {
             home: home.into(),
             data_work: Arc::default(),
             start_news: Arc::new(news),
+            canvas: Arc::default(),
             is_installed: parts.is_installed,
             network: parts.network,
             clock: Arc::new(parts.clock),

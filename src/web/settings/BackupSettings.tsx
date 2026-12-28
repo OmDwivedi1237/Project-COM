@@ -104,7 +104,7 @@ function SecondFolder({ folder, age, heading }: SecondFolderProps) {
 
 type RestoreProps = { restoredAt: string | null; oldData: string[]; heading: HeadingRef };
 
-function Restore({ restoredAt, oldData, heading }: RestoreProps) {
+export function Restore({ restoredAt, oldData, heading }: RestoreProps) {
   const row = useRowWithPart(heading);
   return (
     <li>

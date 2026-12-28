@@ -6,7 +6,7 @@ use std::path::Path;
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ts_rs::TS;
 
@@ -14,7 +14,7 @@ use ts_rs::TS;
 pub const GENERAL_WORDS: &str = "Something went wrong in the app. Try again.";
 
 /// Each area adds its own here.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum ErrorCode {
@@ -29,6 +29,10 @@ pub enum ErrorCode {
     /// Canvas lets no app in.
     BlockedBySchool,
     CanvasBusy,
+    /// No Canvas answers at the address that the student typed.
+    WrongAddress,
+    /// The new token is of another person.
+    DifferentCanvasUser,
     TooLarge,
     Internal,
 }
@@ -134,10 +138,10 @@ impl From<std::io::Error> for AppError {
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let status = match self.code {
-            ErrorCode::BadRequest => StatusCode::BAD_REQUEST,
+            ErrorCode::BadRequest | ErrorCode::WrongAddress => StatusCode::BAD_REQUEST,
             ErrorCode::NotFound => StatusCode::NOT_FOUND,
             ErrorCode::Forbidden => StatusCode::FORBIDDEN,
-            ErrorCode::Conflict => StatusCode::CONFLICT,
+            ErrorCode::Conflict | ErrorCode::DifferentCanvasUser => StatusCode::CONFLICT,
             ErrorCode::Offline => StatusCode::SERVICE_UNAVAILABLE,
             ErrorCode::LoginRefused
             | ErrorCode::Blocked

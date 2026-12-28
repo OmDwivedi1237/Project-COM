@@ -1,6 +1,7 @@
 import type { Health } from "../api-types/Health.ts";
 import type { PcSettings } from "../api-types/PcSettings.ts";
 import type { Settings as SettingsData } from "../api-types/Settings.ts";
+import { CanvasSettings } from "../canvas/ReplaceToken.tsx";
 import { ActionButton } from "../core/ActionButton.tsx";
 import { useCaller } from "../core/caller.ts";
 import { ReadProblem } from "../core/Problem.tsx";
@@ -30,6 +31,7 @@ export function Settings({ health }: { health: Loaded<Health> }) {
           </div>
         </header>
         <div className="column">
+          <CanvasSettings />
           {health.data && (
             <ThisPc title={isWindow ? "This PC" : "Your PC"} version={health.data.version} pc={settings.data?.pc} />
           )}
@@ -80,8 +82,8 @@ function ThisPc({ title, version, pc }: { title: string; version: string; pc: Pc
             <div>
               <b>Where your data is</b>
               <small>
-                In the folder {pc.data_folder}. If you uninstall the app, this folder stays. To remove your data too,
-                use "Delete everything" first.
+                In the folder {pc.data_folder}. If you uninstall the app, this folder stays, and so do the logins that
+                Windows keeps for it. To remove them too, use "Delete everything" first.
               </small>
             </div>
           </li>

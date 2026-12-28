@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { type App, FIRST_SCREEN, startApp } from "./start-app.ts";
+import { type App, openSettings, startApp } from "./start-app.ts";
 
 let app: App;
 let page: Page;
@@ -113,17 +113,20 @@ test("the window gets no permission besides the five of its title bar", async ()
 });
 
 test("an outside link asks the app to open it, and opens nothing in the window", async () => {
+  await openSettings(page);
+  const url = page.url();
   await answerInPage("/api/open"); // or the test would open the real browser of this PC
   const link = page.getByRole("link", { name: /Tailscale/ });
   await link.click();
   const readAsked = () => page.evaluate(() => (window as unknown as { asked: string[] }).asked);
   await expect.poll(readAsked).toEqual([JSON.stringify({ url: await link.getAttribute("href") })]);
-  expect(page.url()).toBe(FIRST_SCREEN);
+  expect(page.url()).toBe(url);
   expect(page.context().pages()).toHaveLength(1);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("a screen that breaks leaves the title bar, and can be loaded again", async () => {
+  await openSettings(page);
   await answerInPage("/api/settings", '{"phone":{"is_on":true}}');
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(page.getByRole("alert")).toContainText("This screen stopped working.");

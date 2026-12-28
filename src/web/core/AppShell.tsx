@@ -17,6 +17,10 @@ export function AppShell({ health, children }: { health: Loaded<Health>; childre
       </a>
       {caller === "window" && <TitleBar />}
       <nav className="nav" aria-label="Main">
+        <NavLink to="/courses">
+          <Icon name="courses" />
+          Courses
+        </NavLink>
         <NavLink className="nav-end" to="/settings">
           <Icon name="settings" />
           Settings

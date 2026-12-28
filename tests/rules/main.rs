@@ -2,6 +2,7 @@
 mod canvas {
     mod course_text;
     mod judge_answer;
+    mod suggest_courses;
 }
 mod ids;
 mod sources {

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 148">
+  <!-- Our own drawing, not Canvas's screen. The colors come from the page that shows it. -->
+  <g id="drawing" fill="none" stroke="var(--button-edge)" stroke-width="1.5" font-size="17" font-weight="500">
+    <rect x="1" y="1" width="138" height="146" rx="10" fill="var(--surface)"/>
+    <rect x="171" y="1" width="138" height="146" rx="10" fill="var(--surface)"/>
+    <rect x="341" y="1" width="138" height="146" rx="10" fill="var(--surface)"/>
+    <path stroke="var(--rule)" stroke-width="7" stroke-linecap="round" d="M18 82h72M18 104h88M18 126h56M188 24h64M188 84h84M188 106h60M188 128h76M358 24h88M358 46h64M358 68h76"/>
+    <path stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M147 74h15m-5-5 5 5-5 5M317 74h15m-5-5 5 5-5 5"/>
+    <g fill="var(--raised)" stroke="var(--ink)">
+      <rect x="11" y="15" width="118" height="40" rx="6"/>
+      <rect x="181" y="37" width="118" height="34" rx="6"/>
+      <rect x="351" y="86" width="118" height="50" rx="6"/>
+    </g>
+    <g fill="var(--ink)" stroke="none" text-anchor="middle">
+      <text x="70" y="41">Account</text>
+      <text x="240" y="60">Settings</text>
+      <text x="410" y="107">New Access</text>
+      <text x="410" y="127">Token</text>
+    </g>
+  </g>
+</svg>

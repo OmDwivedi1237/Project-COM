@@ -1,11 +1,16 @@
 import { type ReactNode, type RefObject, useState } from "react";
-import { changeApi, explain } from "../core/call-api.ts";
+import type { ErrorCode } from "../api-types/ErrorCode.ts";
+import { changeApi, explain, Refusal } from "../core/call-api.ts";
 import { Icon } from "../core/Icon.tsx";
 import { refreshAll } from "../core/use-api.ts";
+
+/** `undefined`: nobody knows whether it happened. */
+export type Outcome = "done" | ErrorCode | undefined;
 
 /** What the buttons of one place in Settings do: change something, say how it went, and read the screen again. */
 export function useChange() {
   const [problem, setProblem] = useState("");
+  const [outcome, setOutcome] = useState<Outcome>();
   const [result, setResult] = useState("");
   const [isBusy, setIsBusy] = useState(false);
 
@@ -21,6 +26,7 @@ export function useChange() {
     words: string | ((answer: Response) => Promise<string>),
     after?: () => void,
   ) => {
+    let outcome: Outcome = "done";
     clear();
     setIsBusy(true);
     try {
@@ -28,12 +34,15 @@ export function useChange() {
       setResult(typeof words === "string" ? words : await words(answer));
       after?.();
     } catch (error) {
+      outcome = error instanceof Refusal ? error.code : undefined;
       setProblem(explain(error));
     }
+    setOutcome(outcome);
     await refreshAll();
     setIsBusy(false);
+    return outcome;
   };
-  return { problem, result, isBusy, change, clear };
+  return { problem, outcome, result, isBusy, change, clear };
 }
 
 /** The same for a row with a button that opens a part below it. `heading` is that of the section. */

@@ -60,6 +60,21 @@
 .grade-goal { position: absolute; right: 0; bottom: calc(var(--names) + var(--score) * (100% - var(--names)) / 100); left: 0; z-index: 1; border-top: 1px dashed var(--control-edge); color: var(--ink-soft); font-size: var(--text-tiny); }
 .grade-goal span { position: absolute; top: -21px; left: 0; }
 
+/* Connect Canvas */
+.connect .column { overflow: auto; }
+.connect .fields { margin-top: 12px; }
+.connect .fields .actions { align-items: center; margin: 0; }
+.column section > .button + p, .connect section > .actions + p { margin-top: 8px; } /* what its button did, or why it is off */
+.step-drawing { display: block; width: 100%; max-width: 30rem; margin: 18px 0 4px; }
+.side .rows > li > div:not(.actions) { flex-basis: 100%; }
+.side .rows > li { flex-wrap: wrap; }
+
+/* Choose courses */
+.rows > li:has(> .short-name) { flex-wrap: wrap; }
+.rows > li:has(> .short-name) > div { flex-basis: 13rem; }
+.short-name { flex: 0 1 11rem; }
+.save-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; border-top: 1px solid var(--rule); background: var(--surface); }
+
 /* Study */
 .work { display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); gap: 14px; min-height: 0; padding: 20px var(--gutter); }
 .slide { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; padding: 4% 6%; border: 1px solid var(--rule); border-radius: var(--radius-control); overflow: hidden; background: #fdfdfb; color: #1d1d20; }
@@ -139,6 +154,7 @@
 }
 
 @media (max-width: 44rem) {
+  .rows > li > .short-name { flex: 1 1 100%; margin-left: 34px; } /* under the name */
   .panel { padding: 20px var(--gutter) 4px; border: 0; }
 
   .today .page-head { align-items: flex-start; }

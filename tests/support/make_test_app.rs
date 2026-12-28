@@ -8,6 +8,7 @@ use engine::app::{Engine, Parts, answer};
 use engine::core::caller::Caller;
 use engine::core::errors::Result;
 use engine::core::owner_db::{OwnerDb, make_id};
+use engine::core::public_fetch::Network;
 use rules::ids::Id;
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -67,6 +68,7 @@ pub struct RunningApp {
     pub engine: Engine,
     pub clock: TestClock,
     pub asked: Asked,
+    network: Network,
     owners: BTreeMap<String, Id>,
     folder: TestFolder, // last, so that the database is closed before the folder goes
 }
@@ -106,6 +108,7 @@ pub async fn make_test_app_with(
     let (platform, asked) = make_fake_platform();
     let mut parts = Parts::new(clock.reader(), platform, ANY_PORT);
     change(&mut parts);
+    let network = parts.network.clone();
     let engine = Engine::open(folder.path(), parts).expect("the engine opens in an empty folder");
 
     let mut owners = BTreeMap::new();
@@ -121,6 +124,7 @@ pub async fn make_test_app_with(
         engine,
         clock,
         asked,
+        network,
         owners,
         folder,
     }
@@ -129,6 +133,7 @@ pub async fn make_test_app_with(
 /// The program has ended, and its data is still there.
 pub struct ClosedApp {
     clock: TestClock,
+    network: Network,
     owners: BTreeMap<String, Id>,
     folder: TestFolder,
 }
@@ -141,7 +146,8 @@ impl ClosedApp {
     /// One start, which may fail.
     pub fn try_open(&self) -> Result<(Engine, Asked)> {
         let (platform, asked) = make_fake_platform();
-        let parts = Parts::new(self.clock.reader(), platform, ANY_PORT);
+        let mut parts = Parts::new(self.clock.reader(), platform, ANY_PORT);
+        parts.network = self.network.clone();
         Ok((Engine::open(self.home(), parts)?, asked))
     }
 
@@ -154,6 +160,7 @@ impl ClosedApp {
             engine,
             clock: self.clock,
             asked,
+            network: self.network,
             owners: self.owners,
             folder: self.folder,
         }
@@ -173,12 +180,14 @@ impl RunningApp {
     pub fn close(self) -> ClosedApp {
         let Self {
             clock,
+            network,
             owners,
             folder,
             ..
         } = self;
         ClosedApp {
             clock,
+            network,
             owners,
             folder,
         }

@@ -314,7 +314,7 @@ pub(super) fn explain_too_long() -> AppError {
 fn unreadable(reason: &'static str) -> AppError {
     let mut error = AppError::new(
         ErrorCode::Offline,
-        "Canvas can't be reached right now. Check the internet connection. Your saved data stays.",
+        "Canvas can't be reached right now. Check the internet connection. If this wifi has a page to sign in, do that first. Your saved data stays.",
     );
     error.context.push(("reason", reason.to_owned()));
     error
@@ -335,7 +335,7 @@ fn explain_login(status: u16) -> AppError {
         let words = "Canvas refused this token. Make a new one in Canvas, then replace it here.";
         AppError::new(ErrorCode::LoginRefused, words)
     } else {
-        let words = "Your school doesn't let apps read Canvas.";
+        let words = "Your school doesn't let apps read Canvas. Ask its IT help desk whether students may use access tokens. Everything here that doesn't need Canvas still works.";
         AppError::new(ErrorCode::BlockedBySchool, words)
     }
 }

@@ -18,9 +18,12 @@ pub mod canvas {
     pub mod address;
     pub mod canvas_source;
     pub mod client;
+    pub mod connect;
+    pub mod courses;
     mod endpoints;
     pub mod login;
     pub mod map_records;
+    pub(crate) mod routes;
     pub mod token_login;
 }
 pub mod core {

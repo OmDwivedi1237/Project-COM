@@ -36,7 +36,10 @@ CREATE TABLE course (
   term_starts_at TEXT,
   term_ends_at TEXT,
   time_zone TEXT,
-  is_followed INTEGER NOT NULL DEFAULT 0 CHECK (is_followed IN (0, 1)),
+  is_followed INTEGER CHECK (is_followed IN (0, 1)), -- empty until the student has chosen
+  is_student INTEGER CHECK (is_student IN (0, 1)), -- empty: the source doesn't say
+  is_closed INTEGER NOT NULL DEFAULT 0 CHECK (is_closed IN (0, 1)), -- by the school. The rest of the row is from before.
+  is_past INTEGER NOT NULL DEFAULT 0 CHECK (is_past IN (0, 1)), -- the student's part in it is completed
   first_seen_at TEXT NOT NULL,
   removed_at TEXT,
   PRIMARY KEY (owner_id, id),
