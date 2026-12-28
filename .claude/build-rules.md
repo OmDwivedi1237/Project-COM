@@ -73,9 +73,8 @@ Use any skill or command that helps, without asking. These are expected:
 
 ## Screens
 
-- **No screen is built until `DESIGN.md` says "Approved by the owner", with a date.** Until then a section is built and merged without its screens, and its status in the PRD is "Built, screens open" ([SHARED.md](../docs/plans/SHARED.md), rule 12).
-- The owner rejected the first look and picked the direction "Skyline" on 27 December 2026. Until the new `DESIGN.md` is in, the one in the repo, `src/web/core/styles.css` and `docs/design/` still show the rejected look: don't build on them.
-- After the approval, extend the approved stylesheet and keep `DESIGN.md` true.
+- **`DESIGN.md` is approved** by the owner (27 December 2026). Screens are built with their section, from its parts and the pages in `docs/design/`. Something that isn't designed yet is made from those parts and added there ([SHARED.md](../docs/plans/SHARED.md), rule 12). The owner rejected the first look, so don't bring back anything from it.
+- Extend the approved stylesheets and keep `DESIGN.md` true.
 - Modern, with its own character, and useful first. No gradients, glow, glass, stat tiles or walls of cards.
 - Look at every screen in a browser, light and dark, at 1280, 390 and 320 px, before calling it done.
 

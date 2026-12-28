@@ -13,7 +13,7 @@ Every plan in this folder follows this file. If a plan needs something different
 | Language | **Rust** for everything that decides, stores or connects. **TypeScript** with React only draws screens. | One copy of every rule, and it runs with no window open. See [A1](#a1-what-lives-where) |
 | Inner interface | One set of routes (`axum`). The window calls it inside the process, the phone over HTTP. | One set of screens, one copy of the logic. See [A2](#a2-one-interface-for-window-and-phone) |
 | Web side | React with Vite, built into the app. Node (22 is installed) is only a build tool, never needed to run the app. | |
-| Look | **Being redone with the owner.** The first look was rejected. No screen is built until `DESIGN.md` is replaced and the owner has approved it. The plans say what is on a screen and in which order, never colors, shapes or layout style. | The owner's decision, 27 December 2026 |
+| Look | **Skyline, approved by the owner.** [DESIGN.md](../../DESIGN.md) says how everything looks, and `docs/design/` shows it. The plans say what is on a screen and in which order, never colors, shapes or layout style. | The owner's decision, 27 December 2026 |
 | Data | One SQLite file plus one files folder, both under a single data folder | Backup and moving are a copy |
 | AI | Ollama on the PC, behind one internal boundary | PRD part 9 |
 | Notifications / phone access | ntfy / the app's own small HTTP listener behind Tailscale Serve, pending test 0D | PRD part 9 |
@@ -141,7 +141,7 @@ Tauri's [WebDriver route](https://v2.tauri.app/develop/tests/webdriver/) also wo
 
 ### A9. Permissions, CSP and what the web side may do
 
-- [By default](https://v2.tauri.app/security/capabilities/) every command of an app may be called from every window. So `build.rs` lists the only command (`AppManifest::new().commands(&["api"])`), and one capability gives `allow-api` to the window `main`. No plugin permission and no core permission is given to the web side. `withGlobalTauri` stays off.
+- [By default](https://v2.tauri.app/security/capabilities/) every command of an app may be called from every window. So `build.rs` lists the only command (`AppManifest::new().commands(&["api"])`), and one capability gives `allow-api` to the window `main`. No plugin permission is given to the web side, and of the core permissions only the five that a title bar of our own needs: `core:window:allow-start-dragging`, `allow-internal-toggle-maximize`, `allow-minimize`, `allow-toggle-maximize` and `allow-close`. They move, size and close the app's own window and reach no data. The window has `decorations: false`, and the title bar has `data-tauri-drag-region` ([Tauri's page](https://v2.tauri.app/learn/window-customization/)). 01a, Task 8 adds them and tests that the list is exactly this. **If dragging, resizing or snapping is worse than in a normal window**, take Windows' own title bar, drop the five permissions, and leave `.window-buttons` out. `withGlobalTauri` stays off.
 - CSP in `tauri.conf.json`: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; frame-src 'none'`. Tauri [adds its own hashes](https://v2.tauri.app/security/csp/) at build time. The phone gets it as a header, with `connect-src 'self'`, and three more lines, because `default-src 'none'` [would block them](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/manifest-src): `manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'`.
 - The window never goes anywhere else: every navigation away from the app's own address is stopped. A link with `target="_blank"` does nothing in WebView2 by itself, so in the window an outside `https` link goes to a `pc_only` route, which checks it and opens the student's normal browser.
 - Course text is never shown as HTML.
@@ -198,7 +198,7 @@ src/web/<area>/          screens: core, settings, canvas, course, activity, then
 src/web/api-types/       TypeScript types, generated from Rust. Never edited.
 tests/                   one crate: rules/, engine/, architecture.rs, support/ (test app, fake Canvas), fixtures/ (made up); and e2e/ for Playwright
 experiments/             Section 0 only, throwaway, stays on Node
-docs/design/             the rejected first look, until it is replaced
+docs/design/             the approved look: six pages to open in a browser and to copy from
 ```
 
 ## Rules for every plan
@@ -211,10 +211,10 @@ docs/design/             the rejected first look, until it is replaced
 6. Each code file stays under 500 lines.
 7. No unneeded abstraction. The five boundaries in PRD part 9 are the only planned ones.
 8. Each task names its test. A section is finished only when its PRD "Done when" list is. It can be merged earlier, with the user's own checks still open: see the [build rules](../../.claude/build-rules.md).
-9. Sketches in the plans show what is on a screen and in which order, never how it looks. No screen is built before the new `DESIGN.md` is approved.
+9. Sketches in the plans show what is on a screen and in which order, never how it looks. That comes from [DESIGN.md](../../DESIGN.md).
 10. The web side decides nothing. It draws what a route answers, formats times and counts down. A rule that is needed on a screen is a route.
 11. A type that a rule takes or gives is defined in `crates/rules/src/<area>/`. The functions around it that need the database are in `crates/engine/src/<area>/`, which passes the type on (`pub use`). The rules crate never names the engine. Where a snippet in a plan shows both together, this rule says which part goes where.
-12. **While `DESIGN.md` is not approved**, a section is built and merged without its screens: rules, database, jobs, routes, and the tests of all of them. A task that has both is done up to its routes. Files under `src/web/` that show something, their Playwright checks and their trace rows are listed in the build log as "waits for the look", and the PRD's status says "Built, screens open". After the approval one chat for each section builds what is on its list, in order, starting with 01a, Task 8. The next section doesn't wait for screens.
+12. **Screens are built with their section**, in the approved look. A screen that `DESIGN.md` lists under "Not designed yet" is made from its parts, and added to `docs/design/` and `DESIGN.md` in the same section.
 13. No `unwrap()` or `expect()` outside tests, except where the line above says why it can't fail. No `unsafe` outside `src-tauri`.
 
 ## Names in two languages
@@ -467,7 +467,7 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 10 | Formulas are plain text, and the slide shows the original. No math library. | Slide text has lost its raised digits anyway. KaTeX is the fallback. |
 | 10 | The phone also keeps today's review cards, to read only | The rule "changes are never kept on the phone" stays |
 | All | The app is called "Project COM" for now. It is written in one place in the code. | The name is not final |
-| All | On the phone, Today, Calendar, Study and Chat are one tap away, and everything else at most two. Until Sections 5 and 8 add theirs, Needs you and quick add are one tap away too. How that is drawn is open. | PRD part 7. The first look's bar is rejected with the look. |
+| All | On the phone, Today, Calendar, Study and Chat are one tap away, and everything else at most two. Until Sections 5 and 8 add theirs, Needs you and quick add are one tap away too. A bar at the bottom ([DESIGN.md](../../DESIGN.md#navigation)). | PRD part 7 |
 | All | One plan file for each section. The former files 01a, 01b and so on are now parts inside it, with the same labels. | The user asked for it. Labels such as "05a, Task 8" still work. |
 | All | **One Tauri app with everything inside it, instead of a Node server and a browser** | The owner's decision, 27 December 2026. Shape and evidence: [Architecture](#architecture). |
 | All | Rules, database, jobs and connections in Rust, screens in TypeScript | A1 and A3: jobs must run with the window closed, and window and phone must share one copy |
@@ -485,7 +485,8 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | 10 | Cards are exported in the window only | On the phone a file would go to its downloads and stay there. S10-26 asks for no place. |
 | 1, 6 | [Save a copy] puts a file into `exports\files\` and opens that folder. No downloads, and only from the window. | A web view in a tray app has no download bar, and the phone has [Open in Canvas] |
 | All | The trials described in the plans ("Tried with a throwaway version") ran in JavaScript | They prove the rules and the numbers, not the Rust code. The same tables and generated cases are the tests of the Rust version. |
-| All | The first look is rejected. The owner chooses a new one before any screen is built. | The owner's words, 27 December 2026 |
+| All | The first look is rejected, and the new one, Skyline, is approved. Screens are built with their sections. | The owner's words, 27 December 2026 |
+| All | The window draws its own title bar, with five window permissions (A9) | The approved look has the command box in it |
 | All | A development build is an app of its own: identifier, data, port, secrets | Otherwise it would share the installed app's lock and change the real database |
 | All | Data under a fixed name, not the product's, and outside the folders that the installer and WebView2 use | A restore would move the program away, and a new product name would lose the data |
 | 1 | A Tailscale login is approved, not a device | Serve tells who the user is, not which device asks |

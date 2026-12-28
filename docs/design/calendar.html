@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calendar - Project COM (design reference, made-up courses)</title>
+<link rel="stylesheet" href="../../src/web/core/styles.css">
+<link rel="stylesheet" href="../../src/web/core/screens.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="find" viewBox="0 0 18 18"><circle cx="8" cy="8" r="5"/><path d="m12 12 3.5 3.5"/></symbol>
+  <symbol id="today" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5"/><path d="M9 5.5V9l2.5 1.5"/></symbol>
+  <symbol id="calendar" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="12" rx="2"/><path d="M2.5 7.5h13M6 2v3M12 2v3"/></symbol>
+  <symbol id="study" viewBox="0 0 18 18"><path d="M9 5C7.5 3.7 5 3.5 2.5 3.5V14c2.5 0 5 .2 6.5 1.5 1.5-1.3 4-1.5 6.5-1.500V3.500C13 3.5 10.5 3.7 9 5zM9 5v10.5"/></symbol>
+  <symbol id="chat" viewBox="0 0 18 18"><path d="M3 3.500h12v8.500H8l-3.5 3v-3H3z"/></symbol>
+  <symbol id="library" viewBox="0 0 18 18"><path d="M3 3h4v12H3zM7 3h4v12H7zM11.5 4l3-.8 2 11-3 .8z"/></symbol>
+  <symbol id="question" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5"/><path d="M7.2 7.200c.2-2 3.6-2 3.6.1 0 1.3-1.8 1.4-1.8 2.700M9 12.300v.01"/></symbol>
+  <symbol id="more" viewBox="0 0 18 18"><path d="M3 5h12M3 9h12M3 13h12"/></symbol>
+  <symbol id="settings" viewBox="0 0 18 18"><path d="M2.5 5.500h7M13.5 5.500h2M2.5 12.500h2M8.5 12.500h7"/><circle cx="11.5" cy="5.5" r="2"/><circle cx="6.5" cy="12.5" r="2"/></symbol>
+  <symbol id="sync" viewBox="0 0 18 18"><path d="M15 7a6.3 6.3 0 0 0-11.5-1M3 11a6.3 6.3 0 0 0 11.5 1M3.2 2.800V6h3.200M14.8 15.200V12h-3.2"/></symbol>
+  <symbol id="plus" viewBox="0 0 18 18"><path d="M9 3.500v11M3.5 9h11"/></symbol>
+  <symbol id="before" viewBox="0 0 18 18"><path d="m11 4-5 5 5 5"/></symbol>
+  <symbol id="after" viewBox="0 0 18 18"><path d="m7 4 5 5-5 5"/></symbol>
+  <symbol id="flag" viewBox="0 0 18 18"><path d="M4 16V3h9l-2 3 2 3H4"/></symbol>
+</svg>
+<a class="skip" href="#content">Skip to content</a>
+<header class="titlebar">
+  <span class="app-name">Project COM</span>
+  <button class="command"><svg class="icon" aria-hidden="true"><use href="#find"/></svg>Ask, add or find anything<kbd>Ctrl K</kbd></button>
+  <div class="window-buttons"><button aria-label="Minimize" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10"/></svg></button><button aria-label="Maximize" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" rx="1"/></svg></button><button aria-label="Close" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m0 0 10 10M10 0 0 10"/></svg></button></div>
+</header>
+<nav class="nav" aria-label="Main">
+  <a href="today.html"><svg class="icon" aria-hidden="true"><use href="#today"/></svg>Today</a>
+  <a href="calendar.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#calendar"/></svg>Calendar</a>
+  <a href="study.html"><svg class="icon" aria-hidden="true"><use href="#study"/></svg>Study</a>
+  <a href="chat.html"><svg class="icon" aria-hidden="true"><use href="#chat"/></svg>Chat</a>
+  <a class="desktop-only" href="#library"><svg class="icon" aria-hidden="true"><use href="#library"/></svg>Library</a>
+  <a class="desktop-only" href="states.html#question-part"><svg class="icon" aria-hidden="true"><use href="#question"/></svg>Needs you<span class="count">1<span class="sr-only"> question</span></span></a>
+  <a class="phone-only" href="#more"><svg class="icon" aria-hidden="true"><use href="#more"/></svg>More<span class="count">1<span class="sr-only"> question</span></span></a>
+  <h2>Courses, next due</h2>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="coral"></i>Bio<span>Fri</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="blue"></i>Stats<span>Mon</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="yellow"></i>Chem<span>Tonight</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="violet"></i>History<span>Tomorrow</span></a>
+  <a class="nav-course" href="course.html"><i class="dot" data-course="green"></i>English<span>Thu</span></a>
+  <a class="nav-end" href="states.html"><svg class="icon" aria-hidden="true"><use href="#settings"/></svg>Settings</a>
+  <a class="nav-end" href="#activity"><svg class="icon" aria-hidden="true"><use href="#sync"/></svg>Synced 12 min ago</a>
+</nav>
+<main id="content" tabindex="-1">
+<div class="page calendar">
+<header class="page-head">
+  <div><h1>October 5 to 11</h1><p class="desktop-only">4 h of study left today, <b>no day over your study limit</b></p></div>
+  <div class="tools"><button class="button desktop-only"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg>Busy time</button><button class="button button-icon" aria-label="Week before"><svg class="icon" aria-hidden="true"><use href="#before"/></svg></button><button class="button button-icon" aria-label="Next week"><svg class="icon" aria-hidden="true"><use href="#after"/></svg></button><div class="desktop-only"><div class="choice" role="group" aria-label="View"><button aria-pressed="true">Week</button><button aria-pressed="false">Month</button><button aria-pressed="false">Semester</button></div></div></div>
+</header>
+<div class="split">
+<div class="week" tabindex="0" role="group" aria-label="Week, October 5 to 11">
+  <div></div>
+  <h2 class="week-day">Mon <b>5</b></h2>
+  <h2 class="week-day is-today">Tue <b>6</b></h2>
+  <h2 class="week-day">Wed <b>7</b></h2>
+  <h2 class="week-day">Thu <b>8</b></h2>
+  <h2 class="week-day">Fri <b>9</b></h2>
+  <h2 class="week-day">Sat <b>10</b></h2>
+  <h2 class="week-day">Sun <b>11</b></h2>
+  <div class="week-corner"></div>
+  <div class="week-due"></div>
+  <div class="week-due"><div class="flag" data-course="yellow"><svg class="icon" aria-hidden="true"><use href="#flag"/></svg><span>Problem set 4</span><span class="sr-only"> is due</span></div></div>
+  <div class="week-due"><div class="flag" data-course="violet"><svg class="icon" aria-hidden="true"><use href="#flag"/></svg><span>Reading 3</span><span class="sr-only"> is due</span></div></div>
+  <div class="week-due"><div class="flag" data-course="green"><svg class="icon" aria-hidden="true"><use href="#flag"/></svg><span>Essay draft</span><span class="sr-only"> is due</span></div></div>
+  <div class="week-due"><div class="flag" data-course="yellow"><svg class="icon" aria-hidden="true"><use href="#flag"/></svg><span>Midterm</span><span class="sr-only"> is due</span></div></div>
+  <div class="week-due"></div>
+  <div class="week-due"></div>
+  <div class="hours" aria-hidden="true"><span style="--start: 1">9 am</span><span style="--start: 2">10 am</span><span style="--start: 3">11 am</span><span style="--start: 4">12 pm</span><span style="--start: 5">1 pm</span><span style="--start: 6">2 pm</span><span style="--start: 7">3 pm</span><span style="--start: 8">4 pm</span><span style="--start: 9">5 pm</span><span style="--start: 10">6 pm</span><span style="--start: 11">7 pm</span><span style="--start: 12">8 pm</span><span style="--start: 13">9 pm</span></div>
+  <div class="day-hours" role="group" aria-label="Monday">
+    <button class="block is-class is-short" data-course="coral" style="--start: 1; --hours: 0.85"><span>Bio</span><small>9:00</small><span class="sr-only">, class</span></button>
+    <button class="block is-class" data-course="yellow" style="--start: 2; --hours: 1"><span>Chem</span><small>10:00</small><span class="sr-only">, class</span></button>
+    <button class="block" data-course="yellow" style="--start: 5; --hours: 1.5"><span>Problem set 4</span><small>1:00</small></button>
+    <button class="block" data-course="green" style="--start: 7; --hours: 1"><span>Essay</span><small>3:00</small></button>
+  </div>
+  <div class="day-hours" role="group" aria-label="Tuesday">
+    <button class="block is-class is-short" data-course="coral" style="--start: 1; --hours: 0.85"><span>Bio</span><small>9:00</small><span class="sr-only">, class</span></button>
+    <button class="block is-class" data-course="blue" style="--start: 3; --hours: 1.25"><span>Stats</span><small>11:00</small><span class="sr-only">, class</span></button>
+    <button class="block" data-course="yellow" style="--start: 5; --hours: 2"><span>Problem set 4</span><small>1:00</small></button>
+    <button class="block" data-course="green" style="--start: 7.5; --hours: 1.25"><span>Essay draft</span><small>3:30</small></button>
+    <button class="block is-short" data-course="violet" style="--start: 9; --hours: 0.75"><span>Reading 3</span></button>
+    <div class="now-line" style="--start: 2.58"></div>
+  </div>
+  <div class="day-hours" role="group" aria-label="Wednesday">
+    <button class="block is-class" data-course="yellow" style="--start: 2; --hours: 1"><span>Chem</span><small>10:00</small><span class="sr-only">, class</span></button>
+    <button class="block is-class" data-course="violet" style="--start: 3.25; --hours: 1.25"><span>History</span><small>11:15</small><span class="sr-only">, class</span></button>
+    <button class="block" data-course="green" style="--start: 5.5; --hours: 1.25"><span>Essay</span><small>1:30</small></button>
+    <button class="block is-gone" data-course="yellow" style="--start: 8; --hours: 1.5"><span>Midterm</span><small>was 4:00</small><span class="sr-only">, was here</span></button>
+  </div>
+  <div class="day-hours" role="group" aria-label="Thursday">
+    <button class="block is-class" data-course="coral" style="--start: 1; --hours: 1.75"><span>Bio lab</span><small>9:00</small><span class="sr-only">, class</span></button>
+    <button class="block is-class" data-course="blue" style="--start: 3; --hours: 1.25"><span>Stats</span><small>11:00</small><span class="sr-only">, class</span></button>
+    <button class="block is-short" data-course="green" style="--start: 5.5; --hours: 0.75"><span>Essay</span></button>
+    <button class="block is-new" data-course="yellow" style="--start: 7.5; --hours: 1.5"><span>Midterm</span><small>3:30 to 5:00</small><span class="sr-only">, new time</span></button>
+  </div>
+  <div class="day-hours" role="group" aria-label="Friday">
+    <button class="block is-class" data-course="yellow" style="--start: 2; --hours: 1"><span>Midterm</span><small>10:00, Hall 2</small><span class="sr-only">, class</span></button>
+    <button class="block" data-course="coral" style="--start: 5; --hours: 1"><span>Quiz prep</span><small>1:00</small></button>
+    <button class="block is-busy" style="--start: 8; --hours: 3"><span>Work</span><small>4:00 to 7:00</small><span class="sr-only">, busy</span></button>
+  </div>
+  <div class="day-hours" role="group" aria-label="Saturday">
+    <button class="block" data-course="blue" style="--start: 3; --hours: 1.5"><span>Homework</span><small>11:00</small></button>
+  </div>
+  <div class="day-hours" role="group" aria-label="Sunday">
+    <button class="block" data-course="coral" style="--start: 6; --hours: 1"><span>Reading</span><small>2:00</small></button>
+    <button class="block" data-course="violet" style="--start: 7.5; --hours: 1.25"><span>Outline</span><small>3:30</small></button>
+  </div>
+</div>
+<aside class="side" aria-label="The chosen block">
+  <p class="course"><i class="dot" data-course="yellow"></i>Chem</p>
+  <h2>Study for the midterm</h2>
+  <p class="soft">Thursday, October 8, 3:30 to 5:00</p>
+  <div class="actions"><a class="button button-main" href="study.html">Start now</a><button class="button">Move</button><button class="button">Skip</button></div>
+  <h3>Why it moved</h3>
+  <p>It was Wednesday at 4:00. The midterm is a day later now, so this sits closer to it.</p>
+  <h3>Where that comes from</h3>
+  <blockquote class="quote">"The midterm moves to Friday, October 9. Same time, same room."<cite>Canvas announcement, October 5</cite></blockquote>
+  <h3>Bring</h3>
+  <ul class="rows"><li><div><b>Lectures 5 to 7</b><small>84 slides</small></div></li><li><div><b>Practice midterm</b><small>8 problems, from Files</small></div></li></ul>
+  <div class="actions"><button class="button">Put it back to Wednesday</button></div>
+</aside>
+<div class="agenda">
+  <div class="week-strip">
+    <a href="#day-5"><span aria-hidden="true">M</span><span class="sr-only">Monday</span><b>5</b><i></i></a>
+    <a href="#day-6" class="is-today" aria-current="date"><span aria-hidden="true">T</span><span class="sr-only">Tuesday</span><b>6</b><i><i class="dot" data-course="yellow"></i></i></a>
+    <a href="#day-7"><span aria-hidden="true">W</span><span class="sr-only">Wednesday</span><b>7</b><i><i class="dot" data-course="violet"></i></i></a>
+    <a href="#day-8"><span aria-hidden="true">T</span><span class="sr-only">Thursday</span><b>8</b><i><i class="dot" data-course="green"></i></i></a>
+    <a href="#day-9"><span aria-hidden="true">F</span><span class="sr-only">Friday</span><b>9</b><i><i class="dot" data-course="yellow"></i></i></a>
+    <a href="#day-10"><span aria-hidden="true">S</span><span class="sr-only">Saturday</span><b>10</b><i></i></a>
+    <a href="#day-11"><span aria-hidden="true">S</span><span class="sr-only">Sunday</span><b>11</b><i></i></a>
+  </div>
+  <h2 id="day-6">Today, Tuesday</h2>
+  <div class="flag" data-course="yellow"><svg class="icon" aria-hidden="true"><use href="#flag"/></svg><span>Problem set 4 is due</span><time>11:59 pm</time></div>
+  <div class="agenda-day">
+    <time>9:00</time><button class="block is-class" data-course="coral" style="--hours: 0.85"><span>Bio</span><small>Room 12</small><span class="sr-only">, class</span></button>
+    <div class="now-line"></div>
+    <time>11:00</time><button class="block is-class" data-course="blue" style="--hours: 1.25"><span>Stats</span><small>Room 204</small><span class="sr-only">, class</span></button>
+    <time>1:00</time><button class="block" data-course="yellow" style="--hours: 2"><span>Problem set 4</span></button>
+    <time>3:30</time><button class="block" data-course="green" style="--hours: 1.25"><span>Essay draft</span></button>
+    <time>5:00</time><button class="block" data-course="violet" style="--hours: 0.75"><span>Reading 3</span></button>
+  </div>
+  <h2 id="day-7">Wednesday</h2>
+  <div class="flag" data-course="violet"><svg class="icon" aria-hidden="true"><use href="#flag"/></svg><span>Reading 3 is due</span><time>9:00 am</time></div>
+  <div class="agenda-day">
+    <time>10:00</time><button class="block is-class" data-course="yellow" style="--hours: 1"><span>Chem</span><small>Hall 2</small><span class="sr-only">, class</span></button>
+    <time>11:15</time><button class="block is-class" data-course="violet" style="--hours: 1.25"><span>History</span><small>Room 31</small><span class="sr-only">, class</span></button>
+    <time>1:30</time><button class="block" data-course="green" style="--hours: 1.25"><span>Essay</span></button>
+    <time>4:00</time><button class="block is-gone" data-course="yellow" style="--hours: 1.5"><span>Midterm</span><small>Moved to Thursday</small></button>
+  </div>
+  <h2 id="day-8">Thursday</h2>
+  <div class="flag" data-course="green"><svg class="icon" aria-hidden="true"><use href="#flag"/></svg><span>Essay draft is due</span><time>5:00 pm</time></div>
+  <div class="agenda-day">
+    <time>9:00</time><button class="block is-class" data-course="coral" style="--hours: 1.75"><span>Bio lab</span><small>Lab 3</small><span class="sr-only">, class</span></button>
+    <time>11:00</time><button class="block is-class" data-course="blue" style="--hours: 1.25"><span>Stats</span><small>Room 204</small><span class="sr-only">, class</span></button>
+    <time>1:30</time><button class="block" data-course="green" style="--hours: 0.75"><span>Essay</span></button>
+    <time>3:30</time><button class="block is-new" data-course="yellow" style="--hours: 1.5"><span>Midterm</span><small>Was Wednesday</small></button>
+  </div>
+  <h2 id="day-9">Friday</h2>
+  <div class="flag" data-course="yellow"><svg class="icon" aria-hidden="true"><use href="#flag"/></svg><span>Midterm is due</span><time>10:00 am</time></div>
+  <div class="agenda-day">
+    <time>10:00</time><button class="block is-class" data-course="yellow" style="--hours: 1"><span>Midterm</span><small>Hall 2</small><span class="sr-only">, class</span></button>
+    <time>1:00</time><button class="block" data-course="coral" style="--hours: 1"><span>Quiz prep</span></button>
+    <time>4:00</time><button class="block is-busy" style="--hours: 3"><span>Work</span><span class="sr-only">, busy</span></button>
+  </div>
+  <h2 id="day-10">Saturday</h2>
+  <div class="agenda-day">
+    <time>11:00</time><button class="block" data-course="blue" style="--hours: 1.5"><span>Homework</span></button>
+  </div>
+  <h2 id="day-11">Sunday</h2>
+  <div class="agenda-day">
+    <time>2:00</time><button class="block" data-course="coral" style="--hours: 1"><span>Reading</span></button>
+    <time>3:30</time><button class="block" data-course="violet" style="--hours: 1.25"><span>Outline</span></button>
+  </div>
+</div>
+</div>
+</div>
+</main>
+</body>
+</html>
