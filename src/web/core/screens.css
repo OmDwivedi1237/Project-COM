@@ -70,13 +70,16 @@
 .side .rows > li { flex-wrap: wrap; }
 
 /* Courses, and choosing them */
-.followed h2 { overflow-wrap: anywhere; }
+.followed h2 { font-size: var(--text-large); overflow-wrap: anywhere; }
 .followed > .button { margin: 8px 8px 0 0; }
 .followed .actions { align-items: center; } /* a link beside a button */
+.followed .actions a { padding: 3px 0; }
+.page-head .field-error { order: 1; align-self: center; margin: 0; color: var(--ink); } /* after the buttons */
 .rows > li:has(> .short-name) { flex-wrap: wrap; }
 .rows > li:has(> .short-name) > div { flex-basis: 13rem; }
 .short-name { flex: 0 1 11rem; }
 .save-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; border-top: 1px solid var(--rule); background: var(--surface); }
+main:has(.save-bar) { scroll-padding-bottom: 5rem; } /* what has the focus stays above the bar */
 
 /* Study */
 .work { display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); gap: 14px; min-height: 0; padding: 20px var(--gutter); }
@@ -132,6 +135,7 @@
   .page:has(> .split) { flex: 1 0 auto; }
   .split, .chat .split { grid-template: auto auto / minmax(0, 1fr); }
   .side { border: solid var(--rule); border-width: 1px 0 0; }
+  .connect .side { padding-inline: var(--gutter); }
   .work .slide { height: auto; aspect-ratio: 16 / 10; }
   .timer { height: 150px; }
   .study .split { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
@@ -158,6 +162,7 @@
 
 @media (max-width: 44rem) {
   .rows > li > .short-name { flex: 1 1 100%; margin-left: 34px; } /* under the name */
+  .followed .actions a { padding: 13px 0; }
   .panel { padding: 20px var(--gutter) 4px; border: 0; }
 
   .today .page-head { align-items: flex-start; }

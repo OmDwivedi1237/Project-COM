@@ -164,7 +164,8 @@ async function show(page: Page, courses: FollowedCourse[]) {
 }
 
 test("long lists show their first rows, the rest when it is asked for, and fit at every width", async ({ page }) => {
-  await show(page, [FULL, make(2, { gaps: ["Your school has closed this course. What was read stays."] })]);
+  const gaps = ["Not read last time: files."];
+  await show(page, [FULL, make(2, {}), make(3, { name: "MAT 90 Made-up course", gaps })]);
   const full = course(page, LONG);
   await expect(full.getByRole("listitem")).toHaveCount(5);
   await full.getByRole("button", { name: "Show the last 60 changes of ART 102", exact: true }).click();
@@ -176,6 +177,7 @@ test("long lists show their first rows, the rest when it is asked for, and fit a
   const empty = course(page, "ART 102 Made-up course");
   await expect(empty).toContainText("Nothing was found in it.");
   await expect(empty.getByRole("list")).toHaveCount(0);
+  await expect(course(page, /MAT 90/)).toContainText("Nothing found so far. Read");
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 800 });
     const main = page.locator("main");

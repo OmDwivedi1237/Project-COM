@@ -21,9 +21,8 @@ const BLOCKS_V4: [([u8; 4], u32); 15] = [
     ([224, 0, 0, 0], 4),
     ([240, 0, 0, 0], 4),
 ];
-const BLOCKS_V6: [([u16; 8], u32); 14] = [
+const BLOCKS_V6: [([u16; 8], u32); 13] = [
     ([0, 0, 0, 0, 0, 0, 0, 0], 96), // unspecified, this PC, and old forms of IPv4
-    ([0x64, 0xff9b, 0, 0, 0, 0, 0, 0], 96),
     ([0x64, 0xff9b, 1, 0, 0, 0, 0, 0], 48),
     ([0x100, 0, 0, 0, 0, 0, 0, 0], 64),
     ([0x100, 0, 0, 1, 0, 0, 0, 0], 64),
@@ -41,10 +40,13 @@ const BLOCKS_V6: [([u16; 8], u32); 14] = [
 pub fn is_public(address: IpAddr) -> bool {
     match address {
         IpAddr::V4(address) => is_public_v4(address),
-        // `::ffff:10.0.0.1` is 10.0.0.1.
-        IpAddr::V6(address) => match address.to_ipv4_mapped() {
-            Some(address) => is_public_v4(address),
-            None => is_public_v6(address),
+        IpAddr::V6(address) => match address.octets() {
+            // `::ffff:10.0.0.1` is 10.0.0.1. A network with only IPv6 writes it as `64:ff9b::10.0.0.1`.
+            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, a, b, c, d]
+            | [0, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0, a, b, c, d] => {
+                is_public_v4(Ipv4Addr::new(a, b, c, d))
+            }
+            _ => is_public_v6(address),
         },
     }
 }

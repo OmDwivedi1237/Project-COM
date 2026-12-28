@@ -230,5 +230,7 @@ fn keep_choices_of_this_pc(database: &Path, now: Timestamp, today: &ChoicesOfThi
         )?;
     }
     transaction.execute("UPDATE job_run SET last_error = NULL", [])?;
+    // It was about the token of then. The one on this PC can be right, and the next sync asks Canvas whose it is.
+    transaction.execute("UPDATE connection SET last_problem = NULL", [])?;
     Ok(transaction.commit()?)
 }

@@ -261,10 +261,13 @@ async fn a_stored_file_that_is_gone_or_changed_is_told_and_the_rest_is_kept() {
     let changed = plant_file(&app, "ana", "c.txt", b"changed").await;
     let files = app.home().join("data/files");
     std::fs::remove_file(files.join(gone)).unwrap();
-    std::fs::write(files.join(changed), b"other words").unwrap();
+    std::fs::write(files.join(&changed), b"other words").unwrap();
     app.run_due_jobs().await;
     let problem = read_problem(&app).await.unwrap();
-    assert!(problem.contains("2 stored files"), "{problem}");
+    assert_eq!(
+        problem,
+        "The backup was made, but 2 stored files couldn't be read, so they aren't in it. Another program may be using them. The next backup tries again. If this stays, press \"Save a copy\" at the course's files."
+    );
     assert_eq!(
         read_tree(&backups(&app).join("files"))
             .into_keys()
@@ -276,6 +279,13 @@ async fn a_stored_file_that_is_gone_or_changed_is_told_and_the_rest_is_kept() {
     app.move_clock("2026-10-06T14:00:00Z");
     app.run_due_jobs().await;
     assert_eq!(list_names(&backups(&app)), [FIRST, "files"]);
+
+    std::fs::write(files.join(changed), b"changed").unwrap();
+    let answer = post(&app, "/api/backups/now", json!({})).await;
+    assert_eq!(
+        answer.problem(),
+        "The backup was made, but 1 stored file couldn't be read, so it isn't in it. Another program may be using it. The next backup tries again. If this stays, press \"Save a copy\" at the course's files."
+    );
 }
 
 #[tokio::test]

@@ -48,9 +48,10 @@ pub(super) const CHANGES: &str =
     JOIN source_record AS record ON record.owner_id = it.owner_id AND record.id = it.record_id
     JOIN course ON course.owner_id = it.owner_id AND course.id = record.course_id
     WHERE it.owner_id = :owner_id";
-/// The courses that a sync reads.
+/// The courses that a sync reads. Those of another source, like a calendar link, aren't in Canvas.
 pub(super) const IS_READ: &str =
-    "course.is_followed = 1 AND course.is_closed = 0 AND course.removed_at IS NULL";
+    "course.is_followed = 1 AND course.is_closed = 0 AND course.removed_at IS NULL
+        AND course.source_id IN (SELECT source_id FROM connection WHERE owner_id = :owner_id)";
 /// What a course was asked longer ago is asked again anyway. Only the last good answer stays: it says how old the data is.
 const KEEPS_PARTS_FOR: SignedDuration = SignedDuration::from_hours(7 * 24);
 
@@ -403,6 +404,8 @@ pub(super) fn save_part(
             });
             match stored {
                 Ok(_) => return Ok(Some(true)),
+                // No fault of Canvas, and the next list would fail too.
+                Err(error) if error.is_disk_full() => return Err(error),
                 // One list that can't be stored doesn't keep the others out.
                 Err(error) => error,
             }

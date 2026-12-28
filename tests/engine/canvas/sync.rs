@@ -12,6 +12,7 @@ use support::fake_canvas::state::{ALWAYS, FakeCanvas, TOKEN_OF_KIM, TOKEN_OF_SAM
 use support::fakes::TestClock;
 use support::fast_time::run_fast;
 use support::make_test_app::{RunningApp, TestApp, make_test_app_with};
+use support::sources::plant_course;
 
 use super::connect::{connect, list_summaries, post, read_connection};
 use super::fake_canvas::{NOW, start_canvas};
@@ -426,4 +427,19 @@ async fn the_sync_of_one_student_never_touches_what_belongs_to_another() {
     let connection = read_connection(&synced.app, "ben").await;
     assert_eq!(connection["state"], "offline");
     assert_eq!(synced.state().await, "working");
+}
+
+#[tokio::test]
+async fn a_followed_course_of_another_source_is_neither_asked_for_nor_told_as_not_read() {
+    let synced = start_followed(LoginKind::Token).await;
+    let other = plant_course(&synced.app, "ana", "calendar_link").await;
+    let other = other.course_id.as_str();
+    let sql =
+        format!("UPDATE course SET is_followed = 1, external_id = 'made-up' WHERE id = '{other}'");
+    synced.app.open_raw().execute_batch(&sql).unwrap();
+    synced.press_sync_now().await;
+    let parts = format!("sync_part WHERE course_id = '{other}'");
+    assert_eq!(synced.count(&parts), 0);
+    let connection = read_connection(&synced.app, "ana").await;
+    assert_eq!(connection["words"], "Synced just now");
 }

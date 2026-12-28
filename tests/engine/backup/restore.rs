@@ -159,6 +159,22 @@ async fn a_backup_restored_into_another_data_folder_brings_back_every_table_and_
 }
 
 #[tokio::test]
+async fn a_problem_with_canvas_from_the_day_of_the_backup_is_not_restored() {
+    let app = make_test_app(TestApp::default()).await;
+    plant_sync(&app, "ana").await;
+    let sql = "UPDATE connection SET last_problem = 'different_canvas_user'";
+    app.open_raw().execute_batch(sql).unwrap();
+    let folder = back_up(&app).await;
+    assert_eq!(restore(&app, &folder).await.status, StatusCode::OK);
+    let app = app.close().open();
+    let problem = "SELECT last_problem FROM connection";
+    let problem = app
+        .open_raw()
+        .query_row(problem, [], |row| row.get::<_, Option<String>>(0));
+    assert_eq!(problem, Ok(None));
+}
+
+#[tokio::test]
 async fn the_data_of_now_is_a_backup_after_a_restore_and_no_old_one_was_deleted_for_it() {
     let app = make_test_app(TestApp::default()).await;
     app.db("ana", |db| save_setting(db, &SYNC_MINUTES, &30))

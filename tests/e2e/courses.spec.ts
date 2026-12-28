@@ -127,19 +127,39 @@ test("no courses at all is told in one sentence", async ({ page }) => {
   await expect(save(page)).toHaveCount(0);
 });
 
+const make = (number: number, course: Partial<Course>): Course => ({
+  id: `made-up-${number}`,
+  name: "Seminar",
+  short_name: "SEM",
+  color: (number % 8) + 1,
+  term_name: "Fall 2026",
+  is_ticked: true,
+  is_chosen: false,
+  is_older: false,
+  reason: "runs until Dec 17",
+  ...course,
+});
+
+test("the bar with the button never covers what has the focus", async ({ page }) => {
+  const courses = Array.from({ length: 20 }, (_, index) => make(index, { is_older: index > 4 }));
+  await page.route("**/api/courses", (route) => route.fulfill({ json: courses }));
+  await page.setViewportSize({ width: 640, height: 560 });
+  await open(page);
+  await page.getByRole("button", { name: "Show 15 older courses" }).click();
+  await tick(page, "Seminar").first().focus();
+  // 20 courses with two controls each, and the button between them. Then comes the bar.
+  for (let i = 0; i < 41; i++) {
+    const space = await page.evaluate(() => {
+      const [focused, bar] = [document.activeElement, document.querySelector(".save-bar")];
+      return focused && bar && bar.getBoundingClientRect().top - focused.getBoundingClientRect().bottom;
+    });
+    expect(space, `stop ${i}`).toBeGreaterThanOrEqual(0);
+    await page.keyboard.press("Tab");
+  }
+  await expect(save(page)).toBeFocused();
+});
+
 test("long and equal names and 200 old courses fit at every width", async ({ page }) => {
-  const make = (number: number, course: Partial<Course>): Course => ({
-    id: `made-up-${number}`,
-    name: "Seminar",
-    short_name: "SEM",
-    color: (number % 8) + 1,
-    term_name: "Fall 2026",
-    is_ticked: true,
-    is_chosen: false,
-    is_older: false,
-    reason: "runs until Dec 17",
-    ...course,
-  });
   const long = "A very long name of a made-up course with Donaudampfschifffahrtsgesellschaftskapitänswitwenrente in it";
   const old = Array.from({ length: 200 }, (_, index) =>
     make(index + 10, { is_older: true, is_ticked: false, reason: "ended in May" }),

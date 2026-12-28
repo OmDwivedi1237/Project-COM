@@ -7,7 +7,7 @@ fn check(address: &str) -> bool {
 }
 
 /// The first and the last address of each block.
-const BLOCKS: [(&str, &str); 29] = [
+const BLOCKS: [(&str, &str); 28] = [
     ("0.0.0.0", "0.255.255.255"),
     ("10.0.0.0", "10.255.255.255"),
     ("100.64.0.0", "100.127.255.255"),
@@ -24,7 +24,6 @@ const BLOCKS: [(&str, &str); 29] = [
     ("224.0.0.0", "239.255.255.255"),
     ("240.0.0.0", "255.255.255.255"),
     ("::", "::ffff:ffff"),
-    ("64:ff9b::", "64:ff9b::ffff:ffff"),
     ("64:ff9b:1::", "64:ff9b:1:ffff:ffff:ffff:ffff:ffff"),
     ("100::", "100::ffff:ffff:ffff:ffff"),
     ("100:0:0:1::", "100:0:0:1:ffff:ffff:ffff:ffff"),
@@ -46,8 +45,10 @@ fn the_first_and_the_last_address_of_every_block_are_refused() {
         assert!(!check(last), "{last}");
         // The same IPv4 address inside an IPv6 one.
         if !first.contains(':') {
-            assert!(!check(&format!("::ffff:{first}")), "{first}");
-            assert!(!check(&format!("::ffff:{last}")), "{last}");
+            for prefix in ["::ffff:", "64:ff9b::"] {
+                assert!(!check(&format!("{prefix}{first}")), "{prefix}{first}");
+                assert!(!check(&format!("{prefix}{last}")), "{prefix}{last}");
+            }
         }
     }
 }
@@ -80,6 +81,7 @@ fn the_public_neighbours_of_the_blocks_are_let_through() {
         "203.0.114.0",
         "223.255.255.255",
         "::ffff:1.1.1.1",
+        "64:ff9b::1.1.1.1", // how a network with only IPv6 leads to an IPv4 address
         "2001:200::",
         "2001:db7:ffff:ffff:ffff:ffff:ffff:ffff",
         "2001:db9::",

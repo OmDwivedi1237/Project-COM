@@ -1,3 +1,4 @@
+use std::io::{self, ErrorKind};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -22,6 +23,7 @@ const START: &str = "2026-10-06T12:00:00Z";
 enum Behavior {
     Works,
     Fails,
+    FailsOnFullDisk,
     /// And waits an hour before the next try.
     FailsAndPauses,
     FailsWhenAsked,
@@ -96,6 +98,7 @@ impl Job for TestJob {
                 error.context.push(("step", "copy".into()));
                 return Err(error);
             }
+            Behavior::FailsOnFullDisk => return Err(io::Error::from(ErrorKind::StorageFull).into()),
             Behavior::Panics => panic!("on purpose"),
             Behavior::Takes(time) => sleep(time).await,
             _ => {}
@@ -184,7 +187,8 @@ async fn a_job_that_fails_or_panics_is_stored_and_the_others_still_run() {
     let panics_early = TestJob::new("c_panics_when_asked", Behavior::PanicsWhenAsked);
     let fails_early = TestJob::new("d_fails_when_asked", Behavior::FailsWhenAsked);
     let works = TestJob::new("e_works", Behavior::Works);
-    let app = make_app(&[&fails, &panics, &panics_early, &fails_early, &works]).await;
+    let full = TestJob::new("f_full_disk", Behavior::FailsOnFullDisk);
+    let app = make_app(&[&fails, &panics, &panics_early, &fails_early, &works, &full]).await;
     app.run_due_jobs().await;
 
     // An error without words of its own still says which job it was.
@@ -201,11 +205,16 @@ async fn a_job_that_fails_or_panics_is_stored_and_the_others_still_run() {
             make_run_without_start("c_panics_when_asked", general),
             make_run_without_start("d_fails_when_asked", general),
             make_run("e_works", Some(START), None),
+            make_run(
+                "f_full_disk",
+                None,
+                Some("The made-up job didn't work. The disk is full. Free some space.")
+            ),
         ]
     );
 
     // They are tried again, and a run that works takes the problem away.
-    for job in [&fails, &panics, &panics_early, &fails_early] {
+    for job in [&fails, &panics, &panics_early, &fails_early, &full] {
         *job.behavior.lock().unwrap() = Behavior::Works;
     }
     app.run_due_jobs().await;

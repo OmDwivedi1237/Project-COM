@@ -418,3 +418,23 @@ async fn a_list_of_courses_that_the_old_login_brings_is_not_stored_under_the_new
     assert_eq!(synced.count("course WHERE external_id = '900'"), 0);
     assert_eq!(answer.json()["error"]["code"], "conflict");
 }
+
+#[tokio::test]
+async fn a_full_disk_is_told_as_that_and_not_as_a_gap_in_canvas() {
+    let synced = start_followed(LoginKind::Token).await;
+    // SQLite says that the disk is full, too, when a table has no number left for another row.
+    let sql = "CREATE TABLE made_up (number INTEGER PRIMARY KEY AUTOINCREMENT);
+        INSERT INTO made_up VALUES (9223372036854775807);
+        CREATE TRIGGER no_space AFTER INSERT ON source_record
+        BEGIN INSERT INTO made_up VALUES (NULL); END;";
+    synced.app.open_raw().execute_batch(sql).unwrap();
+    synced.tick("2026-10-06T12:01:00Z").await;
+    let health = synced.app.get("/api/health").await.json();
+    assert_eq!(
+        health["job_problems"][0]["message"],
+        "The Canvas sync didn't work. The disk is full. Free some space."
+    );
+    let connection = read_connection(&synced.app, "ana").await;
+    let words = connection["words"].as_str().unwrap();
+    assert!(!words.contains("Canvas didn't give everything"), "{words}");
+}

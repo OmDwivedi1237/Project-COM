@@ -130,6 +130,7 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 22px var(--gutter) 0; }
 .page-head > :first-child { flex: 1 1 14rem; min-width: 0; } /* too narrow for the title and the tools: the tools go below */
 .page-head p { margin-top: 3px; color: var(--ink-soft); }
+.page-head > .actions { margin-top: 0; }
 .page-head p b { color: var(--ink); font-weight: 500; }
 .tools { display: flex; align-items: center; gap: 8px; }
 
@@ -201,7 +202,7 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 .rows time { white-space: nowrap; }
 .rows > li:has(> p) { flex-wrap: wrap; } /* how it went, below its row */
 .rows > li > p { flex: 1 0 100%; }
-.rows > li > p:empty { position: absolute; } /* no gap for it, and still there for a screen reader */
+.rows > li > p:empty, .fields > p:empty { position: absolute; } /* no gap for it, and still there for a screen reader */
 .quote { padding: 10px 12px; border-radius: var(--radius-control); background: var(--raised); font-size: var(--text-small); line-height: 1.45; }
 .quote cite { display: block; margin-top: 4px; color: var(--ink-soft); font-style: normal; }
 .course { display: flex; align-items: center; gap: 7px; margin: 0 0 6px !important; color: var(--ink) !important; font-size: var(--text-small); font-weight: 500; }

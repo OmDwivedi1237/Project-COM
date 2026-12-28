@@ -60,7 +60,7 @@ function CourseSection({ course, isSyncing }: { course: FollowedCourse; isSyncin
       <p>
         {course.read_at ? (
           <>
-            {course.content || "Nothing was found in it"}. Read{" "}
+            {course.content || (course.gaps.length ? "Nothing found so far" : "Nothing was found in it")}. Read{" "}
             <time dateTime={course.read_at}>{showLocalMoment(course.read_at)}</time>.
           </>
         ) : isSyncing ? (
@@ -93,7 +93,9 @@ function Changes({ course: { changes, short_name } }: { course: FollowedCourse }
               <b>{change.title ?? change.words}</b>
               {change.title && <small>{change.words}</small>}
             </div>
-            <time dateTime={change.at}>{showLocalMoment(change.at)}</time>
+            <span className="soft">
+              Seen <time dateTime={change.at}>{showLocalMoment(change.at)}</time>
+            </span>
           </li>
         ))}
       </ul>

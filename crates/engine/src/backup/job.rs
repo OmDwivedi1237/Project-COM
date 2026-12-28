@@ -149,13 +149,13 @@ impl Engine {
         if missing == 0 {
             return Ok(());
         }
-        let files = if missing == 1 {
-            "1 stored file is"
+        let (files, are_not, them) = if missing == 1 {
+            ("1 stored file", "it isn't", "it")
         } else {
-            &format!("{missing} stored files are")
+            (&*format!("{missing} stored files"), "they aren't", "them")
         };
         let words = format!(
-            "The backup was made, but {files} missing or damaged, so not in it. Restore an older backup, or add them to the app again."
+            "The backup was made, but {files} couldn't be read, so {are_not} in it. Another program may be using {them}. The next backup tries again. If this stays, press \"Save a copy\" at the course's files."
         );
         Err(AppError::new(ErrorCode::Internal, &words))
     }

@@ -13,7 +13,7 @@ use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
 use ts_rs::TS;
 
-use super::errors::{AppError, GENERAL_WORDS, Result};
+use super::errors::{AppError, Result};
 use super::owner_db::OwnerDb;
 use crate::app::Engine;
 
@@ -156,12 +156,14 @@ impl Engine {
         if let Err(error) = result {
             log_failure(name, &error);
             // The general words would not say which job it was.
-            let words = if error.message == GENERAL_WORDS {
+            let words = if error.has_own_words() {
+                error.message
+            } else if error.is_disk_full() {
+                format!("{title} didn't work. The disk is full. Free some space.")
+            } else {
                 format!(
                     "{title} didn't work. Something went wrong in the app. If this stays here, quit the app and open it again."
                 )
-            } else {
-                error.message
             };
             let stored = self.with_db(owner, move |db| save_problem(db, name, &words));
             if let Err(error) = stored.await {

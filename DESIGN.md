@@ -193,7 +193,7 @@ The first five stay apart from each other with red-green color blindness (at lea
 | `--text-time` | 2.75rem, weight 600 | The time of what is next. 3.25rem on phones and in the timer |
 | `--text-title` | 1.625rem, weight 600 | `h1`. 1.5rem on phones |
 | `--text-lead` | 1.1875rem, weight 500 | The one sentence a page is about, and scores in blocks |
-| `--text-large` | 1rem | The name of what is next, a question, the app's answers in chat, the title of a side panel |
+| `--text-large` | 1rem | The name of what is next, a question, the app's answers in chat, the title of a side panel, the name of a course above what is in it |
 | `--text-body` | 0.875rem | Everything else. `h2` is this size at weight 600 |
 | `--text-small` | 0.8125rem | Blocks, second lines, quotes. `h3` is this size at weight 600 |
 | `--text-tiny` | 0.75rem | Times in blocks, scale lines, tags. Nothing is smaller |
