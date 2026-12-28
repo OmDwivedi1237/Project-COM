@@ -86,7 +86,10 @@ test("a change that fails says why, and one that runs can't be pressed twice", a
 
 test("nothing scrolls sideways at any width, also with the longest login and address", async ({ page }) => {
   const long = { login: `${"a".repeat(242)}@example.com`, host: `${`${"b".repeat(60)}.`.repeat(4)}ts.net` };
-  const settings: Settings = { phone: { is_on: true, approved: long, waiting: [long, { login: LOGIN, host: HOST }] } };
+  const settings: Settings = {
+    phone: { is_on: true, approved: long, waiting: [long, { login: LOGIN, host: HOST }] },
+    backup: null,
+  };
   await page.route("**/api/settings", (route) => route.fulfill({ json: settings }));
   await page.reload();
   await expect(phone(page)).toContainText("Allowed");
@@ -109,7 +112,7 @@ test("nothing scrolls sideways at any width, also with the longest login and add
 
 test("a login is drawn as text, never as HTML", async ({ page }) => {
   const login = "<b>sam</b>@example.com";
-  const settings: Settings = { phone: { is_on: true, approved: null, waiting: [{ login, host: HOST }] } };
+  const settings: Settings = { phone: { is_on: true, approved: null, waiting: [{ login, host: HOST }] }, backup: null };
   await page.route("**/api/settings", (route) => route.fulfill({ json: settings }));
   await page.reload();
   await expect(phone(page)).toContainText(`${login} wants access`);

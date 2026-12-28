@@ -3,6 +3,8 @@ import type { Settings as SettingsData } from "../api-types/Settings.ts";
 import { useCaller } from "../core/caller.ts";
 import { ReadProblem } from "../core/Problem.tsx";
 import { type Loaded, useApi } from "../core/use-api.ts";
+import { BackupSettings } from "./BackupSettings.tsx";
+import { DataSettings } from "./DataSettings.tsx";
 import { PhoneSettings } from "./PhoneSettings.tsx";
 
 export function Settings({ health }: { health: Loaded<Health> }) {
@@ -27,6 +29,8 @@ export function Settings({ health }: { health: Loaded<Health> }) {
         <div className="column">
           {health.data && <ThisPc title={isWindow ? "This PC" : "Your PC"} version={health.data.version} />}
           {settings.data?.phone && <PhoneSettings phone={settings.data.phone} />}
+          {settings.data?.backup && <BackupSettings backup={settings.data.backup} ages={health.data?.backups ?? []} />}
+          {settings.data?.backup && <DataSettings ages={health.data?.backups ?? []} />}
           {settings.loading && (
             <div role="status" aria-label="Loading your settings">
               <div className="waiting" />

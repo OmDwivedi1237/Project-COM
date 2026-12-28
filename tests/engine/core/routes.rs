@@ -21,6 +21,8 @@ async fn health_shows_the_version_the_last_run_and_the_words_of_failed_jobs() {
             "last_job_at": null,
             "job_problems": [],
             "phone_problem": null,
+            "start_problem": null,
+            "backups": [{ "is_second": false, "last_good_at": null, "is_late": false }],
         })
     );
 
@@ -29,7 +31,7 @@ async fn health_shows_the_version_the_last_run_and_the_words_of_failed_jobs() {
     app.run_due_jobs().await;
     app.open_raw()
         .execute(
-            "INSERT INTO job_run (owner_id, name, last_error) SELECT id, 'backup', 'Made up. Try again.' FROM owner",
+            "INSERT INTO job_run (owner_id, name, last_error) SELECT id, 'made_up', 'Made up. Try again.' FROM owner",
             [],
         )
         .unwrap();
@@ -39,7 +41,7 @@ async fn health_shows_the_version_the_last_run_and_the_words_of_failed_jobs() {
     assert_eq!(answer.json()["last_job_at"], "2026-10-06T12:01:00Z");
     assert_eq!(
         answer.json()["job_problems"],
-        json!([{ "name": "backup", "message": "Made up. Try again." }])
+        json!([{ "name": "made_up", "message": "Made up. Try again." }])
     );
 }
 

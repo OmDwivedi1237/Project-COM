@@ -72,6 +72,13 @@ impl Jobs {
         }
     }
 
+    /// Only that there is one, and where to read more.
+    pub fn explain_for_phone(&self, problem: &JobProblem) -> String {
+        let job = self.list.iter().find(|job| job.name() == problem.name);
+        let title = job.map_or("A task of the app", |job| job.title());
+        format!("{title} has a problem. Look at Settings on your PC.")
+    }
+
     fn memory(&self) -> MutexGuard<'_, Memory> {
         self.memory.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -197,7 +204,7 @@ fn log_failure(job: &str, error: &AppError) {
     tracing::error!(job, code = ?error.code, cause = error.describe_cause(), "job failed");
 }
 
-fn save_start(db: &OwnerDb, name: &str, now: Timestamp) -> Result<()> {
+pub(crate) fn save_start(db: &OwnerDb, name: &str, now: Timestamp) -> Result<()> {
     db.run(
         "INSERT INTO job_run (owner_id, name, last_started_at) VALUES (:owner_id, :name, :now)
          ON CONFLICT (owner_id, name) DO UPDATE SET last_started_at = excluded.last_started_at",
@@ -206,7 +213,7 @@ fn save_start(db: &OwnerDb, name: &str, now: Timestamp) -> Result<()> {
     .map(drop)
 }
 
-fn save_success(db: &OwnerDb, name: &str, now: Timestamp) -> Result<()> {
+pub(crate) fn save_success(db: &OwnerDb, name: &str, now: Timestamp) -> Result<()> {
     db.run(
         "UPDATE job_run SET last_finished_at = :now, last_error = NULL
          WHERE owner_id = :owner_id AND name = :name",
@@ -216,7 +223,7 @@ fn save_success(db: &OwnerDb, name: &str, now: Timestamp) -> Result<()> {
 }
 
 /// Makes the row if the job failed before it ever began. Then there is no start to write down.
-fn save_problem(db: &OwnerDb, name: &str, words: &str) -> Result<()> {
+pub(crate) fn save_problem(db: &OwnerDb, name: &str, words: &str) -> Result<()> {
     db.run(
         "INSERT INTO job_run (owner_id, name, last_error)
          VALUES (:owner_id, :name, :words)
@@ -238,7 +245,7 @@ pub fn read_last_run(db: &OwnerDb) -> Result<Option<Timestamp>> {
 pub struct JobProblem {
     name: String,
     /// The words for the student.
-    message: String,
+    pub message: String,
 }
 
 pub fn list_job_problems(db: &OwnerDb) -> Result<Vec<JobProblem>> {

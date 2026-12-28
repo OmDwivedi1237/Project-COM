@@ -284,6 +284,29 @@ test("started with --hidden there is no window, and the tray's Open and Quit do 
   await expect.poll(app.isRunning, { timeout: 10_000 }).toBe(false);
 });
 
+test("a restore restarts the app, which opens its window again although it was started with --hidden", async () => {
+  app = await startApp("--hidden");
+  await app.startAgain();
+  let page = await app.findPage();
+  const turnOn = () => page.getByRole("button", { name: "Turn on" });
+  const list = async (): Promise<unknown[]> => page.evaluate(async () => (await window.callApi("/api/backups")).json());
+  await expect.poll(async () => (await list()).length).toBe(1); // the first one is made by itself
+  await turnOn().click();
+  await expect(turnOn()).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Choose a backup" }).click();
+  await page.getByRole("button", { name: "Restore this backup" }).click();
+  await expect.poll(() => app.isRunning(), { timeout: 20_000 }).toBe(false);
+  try {
+    page = await app.findPage();
+    await expect(turnOn()).toBeVisible();
+    await expect(page.getByText(/^Last restored /)).toBeVisible();
+    expect(await list()).toHaveLength(2); // the safety backup too
+  } finally {
+    await app.quitRestarted();
+  }
+});
+
 test("an app that can't start says why in a message box, and ends with it", async () => {
   const home = makeHome();
   writeFileSync(join(home, "data"), "a file where the folder should be");

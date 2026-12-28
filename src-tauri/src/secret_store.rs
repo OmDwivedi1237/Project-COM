@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use keyring_core::api::CredentialStoreApi;
-use keyring_core::{CredentialStore, Entry, Result};
+use keyring_core::{CredentialStore, Entry, Error, Result};
 use windows_native_keyring_store::Store;
 
 /// The Windows Credential Manager. An entry is called `<identifier>/<owner id>/<name>` and stays on this PC.
@@ -35,6 +35,18 @@ impl CredentialStoreApi for LocalStore {
         self.windows.build(owner, name, Some(&modifiers))
     }
 
+    /// Every entry of this app and no other, whatever is asked for.
+    fn search(&self, _: &HashMap<&str, &str>) -> Result<Vec<Entry>> {
+        let is_plain = |sign: char| sign.is_ascii_alphanumeric() || "-.".contains(sign);
+        if self.identifier.is_empty() || !self.identifier.chars().all(is_plain) {
+            let words = "has a sign that is special in a pattern";
+            return Err(Error::Invalid(self.identifier.clone(), words.to_owned()));
+        }
+        let pattern = format!("^{}/", self.identifier.replace('.', "\\."));
+        self.windows
+            .search(&HashMap::from([("pattern", pattern.as_str())]))
+    }
+
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -42,8 +54,6 @@ impl CredentialStoreApi for LocalStore {
 
 #[cfg(test)]
 mod tests {
-    use keyring_core::Error;
-
     use super::*;
 
     /// Removes the entry from this PC also when an assertion fails.
@@ -77,5 +87,39 @@ mod tests {
 
         open().delete_credential().unwrap();
         assert!(matches!(open().get_secret(), Err(Error::NoEntry)));
+    }
+
+    #[test]
+    fn a_search_finds_the_entries_of_the_app_and_never_one_of_another() {
+        let number = std::process::id();
+        let identifier = format!("project-com.test-{number}");
+        let make = |identifier: &str, owner: &str| {
+            let store = make_store(identifier).unwrap();
+            let entry = Entry::new_in_store(&store, owner, "made-up").unwrap();
+            entry.set_secret(b"made-up value").unwrap();
+            Cleanup(entry)
+        };
+        let own = [make(&identifier, "one"), make(&identifier, "two")];
+        let others = [
+            // Another sign where the name has a dot, more after the name, and the name in the middle.
+            make(&format!("project-comXtest-{number}"), "one"),
+            make(&format!("{identifier}.dev"), "one"),
+            make(&format!("other.{identifier}"), "one"),
+        ];
+
+        let found = make_store(&identifier).unwrap().search(&HashMap::new());
+        let found = found.unwrap();
+        assert_eq!(found.len(), 2);
+        for entry in found {
+            entry.delete_credential().unwrap();
+        }
+        for Cleanup(entry) in &own {
+            assert!(matches!(entry.get_secret(), Err(Error::NoEntry)));
+        }
+        for Cleanup(entry) in &others {
+            assert_eq!(entry.get_secret().unwrap(), b"made-up value");
+        }
+        assert!(make_store("").unwrap().search(&HashMap::new()).is_err());
+        assert!(make_store("a|b").unwrap().search(&HashMap::new()).is_err());
     }
 }

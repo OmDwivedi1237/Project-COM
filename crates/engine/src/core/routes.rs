@@ -14,6 +14,7 @@ use super::jobs::{JobProblem, list_job_problems, read_last_run};
 use super::owner_db::OwnerDb;
 use super::phone_listener::PhoneState;
 use crate::app::Engine;
+use crate::backup::job::{BackupAge, BackupSettings, read_backup_ages};
 
 /// Windows' command line, where the address ends up, has a limit too.
 const LONGEST_URL_BYTES: usize = 2000;
@@ -57,16 +58,39 @@ struct Health {
     job_problems: Vec<JobProblem>,
     /// Why the phone can't reach the app although phone access is on.
     phone_problem: Option<String>,
+    /// What this start could not do, for example a restore.
+    start_problem: Option<String>,
+    /// The app's own folder first, then the second one if there is one.
+    backups: Vec<BackupAge>,
 }
 
 async fn read_health(State(engine): State<Engine>, caller: Caller) -> Result<Json<Health>> {
-    let read = |db: &OwnerDb| Ok((read_last_run(db)?, list_job_problems(db)?));
-    let (last_job_at, job_problems) = engine.with_db(&engine.owner_of(&caller), read).await?;
+    let now = engine.now();
+    let read = move |db: &OwnerDb| {
+        Ok((
+            read_last_run(db)?,
+            list_job_problems(db)?,
+            read_backup_ages(db, now)?,
+        ))
+    };
+    let (last_job_at, mut job_problems, backups) =
+        engine.with_db(&engine.owner_of(&caller), read).await?;
+    let mut start_problem = engine.start_news.problem.clone();
+    // The words can hold paths, and with them the name of the student on this PC.
+    if caller == Caller::Phone {
+        for problem in &mut job_problems {
+            problem.message = engine.jobs.explain_for_phone(problem);
+        }
+        start_problem = start_problem
+            .map(|_| "The last start of the app had a problem. Look at it on your PC.".to_owned());
+    }
     Ok(Json(Health {
         version: env!("CARGO_PKG_VERSION"),
         last_job_at,
         job_problems,
         phone_problem: engine.phone.problem(),
+        start_problem,
+        backups,
     }))
 }
 
@@ -75,14 +99,23 @@ async fn read_health(State(engine): State<Engine>, caller: Caller) -> Result<Jso
 struct Settings {
     /// Only for the window: the logins are not for the phone.
     phone: Option<PhoneState>,
+    /// Only for the window too.
+    backup: Option<BackupSettings>,
 }
 
 async fn read_settings(State(engine): State<Engine>, caller: Caller) -> Result<Json<Settings>> {
-    let phone = match caller {
-        Caller::Window => Some(engine.read_phone_state().await?),
-        Caller::Phone => None,
+    let (phone, backup) = match caller {
+        Caller::Window => (
+            Some(engine.read_phone_state().await?),
+            Some(
+                engine
+                    .read_backup_settings(&engine.owner_of(&caller))
+                    .await?,
+            ),
+        ),
+        Caller::Phone => (None, None),
     };
-    Ok(Json(Settings { phone }))
+    Ok(Json(Settings { phone, backup }))
 }
 
 #[derive(Deserialize, TS)]

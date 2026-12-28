@@ -1,47 +1,29 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import type { PhoneLogin } from "../api-types/PhoneLogin.ts";
 import type { PhoneState } from "../api-types/PhoneState.ts";
 import { ActionButton } from "../core/ActionButton.tsx";
-import { changeApi, explain } from "../core/call-api.ts";
-import { Icon } from "../core/Icon.tsx";
 import { OutsideLink } from "../core/OutsideLink.tsx";
-import { refreshAll } from "../core/use-api.ts";
+import { ChangeProblem, useChange } from "./use-change.tsx";
 
 const TAILSCALE_DEVICES = "https://login.tailscale.com/admin/machines";
 
 export function PhoneSettings({ phone }: { phone: PhoneState }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const [problem, setProblem] = useState("");
-  const [result, setResult] = useState("");
+  const { problem, result, change } = useChange();
   const { is_on, approved, waiting } = phone;
 
-  const change = async (path: string, body: object, words: string, isRowGone = false) => {
-    setProblem("");
-    setResult("");
-    try {
-      await changeApi(path, body);
-      setResult(words);
-      // The button goes away together with its row, so the keyboard goes on from the heading.
-      if (isRowGone) heading.current?.focus();
-    } catch (error) {
-      setProblem(explain(error));
-    }
-    await refreshAll();
-  };
   const answer = (how: "allow" | "refuse", { login, host }: PhoneLogin, words: string) =>
-    change(`/api/settings/phone/${how}`, { login, host }, words, true);
+    change(`/api/settings/phone/${how}`, { login, host }, words, () =>
+      // The button goes away together with its row, so the keyboard goes on from the heading.
+      heading.current?.focus(),
+    );
 
   return (
     <section aria-labelledby="phone-title">
       <h2 id="phone-title" ref={heading} tabIndex={-1}>
         Phone
       </h2>
-      {problem && (
-        <p className="field-error" role="alert">
-          <Icon name="alert" />
-          {problem}
-        </p>
-      )}
+      <ChangeProblem words={problem} />
       <ul className="rows">
         <li>
           <div>

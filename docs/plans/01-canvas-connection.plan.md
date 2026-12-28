@@ -426,13 +426,13 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 ```
 work in backups\.partial-<stamp>\ (delete old .partial folders first)
 VACUUM INTO app.db; open the copy; integrity_check must say ok; close
-copy each stored file not yet in backups\files\<owner id>\, and check its hash
+copy each stored file that is not in backups\files\<owner id>\ yet, or is damaged there, and check its hash
 write manifest.json last: format_version, schema_version, app_version, made_at, file hashes
 rename to backups\<stamp>\
 keep the newest 14; delete shared files that no kept backup lists
 if a second folder is set, do the same there; its failure is reported but does not undo the first
 ```
-- **IMPLEMENT**: due when the last good backup is over 24 hours old and the last try over an hour ago. The second folder must be a full path on a drive of this PC (`\\server\share` is refused), exist, be writable, and be outside `STUDY_HOME`. Settings warns that it will hold course data and scores.
+- **IMPLEMENT**: due when the last good backup is over 24 hours old and the last try over an hour ago. A stored file that can't be read is tried again for a while, then told. The second folder's backups lie in `study-app-backups\` in it, one folder for one PC. The second folder must be a full path on a drive of this PC (`\\server\share` is refused), exist, be writable, and be outside `STUDY_HOME`. Settings warns that it will hold course data and scores.
 - **GOTCHA**: a cloud drive may be paused or full. Show the age of **each** folder's last good backup.
 - **GOTCHA**: `VACUUM INTO` holds the database's lock. Copying the files doesn't need it, so it is let go first.
 - **VALIDATE**: tests for a clean copy, no secret's bytes in any backup file, a crash halfway (ignored next time), 15 backups (14 kept, no needed file lost), an unwritable second folder.
@@ -448,6 +448,8 @@ at the next start, before the database is opened:
   data -> data.old, data.new -> data; open it (older data is migrated)
   failed? put data.old back and say so. Worked? delete data.old, then pending.json. Then open the window, also with --hidden.
 ```
+- **IMPLEMENT**: the old data is only deleted if the safety backup holds all of it. Otherwise it stays as `data.damaged-<stamp>`, and the student is told its name.
+- **IMPLEMENT**: a backup is input from outside. Its tables, triggers and views must be those that the migrations make for its version. Phone access, the approved login and the second folder belong to the PC and not to the data: after a restore phone access is off, no login is approved, and the second folder is the one of today or none.
 - **IMPLEMENT**: a crash at any line leaves a state that the next start finishes or takes back, because `pending.json` goes last. After a restore the setting `restored_at` holds the moment, so that Section 5 doesn't tell old things again. On a fresh start, "Restore a backup" takes the path of a backup folder. Afterwards Settings lists what `list_missing_secrets` finds.
 - **IMPLEMENT**: restore, export and delete everything are `pc_only`, as is choosing the second backup folder (Task 9).
 - **IMPLEMENT**: export writes `exports\<stamp>\` with one JSON file per table and the files under safe names. The page shows the folder and [Open the folder].

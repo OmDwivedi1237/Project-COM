@@ -12,6 +12,10 @@ export function showMoment(at: string | Date, timeZone: string): string {
   return `${showDay(moment, timeZone)}, ${Number(hour) % 12 || 12}:${minute}${half}`;
 }
 
+/** By the clock of this device, for what is about this device and not about the school. */
+export const showLocalMoment = (at: string | Date): string =>
+  showMoment(at, Intl.DateTimeFormat().resolvedOptions().timeZone);
+
 function showDay(moment: Date, timeZone: string): string {
   const { weekday, month, day } = readParts(moment, timeZone);
   return `${weekday} ${month} ${day}`;

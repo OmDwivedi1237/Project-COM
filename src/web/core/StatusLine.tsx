@@ -8,6 +8,11 @@ export function StatusLine({ health }: { health: Loaded<Health> }) {
   return (
     <div aria-live="polite">
       {error && <ReadProblem loaded={health} />}
+      {data?.start_problem && (
+        <Problem>
+          <span>{data.start_problem}</span>
+        </Problem>
+      )}
       {data?.job_problems.map((job) => (
         <Problem key={job.name}>
           <span>{job.message}</span>

@@ -87,6 +87,7 @@ h1 { font-size: var(--text-title); line-height: 1.2; letter-spacing: -0.025em; o
 h2 { margin-bottom: 12px; font-size: var(--text-body); }
 h3 { margin: 22px 0 6px; font-size: var(--text-small); }
 p { max-width: 70ch; text-wrap: pretty; }
+p, .problem { overflow-wrap: anywhere; } /* a path without a space */
 ::selection { background: var(--ink); color: var(--on-ink); }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
@@ -191,10 +192,16 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 .rows > li > div:not(.actions) { flex: 1; min-width: 0; }
 .rows > li:has(> .actions) { flex-wrap: wrap; } /* two buttons go below the words when these get under 180px */
 .rows > li:has(> .actions) > div:not(.actions) { flex-basis: 180px; }
+.rows > li:has(> .fields) { flex-wrap: wrap; } /* what a button opens, below its row */
+.rows > li:has(> .fields) > .fields:not(.actions) { flex: 1 0 100%; padding: 6px 0 10px; }
 .rows b { display: block; font-weight: 500; overflow-wrap: anywhere; }
 .rows small { display: flex; align-items: center; gap: 5px; color: var(--ink-soft); font-size: var(--text-small); overflow-wrap: anywhere; }
 .rows small .icon { width: 14px; height: 14px; }
 .rows .actions { margin: 0; }
+.rows time { white-space: nowrap; }
+.rows > li:has(> p) { flex-wrap: wrap; } /* how it went, below its row */
+.rows > li > p { flex: 1 0 100%; }
+.rows > li > p:empty { position: absolute; } /* no gap for it, and still there for a screen reader */
 .quote { padding: 10px 12px; border-radius: var(--radius-control); background: var(--raised); font-size: var(--text-small); line-height: 1.45; }
 .quote cite { display: block; margin-top: 4px; color: var(--ink-soft); font-style: normal; }
 .course { display: flex; align-items: center; gap: 7px; margin: 0 0 6px !important; color: var(--ink) !important; font-size: var(--text-small); font-weight: 500; }

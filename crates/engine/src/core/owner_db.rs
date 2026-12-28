@@ -1,6 +1,5 @@
 //! The one way to the database, and the rule that every statement names its owner.
 use std::cell::Cell;
-use std::sync::Arc;
 
 use rules::ids::Id;
 use rusqlite::types::Value as SqlValue;
@@ -9,6 +8,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
+use super::database::run_blocking;
 use super::errors::{AppError, Result};
 use super::platform::Platform;
 use super::registry::Registry;
@@ -34,18 +34,22 @@ impl Engine {
         owner: &Id,
         work: impl FnOnce(&OwnerDb) -> Result<T> + Send + 'static,
     ) -> Result<T> {
-        let owner = owner.clone();
-        let services = Arc::clone(&self.services);
-        self.database
-            .run(move |connection| {
-                work(&OwnerDb {
-                    connection,
-                    owner: &owner,
-                    services: &services,
-                    transaction: Cell::new(TransactionState::None),
-                })
-            })
-            .await
+        let (engine, owner) = (self.clone(), owner.clone());
+        run_blocking(move || engine.with_db_here(&owner, work)).await
+    }
+
+    /// The same for code that is on a blocking thread already.
+    pub(crate) fn with_db_here<T>(
+        &self,
+        owner: &Id,
+        work: impl FnOnce(&OwnerDb) -> Result<T>,
+    ) -> Result<T> {
+        work(&OwnerDb {
+            connection: &self.database.lock(),
+            owner,
+            services: &self.services,
+            transaction: Cell::new(TransactionState::None),
+        })
     }
 }
 

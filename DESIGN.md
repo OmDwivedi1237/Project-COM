@@ -297,7 +297,7 @@ The window draws its own title bar: the name, the command box in the middle, and
 
 ### Lists and quotes
 
-`ul.rows` for every list of things: a `div` with `b` and `small`, then a dot, one button, or `.actions` with two. Two buttons go below the words when there is no room beside them. `.quote` with a `cite` shows where a fact comes from. `.course` is a dot and the course's name, above a title.
+`ul.rows` for every list of things: a `div` with `b` and `small`, then a dot, one button, or `.actions` with two. Two buttons go below the words when there is no room beside them. What a button opens is `.fields` inside the same `li`, below the row and as wide as it: words, fields, the error, then its buttons with Cancel last. The keyboard starts at its first field, or at the words if something is deleted. While its request runs, Cancel and the button that opened it are `aria-disabled`. How it went is a `p` below the row whose button was pressed. An error has an `id`, and its field names it in `aria-describedby`. `.quote` with a `cite` shows where a fact comes from. `.course` is a dot and the course's name, above a title.
 
 ### Messages, empty and loading
 

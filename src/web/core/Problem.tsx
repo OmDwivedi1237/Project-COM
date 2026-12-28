@@ -1,7 +1,7 @@
 import { type ComponentProps, useLayoutEffect, useRef } from "react";
 import { ActionButton } from "./ActionButton.tsx";
 import { Icon } from "./Icon.tsx";
-import { showMoment } from "./show-time.ts";
+import { showLocalMoment } from "./show-time.ts";
 import { type Loaded, refreshAll } from "./use-api.ts";
 
 /** One thing that is broken, in words. */
@@ -38,12 +38,10 @@ export function ReadProblem({ loaded, children, ...rest }: ReadProblemProps) {
   );
 }
 
-/** By the clock of this device, because it is about this device and not about the school. */
 function Age({ at }: { at: Date }) {
-  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   return (
     <>
-      Showing data from <time dateTime={at.toISOString()}>{showMoment(at, timeZone)}</time>.
+      Showing data from <time dateTime={at.toISOString()}>{showLocalMoment(at)}</time>.
     </>
   );
 }

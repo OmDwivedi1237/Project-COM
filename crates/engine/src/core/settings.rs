@@ -1,10 +1,14 @@
-use serde::Serialize;
+use std::path::PathBuf;
+
+use jiff::Timestamp;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::access_guard::{PhoneLogin, is_tailnet_name};
 use super::errors::{AppError, ErrorCode, Result};
 use super::owner_db::{Json, OwnerDb};
+use crate::backup::second_folder::is_on_drive;
 
 pub struct Setting<T> {
     pub key: &'static str,
@@ -36,6 +40,37 @@ pub const APPROVED_PHONE: Setting<Option<PhoneLogin>> = Setting {
             .is_none_or(|phone| is_tailnet_name(&phone.host))
     },
 };
+
+/// The last good backup in the data folder.
+pub const LAST_BACKUP_AT: Setting<Option<Timestamp>> = Setting {
+    key: "last_backup_at",
+    fallback: || None,
+    is_ok: |_| true,
+};
+/// Where the student wants the backups once more.
+pub const SECOND_BACKUP: Setting<Option<SecondBackup>> = Setting {
+    key: "second_backup",
+    fallback: || None,
+    // The value can come from a restored backup. A path into the network would send the login of Windows there.
+    is_ok: |second| {
+        second
+            .as_ref()
+            .is_none_or(|second| is_on_drive(&second.folder))
+    },
+};
+/// When a backup was put back. What was told before that isn't told again (05a).
+pub const RESTORED_AT: Setting<Option<Timestamp>> = Setting {
+    key: "restored_at",
+    fallback: || None,
+    is_ok: |_| true,
+};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SecondBackup {
+    pub folder: PathBuf,
+    /// The moment of the newest backup that is there.
+    pub last_good_at: Option<Timestamp>,
+}
 
 /// A stored value that no longer fits, for example after an update, gives the fallback.
 pub fn read_setting<T: DeserializeOwned>(db: &OwnerDb, setting: &Setting<T>) -> Result<T> {

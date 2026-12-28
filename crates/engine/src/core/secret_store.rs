@@ -1,4 +1,6 @@
 //! Secrets are in Windows' own store, one entry for each owner and name. The database knows only their names.
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use keyring_core::{Entry, Error};
 use serde::Deserialize;
@@ -85,6 +87,18 @@ pub fn list_missing_secrets(db: &OwnerDb) -> Result<Vec<MissingSecret>> {
         }
     }
     Ok(missing)
+}
+
+/// Every entry of this app, also one that no row names because the app was stopped between the store and the database.
+/// `src-tauri` lists only the entries that have the name of the app in front.
+pub fn delete_all_secrets() -> Result<()> {
+    for entry in Entry::search(&HashMap::new()).map_err(explain)? {
+        match entry.delete_credential() {
+            Ok(()) | Err(Error::NoEntry) => {}
+            Err(error) => return Err(explain(error)),
+        }
+    }
+    Ok(())
 }
 
 /// The store of Windows takes no part in a rollback.

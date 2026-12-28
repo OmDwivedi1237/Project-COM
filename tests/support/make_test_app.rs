@@ -125,6 +125,40 @@ pub async fn make_test_app_with(
     }
 }
 
+/// The program has ended, and its data is still there.
+pub struct ClosedApp {
+    clock: TestClock,
+    owners: BTreeMap<String, Id>,
+    folder: TestFolder,
+}
+
+impl ClosedApp {
+    pub fn home(&self) -> &Path {
+        self.folder.path()
+    }
+
+    /// One start, which may fail.
+    pub fn try_open(&self) -> Result<(Engine, Asked)> {
+        let (platform, asked) = make_fake_platform();
+        let parts = Parts::new(self.clock.reader(), platform, ANY_PORT);
+        Ok((Engine::open(self.home(), parts)?, asked))
+    }
+
+    /// "ana" is again the owner that the engine finds, which can be another one after a restore.
+    pub fn open(mut self) -> RunningApp {
+        let (engine, asked) = self.try_open().expect("the engine opens");
+        let owner = engine.owner_of(&Caller::Window);
+        self.owners.insert("ana".to_owned(), owner);
+        RunningApp {
+            engine,
+            clock: self.clock,
+            asked,
+            owners: self.owners,
+            folder: self.folder,
+        }
+    }
+}
+
 async fn add_owner(engine: &Engine, name: &str) -> Id {
     let id = make_id();
     let row = json!({ "label": name, "created_at": engine.now() });
@@ -135,6 +169,20 @@ async fn add_owner(engine: &Engine, name: &str) -> Id {
 }
 
 impl RunningApp {
+    pub fn close(self) -> ClosedApp {
+        let Self {
+            clock,
+            owners,
+            folder,
+            ..
+        } = self;
+        ClosedApp {
+            clock,
+            owners,
+            folder,
+        }
+    }
+
     pub fn owner(&self, name: &str) -> &Id {
         self.owners.get(name).expect("one of the owners of TestApp")
     }

@@ -46,6 +46,17 @@ fn a_start_failure_says_what_to_do() {
     let own_words = AppError::new(ErrorCode::Internal, "The data is from a newer version.");
     assert_eq!(explain(own_words), "The data is from a newer version.");
 
+    let mut own_words = AppError::from(Error::from(ErrorKind::PermissionDenied));
+    own_words.message = "Another program uses it.".to_owned();
+    assert_eq!(explain(own_words), "Another program uses it.");
+
+    let damaged = rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_NOTADB);
+    let damaged = explain(rusqlite::Error::SqliteFailure(damaged, None).into());
+    assert!(
+        damaged.contains("D:\\Made up\\data, start the app again"),
+        "{damaged}"
+    );
+
     let unknown = explain(AppError::internal("a made-up cause"));
     assert!(!unknown.contains("a made-up cause"), "{unknown}");
     assert!(unknown.contains("Start it again"), "{unknown}");

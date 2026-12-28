@@ -39,12 +39,12 @@ async fn main() -> std::result::Result<(), Box<dyn Error>> {
         return Err("set STUDY_HOME to an empty temporary folder".into());
     }
     let home = read_config(true)?.home;
-    start_log(&home)?;
-
     use_mock_secrets();
     let clock = TestClock::new(FIRST_MOMENT.parse()?);
     let platform = make_fake_platform().0;
     let engine = Engine::open(&home, Parts::new(clock.reader(), platform, ANY_PORT))?;
+    // After the data, because that may first have to delete the old logs.
+    start_log(&home)?;
     run_due_jobs(&engine).await?;
 
     let app = TestApp {

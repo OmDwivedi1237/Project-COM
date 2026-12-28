@@ -1,5 +1,5 @@
 use std::path::Path;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use jiff::Timestamp;
 use rules::ids::Id;
@@ -16,13 +16,20 @@ pub const MIGRATIONS: [&str; 1] = [include_str!("../../migrations/0001-core.sql"
 pub struct Database(Arc<Mutex<Connection>>);
 
 impl Database {
-    pub fn open(file: &Path, migrations: &[&str]) -> Result<Self> {
+    /// `copy` is called before a migration changes data that is already there. If it fails, nothing is changed.
+    pub fn open(
+        file: &Path,
+        migrations: &[&str],
+        copy: impl FnOnce(&Connection) -> Result<()>,
+    ) -> Result<Self> {
         let mut connection = Connection::open(file)?;
         let version = read_version(&connection, migrations.len())?;
         connection.execute_batch(
             "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;",
         )?;
-        // 01a Task 9 copies the database here if there is data and a new file to run.
+        if version > 0 && version < migrations.len() {
+            copy(&connection)?;
+        }
         run_migrations(&mut connection, version, migrations)?;
         Ok(Self(Arc::new(Mutex::new(connection))))
     }
@@ -32,16 +39,14 @@ impl Database {
         &self,
         work: impl FnOnce(&Connection) -> Result<T> + Send + 'static,
     ) -> Result<T> {
-        let connection = Arc::clone(&self.0);
-        let task = tokio::task::spawn_blocking(move || {
-            // A panic poisons the lock, but its transaction was rolled back on the way out.
-            work(&connection.lock().unwrap_or_else(PoisonError::into_inner))
-        });
-        match task.await {
-            Ok(result) => result,
-            Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
-            Err(error) => Err(AppError::internal(error)),
-        }
+        let database = self.clone();
+        run_blocking(move || work(&database.lock())).await
+    }
+
+    /// Only on a blocking thread.
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Connection> {
+        // A panic poisons the lock, but its transaction was rolled back on the way out.
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// For the ticker, the only one that looks at all owners.
@@ -56,7 +61,7 @@ impl Database {
 
     /// The first owner. Made at the first start.
     pub fn find_or_make_owner(&self, now: Timestamp) -> Result<Id> {
-        let connection = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let connection = self.lock();
         connection.execute(
             "INSERT INTO owner (id, label, created_at)
              SELECT ?1, 'Me', ?2 WHERE NOT EXISTS (SELECT 1 FROM owner)",
@@ -67,6 +72,17 @@ impl Database {
                 row.get(0)
             })?;
         Ok(Id::new(id))
+    }
+}
+
+/// On a thread for things that take a moment. A panic in it goes on in the caller.
+pub(crate) async fn run_blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    match tokio::task::spawn_blocking(work).await {
+        Ok(result) => result,
+        Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
+        Err(error) => Err(AppError::internal(error)),
     }
 }
 

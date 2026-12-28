@@ -10,6 +10,39 @@ const PROGRAM = resolve("target/debug/test-app.exe");
 /** Starts the engine with fakes and a clock that stands still, with its data in a temporary folder. */
 export async function startTestApp(caller: "window" | "phone") {
   const home = mkdtempSync(join(tmpdir(), "study-app-e2e-"));
+  let program = await startProgram(caller, home);
+
+  return {
+    home,
+    get address() {
+      return program.address;
+    },
+
+    /** What the fake platform only notes: the program ends and starts again, at another address. */
+    async restart() {
+      await program.stop();
+      program = await startProgram(caller, home);
+    },
+
+    /** Moves the clock, and lets the jobs look at it. */
+    async moveClock(now: string) {
+      const answer = await post(`${program.address}/test/clock`, now);
+      if (!answer.ok) throw new Error(`the clock didn't move: ${await answer.text()}`);
+    },
+
+    /** Somebody opens the app's address on a phone. Gives back the status that the guard answers with. */
+    async knock(login: string, host: string) {
+      return (await post(`${program.address}/test/visit`, { login, host })).status;
+    },
+
+    async stop() {
+      await program.stop();
+      rmSync(home, { recursive: true, force: true });
+    },
+  };
+}
+
+async function startProgram(caller: "window" | "phone", home: string) {
   const env = { ...process.env, STUDY_HOME: home };
   const program = spawn(PROGRAM, ["--as", caller], { env, stdio: ["ignore", "pipe", "inherit"] });
   const ended = once(program, "exit");
@@ -17,25 +50,11 @@ export async function startTestApp(caller: "window" | "phone") {
     once(createInterface(program.stdout), "line"),
     ended.then(([code]) => Promise.reject(new Error(`test-app ended with ${code}`))),
   ]);
-
   return {
     address: String(address),
-
-    /** Moves the clock, and lets the jobs look at it. */
-    async moveClock(now: string) {
-      const answer = await post(`${address}/test/clock`, now);
-      if (!answer.ok) throw new Error(`the clock didn't move: ${await answer.text()}`);
-    },
-
-    /** Somebody opens the app's address on a phone. Gives back the status that the guard answers with. */
-    async knock(login: string, host: string) {
-      return (await post(`${address}/test/visit`, { login, host })).status;
-    },
-
     async stop() {
       program.kill();
       await ended;
-      rmSync(home, { recursive: true, force: true });
     },
   };
 }

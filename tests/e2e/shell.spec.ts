@@ -3,7 +3,14 @@ import type { Health } from "../../src/web/api-types/Health.ts";
 import type { Settings } from "../../src/web/api-types/Settings.ts";
 import { startTestApp, type TestApp } from "./start-test-app.ts";
 
-const HEALTHY: Health = { version: "0.1.0", last_job_at: null, job_problems: [], phone_problem: null };
+const HEALTHY: Health = {
+  version: "0.1.0",
+  last_job_at: null,
+  job_problems: [],
+  phone_problem: null,
+  start_problem: null,
+  backups: [],
+};
 let app: TestApp;
 
 test.afterEach(() => app.stop());
@@ -38,7 +45,8 @@ for (const caller of ["window", "phone"] as const) {
 
       const isWindow = caller === "window";
       await expect(page.getByRole("heading", { name: "Phone", exact: true })).toHaveCount(isWindow ? 1 : 0);
-      await expect(page.getByRole("button")).toHaveCount(isWindow ? 1 : 0);
+      await expect(page.getByRole("heading", { name: "Backups", exact: true })).toHaveCount(isWindow ? 1 : 0);
+      await expect(page.getByRole("button")).toHaveCount(isWindow ? 7 : 0);
       await expect(page.locator(".titlebar")).toHaveCount(isWindow ? 1 : 0);
       await expect(page.locator(".window-buttons")).toHaveCount(0); // a browser has its own
       await expect(page.locator("main")).toBeInViewport({ ratio: 0.9 });
@@ -66,14 +74,16 @@ test("the status line tells each problem in words, the most serious first", asyn
   app = await startTestApp("window");
   const job_problems = [{ name: "backup", message: "The backup didn't work. The made-up folder is full." }];
   let health: Health = { ...HEALTHY, job_problems, phone_problem: "Made up: port 1 is not free." };
+  health.start_problem = "Made up: the backup couldn't be opened.";
   let isAnswering = true;
   await page.route("**/api/health", (route) => (isAnswering ? route.fulfill({ json: health }) : route.abort()));
   await page.goto(app.address);
 
   const problems = problemsOf(page);
-  await expect(problems).toHaveCount(2);
-  await expect(problems.nth(0)).toHaveText("The backup didn't work. The made-up folder is full.");
-  await expect(problems.nth(1)).toContainText("Made up: port 1 is not free.");
+  await expect(problems).toHaveCount(3);
+  await expect(problems.nth(0)).toHaveText("Made up: the backup couldn't be opened.");
+  await expect(problems.nth(1)).toHaveText("The backup didn't work. The made-up folder is full.");
+  await expect(problems.nth(2)).toContainText("Made up: port 1 is not free.");
 
   isAnswering = false;
   await page.clock.install({ time: "2026-10-06T12:00:00Z" });
@@ -84,12 +94,12 @@ test("the status line tells each problem in words, the most serious first", asyn
 
   isAnswering = true;
   await problems.getByRole("button", { name: "Try again" }).click();
-  await expect(problems).toHaveCount(2);
+  await expect(problems).toHaveCount(3);
 
   // What was read stays on the screen, with its age.
   isAnswering = false;
   await page.clock.runFor(61_000);
-  await expect(problems).toHaveCount(3);
+  await expect(problems).toHaveCount(4);
   await expect(problems.first()).toContainText("isn't answering");
   await expect(problems.first().locator("time")).toHaveAttribute("datetime", /^2026-10-06T12:0/);
   await expect(page.getByText("Version 0.1.0")).toBeVisible();
@@ -202,7 +212,7 @@ test("an outside link in the window is opened by the app, and a failure is told"
 test("an outside link on the phone is a plain link", async ({ page }) => {
   app = await startTestApp("phone");
   // No screen of the phone has one yet, so it is shown the part of the window.
-  const settings: Settings = { phone: { is_on: true, approved: null, waiting: [] } };
+  const settings: Settings = { phone: { is_on: true, approved: null, waiting: [] }, backup: null };
   await page.route("**/api/settings", (route) => route.fulfill({ json: settings }));
   await page.goto(app.address);
   const link = page.getByRole("link", { name: /Tailscale/ });

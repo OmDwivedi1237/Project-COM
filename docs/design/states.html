@@ -121,6 +121,24 @@
     <li><div><b>Summary of lecture 7</b><small><span class="tag">AI-generated</span> <span class="tag">Maybe</span> Check it against the slides</small></div><button class="button">Open</button></li>
   </ul>
 </section>
+<section aria-labelledby="delete-title">
+  <h2 id="delete-title">Settings: what a button opens, below its row</h2>
+  <ul class="rows">
+    <li><div><b>Delete everything</b><small>Empties the app on this PC</small></div><button class="button" aria-expanded="true">Delete...</button>
+      <div class="fields">
+        <p id="delete-help" tabindex="-1">This deletes your courses, plans, files, settings, exports and logs, and the passwords and tokens in Windows. The app then restarts and is empty. Only a backup can bring it back. The last one is from <time>Tue Oct 6, 7:00 am</time>. The app keeps the newest 14, so the old ones go away as new ones come.</p>
+        <label class="check-line"><input class="check" type="checkbox"><span>Also delete the backups on this PC and in the second folder</span></label>
+        <div class="field"><label for="delete-word">Type DELETE to confirm</label><input class="input" id="delete-word" value="delete" aria-invalid="true" aria-describedby="delete-help delete-error"></div>
+        <p class="field-error" id="delete-error"><svg class="icon" aria-hidden="true"><use href="#alert"/></svg>Nothing was deleted. Type the word DELETE in capital letters.</p>
+        <div class="actions"><button class="button">Delete everything</button><button class="button">Cancel</button></div>
+      </div></li>
+    <li><div><b>Export everything</b><small>A copy that other programs can read, with your files. It holds your scores.</small></div><div class="actions"><button class="button">Export</button><button class="button">Open the folder</button></div><p role="status">The export is in D:\Study\exports\2026-10-06T12-00-00Z.</p></li>
+    <li><div><b>Restore a backup</b><small>Goes back to an earlier day</small></div><button class="button" aria-expanded="true" aria-disabled="true">Choose a backup</button>
+      <div class="fields">
+        <div class="actions"><button class="button" aria-disabled="true">Restoring...</button><button class="button" aria-disabled="true">Cancel</button></div>
+      </div></li>
+  </ul>
+</section>
 <section aria-labelledby="empty-title">
   <h2 id="empty-title">Nothing here, and loading</h2>
   <p>Nothing is waiting for you.</p>

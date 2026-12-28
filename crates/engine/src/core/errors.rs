@@ -57,6 +57,35 @@ impl AppError {
         }
     }
 
+    pub fn has_own_words(&self) -> bool {
+        self.message != GENERAL_WORDS
+    }
+
+    fn file_problem(&self) -> Option<ErrorKind> {
+        let source = self.source.as_ref()?;
+        Some(source.downcast_ref::<std::io::Error>()?.kind())
+    }
+
+    fn database_problem(&self) -> Option<rusqlite::ErrorCode> {
+        let source = self.source.as_ref()?;
+        source
+            .downcast_ref::<rusqlite::Error>()?
+            .sqlite_error_code()
+    }
+
+    pub fn is_disk_full(&self) -> bool {
+        self.file_problem() == Some(ErrorKind::StorageFull)
+            || self.database_problem() == Some(rusqlite::ErrorCode::DiskFull)
+    }
+
+    pub fn is_database_damaged(&self) -> bool {
+        use rusqlite::ErrorCode::{DatabaseCorrupt, NotADatabase};
+        matches!(
+            self.database_problem(),
+            Some(DatabaseCorrupt | NotADatabase)
+        )
+    }
+
     /// Everything for the log except the code: the context, then each cause down to the first one.
     pub fn describe_cause(&self) -> String {
         let context = self.context.iter();
@@ -120,21 +149,20 @@ impl IntoResponse for AppError {
 
 /// The reason in the message box when the app can't start. The words of the error win if it has some of its own.
 pub fn explain_start_failure(error: &AppError, home: &Path) -> String {
-    let Some(source) = &error.source else {
+    if error.has_own_words() {
         return error.message.clone();
-    };
-    let file_problem = source.downcast_ref::<std::io::Error>().map(|e| e.kind());
-    let database_problem = source
-        .downcast_ref::<rusqlite::Error>()
-        .and_then(|error| error.sqlite_error_code());
-
-    if file_problem == Some(ErrorKind::StorageFull)
-        || database_problem == Some(rusqlite::ErrorCode::DiskFull)
-    {
+    }
+    if error.is_disk_full() {
         return "The disk is full. Free some space, then start the app again.".to_owned();
     }
+    if error.is_database_damaged() {
+        return format!(
+            "The app's database is damaged. Rename the folder {}, start the app again, then restore a backup in Settings.",
+            home.join("data").display()
+        );
+    }
     let is_unusable = matches!(
-        database_problem,
+        error.database_problem(),
         Some(
             rusqlite::ErrorCode::CannotOpen
                 | rusqlite::ErrorCode::ReadOnly
@@ -142,7 +170,7 @@ pub fn explain_start_failure(error: &AppError, home: &Path) -> String {
                 | rusqlite::ErrorCode::SystemIoFailure
         )
     );
-    if file_problem.is_some() || is_unusable {
+    if error.file_problem().is_some() || is_unusable {
         return format!(
             "The app can't use its data folder. Check that {} is a folder that you may write to, then start the app again.",
             home.display()

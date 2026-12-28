@@ -85,6 +85,13 @@ export async function startAppIn(home: string, moreEnv: NodeJS.ProcessEnv, ...ar
     resizeWindow: (width: number, height: number) =>
       askWindows(first, "-Width", String(width), "-Height", String(height)),
 
+    /** After the app restarted itself: another process, which only the program itself can still end. */
+    async quitRestarted() {
+      await browser?.close();
+      await expect.poll(() => isRunning(first), { timeout: 20_000 }).toBe(false);
+      await this.startAgain("--test-tray=quit");
+    },
+
     async stop() {
       await browser?.close(); // only the connection
       if (isRunning(first)) {

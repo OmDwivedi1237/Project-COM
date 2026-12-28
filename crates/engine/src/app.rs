@@ -7,11 +7,15 @@ use axum::extract::Request;
 use axum::response::Response;
 use jiff::Timestamp;
 use rules::ids::Id;
+use tokio::sync::Mutex;
 use tower::ServiceExt;
 
+use crate::backup::delete_all::finish_deletion;
+use crate::backup::job::BackupJob;
+use crate::backup::pending::{StartNews, open_data};
 use crate::core::caller::Caller;
 use crate::core::config::Config;
-use crate::core::database::{Database, MIGRATIONS};
+use crate::core::database::Database;
 use crate::core::errors::{Result, explain_start_failure};
 use crate::core::http::build_router;
 use crate::core::jobs::{Job, Jobs};
@@ -57,7 +61,7 @@ pub fn build_registry() -> Registry {
 
 /// The routes of every area.
 fn build_routes() -> Router<Engine> {
-    let routes = routes::routes();
+    let routes = routes::routes().merge(crate::backup::routes::routes());
     #[cfg(feature = "test-routes")]
     let routes = routes.merge(crate::core::test_routes::routes());
     routes
@@ -66,6 +70,7 @@ fn build_routes() -> Router<Engine> {
 /// Every job of every area.
 fn build_jobs() -> Vec<Arc<dyn Job>> {
     vec![
+        Arc::new(BackupJob),
         #[cfg(feature = "test-routes")]
         Arc::new(crate::core::test_routes::TestBeat),
     ]
@@ -79,6 +84,9 @@ pub struct Engine {
     pub(crate) phone: Arc<PhoneAccess>,
     /// The data folder.
     pub(crate) home: Arc<Path>,
+    /// Held by a backup, a restore, an export and "delete everything". `true`: the app is about to restart.
+    pub(crate) data_work: Arc<Mutex<bool>>,
+    pub(crate) start_news: Arc<StartNews>,
     owner: Id,
     clock: Arc<Clock>,
 }
@@ -88,8 +96,11 @@ impl Engine {
     pub fn start(config: Result<Config>, platform: Platform) -> std::result::Result<Self, String> {
         // A folder that was refused gets no file either.
         let Config { home, port } = config.map_err(|error| error.message)?;
-        start_log(&home)
-            .and_then(|()| Self::open(&home, Parts::new(Timestamp::now, platform, port)))
+        finish_deletion(&home)
+            .and_then(|news| {
+                start_log(&home)?;
+                Self::open_data(&home, Parts::new(Timestamp::now, platform, port), news)
+            })
             .map_err(|error| {
                 let reason = explain_start_failure(&error, &home);
                 match save_start_error(&home, &error) {
@@ -99,13 +110,16 @@ impl Engine {
             })
     }
 
-    /// Opens the database in the data folder, and makes both if they aren't there.
+    /// Finishes what the last run asked for, then opens the database in the data folder. Makes both if they aren't there.
     pub fn open(home: &Path, parts: Parts) -> Result<Self> {
-        let data = home.join("data");
-        std::fs::create_dir_all(&data)?;
-        let database = Database::open(&data.join("app.db"), &MIGRATIONS)?;
+        let news = finish_deletion(home)?;
+        Self::open_data(home, parts, news)
+    }
+
+    fn open_data(home: &Path, parts: Parts, mut news: StartNews) -> Result<Self> {
+        let (database, owner) = open_data(home, read_clock(&parts.clock), &mut news)?;
         Ok(Self {
-            owner: database.find_or_make_owner((parts.clock)())?,
+            owner,
             database,
             services: Arc::new(Services {
                 registry: parts.registry,
@@ -114,15 +128,20 @@ impl Engine {
             jobs: Arc::new(Jobs::new(parts.jobs)),
             phone: Arc::new(PhoneAccess::new(parts.phone_port)),
             home: home.into(),
+            data_work: Arc::default(),
+            start_news: Arc::new(news),
             clock: Arc::new(parts.clock),
         })
     }
 
     /// The only clock of the engine. Tests move it.
-    /// Whole seconds, because moments are compared as text in the database, where `:00.5Z` comes before `:00Z`.
     pub fn now(&self) -> Timestamp {
-        let now = (self.clock)();
-        Timestamp::from_second(now.as_second()).unwrap_or(now)
+        read_clock(&self.clock)
+    }
+
+    /// After a restore, or after everything was deleted. Then the window opens in any case.
+    pub fn has_restarted_itself(&self) -> bool {
+        self.start_news.is_after_restart
     }
 
     /// Whose data a request is about. One owner on each PC, so it is the same for the window and the phone.
@@ -148,6 +167,12 @@ impl Engine {
     pub fn phone_address(&self) -> Option<SocketAddr> {
         self.phone.address()
     }
+}
+
+/// Whole seconds, because moments are compared as text in the database, where `:00.5Z` comes before `:00Z`.
+fn read_clock(clock: &Clock) -> Timestamp {
+    let now = clock();
+    Timestamp::from_second(now.as_second()).unwrap_or(now)
 }
 
 /// Calls a route directly, without a port.

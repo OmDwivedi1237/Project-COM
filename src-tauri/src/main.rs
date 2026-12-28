@@ -51,12 +51,13 @@ fn start(app: &App) -> Result<(), String> {
     app.manage(engine.router(Caller::Window));
     app.manage(api::SeenIds::default());
     app.manage(engine.clone());
+    let has_restarted_itself = engine.has_restarted_itself();
     let phone = engine.clone();
     tauri::async_runtime::spawn(async move { phone.start_phone_access().await });
     tauri::async_runtime::spawn(engine.run_jobs());
     tray::add_tray(app.handle())
         .map_err(|error| format!("Windows didn't show its icon in the tray: {error}"))?;
-    if !std::env::args().any(|arg| arg == HIDDEN) {
+    if has_restarted_itself || !std::env::args().any(|arg| arg == HIDDEN) {
         window::open_window(app.handle());
     }
     Ok(())

@@ -57,8 +57,8 @@ const readJson = <T>(answer: Response): Promise<T> =>
   });
 
 /** Changes something, without a limit in time: nobody could say then whether it happened. */
-export async function changeApi(path: string, body: object): Promise<void> {
-  await ask(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export async function changeApi(path: string, body: object): Promise<Response> {
+  return ask(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
 
 async function ask(path: string, init?: RequestInit): Promise<Response> {

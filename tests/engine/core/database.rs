@@ -3,7 +3,7 @@ use std::path::Path;
 use engine::app::{Engine, Parts};
 use engine::core::caller::Caller;
 use engine::core::database::{Database, MIGRATIONS};
-use engine::core::errors::{AppError, Result, explain_start_failure};
+use engine::core::errors::{AppError, ErrorCode, Result, explain_start_failure};
 use jiff::Timestamp;
 use rusqlite::Connection;
 use serde_json::json;
@@ -17,6 +17,10 @@ fn open_engine(home: &Path) -> Result<Engine> {
         home,
         Parts::new(Timestamp::now, make_fake_platform().0, ANY_PORT),
     )
+}
+
+fn no_copy(_: &Connection) -> Result<()> {
+    Ok(())
 }
 
 fn read_version(file: &Path) -> u32 {
@@ -48,7 +52,7 @@ async fn data_and_owner_are_still_there_after_the_app_was_closed_and_opened() {
 fn a_migration_that_fails_changes_nothing() {
     let folder = TestFolder::new();
     let file = folder.path().join("app.db");
-    let owner = Database::open(&file, &MIGRATIONS)
+    let owner = Database::open(&file, &MIGRATIONS, no_copy)
         .and_then(|database| database.find_or_make_owner(Timestamp::now()))
         .unwrap();
     let version = read_version(&file);
@@ -57,7 +61,7 @@ fn a_migration_that_fails_changes_nothing() {
     let broken =
         format!("{NEXT} UPDATE owner SET label = 'changed'; INSERT INTO nowhere VALUES (1);");
     let with_broken = [&MIGRATIONS[..], &[&broken]].concat();
-    assert!(Database::open(&file, &with_broken).is_err());
+    assert!(Database::open(&file, &with_broken, no_copy).is_err());
 
     assert_eq!(read_version(&file), version);
     let raw = Connection::open(&file).unwrap();
@@ -67,10 +71,39 @@ fn a_migration_that_fails_changes_nothing() {
         .unwrap();
     assert_eq!(label, "Me");
 
-    let repaired = Database::open(&file, &[&MIGRATIONS[..], &[NEXT]].concat()).unwrap();
+    let repaired = Database::open(&file, &[&MIGRATIONS[..], &[NEXT]].concat(), no_copy).unwrap();
     assert_eq!(read_version(&file), version + 1);
     let still = repaired.find_or_make_owner(Timestamp::now()).unwrap();
     assert_eq!(still, owner);
+}
+
+#[test]
+fn data_is_copied_before_a_migration_and_stays_as_it_is_if_that_fails() {
+    let folder = TestFolder::new();
+    let file = folder.path().join("app.db");
+    let never = |_: &Connection| -> Result<()> { panic!("there is nothing to copy") };
+    drop(Database::open(&file, &MIGRATIONS, never).unwrap());
+    drop(Database::open(&file, &MIGRATIONS, never).unwrap());
+    let version = read_version(&file);
+
+    let newer = [&MIGRATIONS[..], &[NEXT]].concat();
+    let refuse = |_: &Connection| Err(AppError::new(ErrorCode::Internal, "Made up: it is full."));
+    let error = Database::open(&file, &newer, refuse).err().unwrap();
+    assert_eq!(error.message, "Made up: it is full.");
+    assert_eq!(read_version(&file), version);
+
+    let copy = |connection: &Connection| {
+        assert!(!connection.table_exists(None, "extra")?);
+        Ok(())
+    };
+    let mut was_copied = false;
+    let copy = |connection: &Connection| {
+        was_copied = true;
+        copy(connection)
+    };
+    drop(Database::open(&file, &newer, copy).unwrap());
+    assert!(was_copied);
+    assert_eq!(read_version(&file), version + 1);
 }
 
 #[test]
@@ -78,10 +111,10 @@ fn data_from_a_newer_app_is_refused_with_words_and_left_alone() {
     let folder = TestFolder::new();
     let file = folder.path().join("app.db");
     let newer = [&MIGRATIONS[..], &[NEXT]].concat();
-    drop(Database::open(&file, &newer).unwrap());
+    drop(Database::open(&file, &newer, no_copy).unwrap());
     let before = std::fs::read(&file).unwrap();
 
-    let refuse = || -> AppError { Database::open(&file, &MIGRATIONS).err().unwrap() };
+    let refuse = || -> AppError { Database::open(&file, &MIGRATIONS, no_copy).err().unwrap() };
     let words = explain_start_failure(&refuse(), folder.path());
     assert!(words.contains("newer version"), "{words}");
     assert_eq!(std::fs::read(&file).unwrap(), before);
