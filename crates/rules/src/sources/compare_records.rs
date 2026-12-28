@@ -1,10 +1,20 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Error, Value};
 
 use super::records::RecordInput;
 use crate::ids::Id;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChangeKind {
+    Added,
+    Changed,
+    Removed,
+    Returned,
+}
 
 /// One that is stored already.
 #[derive(Debug, Clone, PartialEq)]

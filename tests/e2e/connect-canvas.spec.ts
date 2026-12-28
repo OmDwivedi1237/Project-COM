@@ -174,7 +174,8 @@ test("the token is replaced in Settings, and one of another person is refused", 
   await connect(page);
   await page.getByRole("link", { name: "Settings" }).click();
   const canvas = page.getByRole("region", { name: "Canvas" });
-  await expect(canvas).toContainText("Connected to 127.0.0.1, last read Tue Oct 6, 7:00 am");
+  await expect(canvas).toContainText("Connected to 127.0.0.1");
+  await expect(canvas).toContainText("Synced just now");
   await press(page, "Replace token");
   await expect(token(page)).toBeFocused();
   await expect(address(page)).toHaveCount(0);
@@ -196,7 +197,7 @@ test("the token is replaced in Settings, and one of another person is refused", 
 test("a token that doesn't work any more isn't said to work", async ({ page }) => {
   await open(page);
   await connect(page);
-  for (const change of [{ problem: "Canvas refuses the token. Replace it." }, { expires_on: "2026-10-05" }]) {
+  for (const change of [{ state: "expired" }, { state: "offline" }, { expires_on: "2026-10-05" }]) {
     await page.unrouteAll();
     await changeConnection(page, change);
     await page.goto(`${app.address}/settings`);
@@ -210,8 +211,8 @@ test("without a token for the saved address the student types the address", asyn
   await open(page);
   await connect(page);
   const saved = { origin: "https://evil.example", host: "evil.example", token_page: "https://evil.example/login" };
-  const problem = "Made up: the address is another one.";
-  await changeConnection(page, { address: saved, needs_address: true, expires_on: null, problem });
+  const bad = { state: "expired", words: "Made up: the address is another one.", is_problem: true };
+  await changeConnection(page, { address: saved, needs_address: true, expires_on: null, ...bad });
   await page.goto(`${app.address}/settings`);
   const canvas = page.getByRole("region", { name: "Canvas" });
   await press(page, "Replace token");
@@ -237,11 +238,12 @@ test("without a token for the saved address the student types the address", asyn
 test("a saved address that is none leaves only the words that say so", async ({ page }) => {
   await open(page);
   await connect(page);
-  const problem = "Made up: it can't be used.";
-  await changeConnection(page, { address: null, needs_address: true, expires_on: null, problem });
+  const words = "Made up: it can't be used.";
+  const bad = { state: "expired", words, is_problem: true };
+  await changeConnection(page, { address: null, needs_address: true, expires_on: null, ...bad });
   await page.goto(`${app.address}/settings`);
   const canvas = page.getByRole("region", { name: "Canvas" });
-  await expect(canvas).toContainText(problem);
+  await expect(page.locator("main .problem")).toContainText(words);
   await expect(canvas.getByRole("button")).toHaveCount(0);
 });
 
@@ -298,17 +300,21 @@ test("on the phone Settings says where the token is replaced", async ({ page }) 
   const connection = {
     address: { origin: "https://school.example", host: "school.example", token_page: "https://school.example/x" },
     expires_on: "2026-11-05",
-    last_ok_at: null,
     needs_address: false,
-    problem: "Canvas refuses the token. Replace it.",
+    state: "expired",
+    words: "Canvas login expired. Nothing was read yet.",
+    age: "Nothing was read yet",
+    is_problem: true,
+    needs_token: true,
+    is_syncing: false,
   };
   const info = { connection, first_expiry: "2026-10-07", usual_expiry: "2026-11-05" };
   await page.route("**/api/canvas", (route) => route.fulfill({ json: info }));
   await page.goto(`${app.address}/settings`);
   const canvas = page.getByRole("region", { name: "Canvas" });
-  await expect(canvas).toContainText("Canvas refuses the token.");
+  await expect(canvas).toContainText("Nothing was read yet");
   await expect(canvas).toContainText("Replace it in the app on your PC");
-  await expect(canvas.getByRole("button")).toHaveCount(0);
+  await expect(canvas.getByRole("button")).toHaveText(["Sync now"]);
 });
 
 test("nothing is wider than the page, at any width", async ({ page }) => {

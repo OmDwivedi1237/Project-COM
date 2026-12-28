@@ -5,9 +5,10 @@ use std::fmt;
 
 use jiff::Timestamp;
 use rules::ids::Id;
+pub use rules::sources::compare_records::ChangeKind;
 use rules::sources::compare_records::{KnownRecord, compare_records, list_fields};
 use rules::sources::records::{Payload, RecordInput, RecordKind};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -42,15 +43,6 @@ pub struct RecordChange {
     pub field: Option<String>,
     pub old_value: Option<Value>,
     pub new_value: Option<Value>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ChangeKind {
-    Added,
-    Changed,
-    Removed,
-    Returned,
 }
 
 /// Without the two values, which can be a text or a score.

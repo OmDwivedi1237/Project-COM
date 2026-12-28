@@ -8,8 +8,8 @@ use ts_rs::TS;
 
 use super::address::CanvasAddress;
 use super::canvas_source::CourseState;
-use super::connect::CanvasInfo;
 use super::courses::{Course, CourseChoice, CoursesRead, choose_courses, list_courses};
+use super::status::CanvasInfo;
 use crate::app::Engine;
 use crate::core::caller::Caller;
 use crate::core::errors::Result;
@@ -24,6 +24,7 @@ pub fn routes() -> Router<Engine> {
         .route_layer(pc_only());
     Router::new()
         .route("/api/canvas", get(read_info))
+        .route("/api/canvas/sync", post(sync_now))
         .route("/api/courses", get(show_courses).post(save_choice))
         .route("/api/courses/read", post(read_courses))
         .merge(for_the_window)
@@ -32,6 +33,10 @@ pub fn routes() -> Router<Engine> {
 async fn read_info(State(engine): State<Engine>, caller: Caller) -> Result<Json<CanvasInfo>> {
     let owner = engine.owner_of(&caller);
     engine.read_canvas_info(&owner).await.map(Json)
+}
+
+async fn sync_now(State(engine): State<Engine>, caller: Caller) -> Result<()> {
+    engine.sync_now(&engine.owner_of(&caller)).await
 }
 
 #[derive(Deserialize, TS)]

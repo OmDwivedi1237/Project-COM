@@ -14,6 +14,7 @@ use crate::backup::delete_all::finish_deletion;
 use crate::backup::job::BackupJob;
 use crate::backup::pending::{StartNews, open_data};
 use crate::canvas::connect::OpenSources;
+use crate::canvas::sync::{SyncJob, Syncs};
 use crate::core::caller::Caller;
 use crate::core::config::Config;
 use crate::core::database::Database;
@@ -82,6 +83,7 @@ fn build_routes() -> Router<Engine> {
 fn build_jobs() -> Vec<Arc<dyn Job>> {
     vec![
         Arc::new(BackupJob),
+        Arc::new(SyncJob),
         #[cfg(feature = "test-routes")]
         Arc::new(crate::core::test_routes::TestBeat),
     ]
@@ -99,6 +101,7 @@ pub struct Engine {
     pub(crate) data_work: Arc<Mutex<bool>>,
     pub(crate) start_news: Arc<StartNews>,
     pub(crate) canvas: Arc<OpenSources>,
+    pub(crate) syncs: Arc<Syncs>,
     pub(crate) is_installed: bool,
     network: Network,
     owner: Id,
@@ -154,6 +157,7 @@ impl Engine {
             data_work: Arc::default(),
             start_news: Arc::new(news),
             canvas: Arc::default(),
+            syncs: Arc::default(),
             is_installed: parts.is_installed,
             network: parts.network,
             clock: Arc::new(parts.clock),

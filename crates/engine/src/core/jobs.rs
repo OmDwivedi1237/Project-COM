@@ -35,7 +35,7 @@ pub trait Job: Send + Sync {
 
     /// The message of an error is shown as it is: whole sentences that say what broke and one way to fix it.
     /// Uses `with_db` for each step, and never keeps it across a wait.
-    async fn run(&self, engine: &Engine, owner: &Id, now: Timestamp) -> Result<()>;
+    async fn run(&self, engine: &Engine, owner: &Id, at: JobMoment) -> Result<()>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -77,6 +77,10 @@ impl Jobs {
         let job = self.list.iter().find(|job| job.name() == problem.name);
         let title = job.map_or("A task of the app", |job| job.title());
         format!("{title} has a problem. Look at Settings on your PC.")
+    }
+
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.list.iter().any(|job| job.name() == name)
     }
 
     fn memory(&self) -> MutexGuard<'_, Memory> {
@@ -128,14 +132,24 @@ impl Engine {
         Ok(tasks)
     }
 
-    /// Whatever the job does, it ends here: a failure and a panic are stored, and nothing else stops.
     async fn watch_job(self, job: Arc<dyn Job>, owner: Id, moment: JobMoment) {
+        let (name, title) = (job.name(), job.title());
+        let run = self.clone().run_if_due(job, owner.clone(), moment);
+        self.watch(name, title, &owner, run).await;
+        self.jobs.memory().running.remove(&(owner, name));
+    }
+
+    /// Whatever the job does, it ends here: a failure and a panic are stored, and nothing else stops.
+    pub(crate) async fn watch(
+        &self,
+        name: &'static str,
+        title: &str,
+        owner: &Id,
+        run: impl Future<Output = Result<()>> + Send + 'static,
+    ) {
         let _running = self.jobs.running.read().await;
-        let name = job.name();
-        let title = job.title();
         // A task of its own, because that is what catches a panic.
-        let run = tokio::spawn(self.clone().run_if_due(job, owner.clone(), moment));
-        let result = match run.await {
+        let result = match tokio::spawn(run).await {
             Ok(result) => result,
             Err(_) => Err(AppError::internal("the job panicked")),
         };
@@ -149,42 +163,49 @@ impl Engine {
             } else {
                 error.message
             };
-            let stored = self.with_db(&owner, move |db| save_problem(db, name, &words));
+            let stored = self.with_db(owner, move |db| save_problem(db, name, &words));
             if let Err(error) = stored.await {
                 log_failure(name, &error);
             }
         }
-        self.jobs.memory().running.remove(&(owner, name));
     }
 
     async fn run_if_due(self, job: Arc<dyn Job>, owner: Id, moment: JobMoment) -> Result<()> {
         let name = job.name();
         let asked = Arc::clone(&job);
-        let is_due = self
+        let at = self
             .with_db(&owner, move |db| {
                 let sql = "SELECT last_started_at, last_finished_at FROM job_run
                     WHERE owner_id = :owner_id AND name = :name";
                 let (last_started_at, last_finished_at) =
                     db.get(sql, json!({ "name": name }))?.unwrap_or_default();
-                asked.is_due(
-                    db,
-                    JobMoment {
-                        last_started_at,
-                        last_finished_at,
-                        ..moment
-                    },
-                )
+                let at = JobMoment {
+                    last_started_at,
+                    last_finished_at,
+                    ..moment
+                };
+                Ok(asked.is_due(db, at)?.then_some(at))
             })
             .await?;
-        if !is_due {
+        let Some(at) = at else {
             return Ok(());
-        }
-        let now = moment.now;
-        self.with_db(&owner, move |db| save_start(db, name, now))
+        };
+        let work = job.run(&self, &owner, at);
+        self.run_now(name, &owner, at.now, work).await
+    }
+
+    pub(crate) async fn run_now(
+        &self,
+        name: &'static str,
+        owner: &Id,
+        now: Timestamp,
+        work: impl Future<Output = Result<()>> + Send,
+    ) -> Result<()> {
+        self.with_db(owner, move |db| save_start(db, name, now))
             .await?;
-        job.run(&self, &owner, now).await?;
+        work.await?;
         let now = self.now();
-        self.with_db(&owner, move |db| save_success(db, name, now))
+        self.with_db(owner, move |db| save_success(db, name, now))
             .await
     }
 

@@ -49,8 +49,8 @@ impl Job for BackupJob {
             && is_older(at.last_started_at, at.now, PAUSE_AFTER_TRY))
     }
 
-    async fn run(&self, engine: &Engine, owner: &Id, now: Timestamp) -> Result<()> {
-        engine.back_up(owner, now, false).await
+    async fn run(&self, engine: &Engine, owner: &Id, at: JobMoment) -> Result<()> {
+        engine.back_up(owner, at.now, false).await
     }
 }
 

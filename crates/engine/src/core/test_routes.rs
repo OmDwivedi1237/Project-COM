@@ -8,7 +8,6 @@ use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use jiff::Timestamp;
 use rules::ids::Id;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -41,7 +40,7 @@ impl Job for TestBeat {
         Ok(true)
     }
 
-    async fn run(&self, _engine: &Engine, _owner: &Id, _now: Timestamp) -> Result<()> {
+    async fn run(&self, _engine: &Engine, _owner: &Id, _at: JobMoment) -> Result<()> {
         Ok(())
     }
 }

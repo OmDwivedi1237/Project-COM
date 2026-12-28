@@ -650,3 +650,5 @@ Filled in by each agent when it checks the plan before its own. Rows up to "Fina
 | 01b, 03b, 05a | Review of all plans | The phone offered to replace the token, which only the window may | Words that point to the PC |
 | 06b, 09a | Review of all plans | Both created `random_course.rs` | 09a's is `random_grades.rs` |
 | 01b | Review while building | A pasted token was lost when Canvas was busy, and a changed backup could decide where a new token goes | The field keeps it until Canvas has decided; the token is stored together with its address; without one the student types the address |
+| 01b | Building 01b, Task 7 | The Courses screen stood in the UX design and in the file list, but in no task | Part of Task 9, before the whole-app story that needs it |
+| 01a, 02 | Review of 01b, Task 7 | "This can't be undone" would have stood on every line of news from Canvas | Only on things that somebody did |

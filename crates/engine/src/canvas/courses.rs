@@ -9,6 +9,7 @@ use ts_rs::TS;
 use super::canvas_source::CourseState;
 use super::connect::find_connection;
 use super::map_records::CourseInput;
+use super::sync_store::record_news;
 use crate::app::Engine;
 use crate::core::activity::{Activity, Actor, record_activity};
 use crate::core::errors::{AppError, ErrorCode, Result};
@@ -111,23 +112,36 @@ impl Engine {
     /// Asks Canvas, and keeps what it says.
     pub async fn read_courses(&self, owner: &Id, state: CourseState) -> Result<CoursesRead> {
         let source = self.open_canvas(owner).await?;
+        let is_replaced = || {
+            let words = "The login was replaced in the meantime. Try again.";
+            AppError::new(ErrorCode::Conflict, words)
+        };
         let list = source.list_courses(state).await;
-        let problem = list.as_ref().err().map(|error| error.code);
-        self.save_canvas_answer(owner, &source, problem).await?;
-        let list = list?;
+        let list = self.keep_answer(owner, &source, list).await?;
+        let list = list.ok_or_else(is_replaced)?;
         let now = self.now();
         let save = move |db: &OwnerDb| {
-            let unnamed = db.transaction(|| save_courses(db, list.items, state, now))?;
+            let mut items = list.items;
+            if matches!(state, CourseState::Completed) {
+                // One that the list of now has too isn't old. If it has just ended, the next sync finds that out.
+                let sql = "SELECT external_id FROM course WHERE owner_id = :owner_id
+                    AND source_id = :source AND is_past = 0 AND removed_at IS NULL";
+                let source_id = find_connection(db)?.source_id;
+                let current: Vec<(String,)> = db.all(sql, json!({ "source": source_id }))?;
+                items.retain(|it| !current.iter().any(|(id,)| *id == it.external_id));
+            }
+            let unnamed = db.transaction(|| save_courses(db, items, state, now))?;
             Ok(CoursesRead {
                 unreadable: unnamed + list.skipped,
             })
         };
-        self.with_db(owner, save).await
+        let read = self.with_db_of(owner, &source, save).await?;
+        read.ok_or_else(is_replaced)
     }
 }
 
 /// Gives back how many have no name, neither now nor from before.
-fn save_courses(
+pub(super) fn save_courses(
     db: &OwnerDb,
     courses: Vec<CourseInput>,
     state: CourseState,
@@ -135,6 +149,9 @@ fn save_courses(
 ) -> Result<usize> {
     let source_id = find_connection(db)?.source_id;
     let is_past = matches!(state, CourseState::Completed);
+    let sql = "SELECT id, short_name FROM course WHERE owner_id = :owner_id AND source_id = :source
+        AND is_followed = 1 AND removed_at IS NOT NULL";
+    let gone: Vec<(Id, String)> = db.all(sql, json!({ "source": source_id }))?;
     let mut unnamed = 0;
     for course in courses {
         if course.is_closed {
@@ -184,6 +201,13 @@ fn save_courses(
                 "now": now,
             }),
         )?;
+    }
+    for (id, name) in gone {
+        let sql =
+            "SELECT 1 FROM course WHERE owner_id = :owner_id AND id = :id AND removed_at IS NULL";
+        if db.get::<(u8,)>(sql, json!({ "id": id }))?.is_some() {
+            record_news(db, format!("{name} is back in Canvas"), now)?;
+        }
     }
     Ok(unnamed)
 }

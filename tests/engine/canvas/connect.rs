@@ -25,7 +25,12 @@ pub async fn make_app_with(network: Network) -> RunningApp {
         now: NOW,
         owners: &["ana", "ben"],
     };
-    make_test_app_with(wanted, |parts| parts.network = network).await
+    make_test_app_with(wanted, |parts| {
+        parts.network = network;
+        // A sync would ask Canvas between the questions that these tests count.
+        parts.jobs.retain(|job| job.name() != "canvas_sync");
+    })
+    .await
 }
 
 pub async fn start() -> (RunningApp, FakeCanvas, TestClock) {
@@ -92,7 +97,9 @@ async fn a_checked_address_and_token_are_saved_and_the_student_is_greeted() {
     assert_eq!(read_token(&app, "ana").await.as_deref(), Some(TOKEN_OF_SAM));
     assert_eq!(
         read_connection(&app, "ana").await,
-        json!({ "address": expected, "needs_address": false, "expires_on": EXPIRES_ON, "last_ok_at": NOW, "problem": null })
+        json!({ "address": expected, "needs_address": false, "expires_on": EXPIRES_ON,
+            "state": "working", "words": "Nothing was read yet", "age": "Nothing was read yet", "is_problem": false, "needs_token": false,
+            "is_syncing": false })
     );
     assert_eq!(
         list_summaries(&app),

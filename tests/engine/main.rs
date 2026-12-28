@@ -12,6 +12,7 @@ mod canvas {
     mod address;
     mod client;
     mod connect;
+    mod connection_status;
     mod courses;
     mod fake_canvas;
     mod hidden_lists;
@@ -20,6 +21,8 @@ mod canvas {
     mod read_records;
     mod refusals;
     mod replace_token;
+    mod sync;
+    mod sync_stops;
 }
 mod core {
     mod access_guard;

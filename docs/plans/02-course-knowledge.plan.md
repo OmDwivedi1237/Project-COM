@@ -1014,8 +1014,8 @@ then rebuild_course, which finds conflicts;  one activity entry for all, with on
 
 #### 02c, Task 8: Activity screen (S2-33)
 - **ACTION**: Build `ActivityPage.tsx` and its route.
-- **IMPLEMENT**: newest first, 50 at a time, grouped by day. Each shows what, who (you or the app), why, and [Undo] when it has one. An entry that can't be undone says so. Undoing is an entry too.
-- **VALIDATE**: one test walks through **every** activity kind registered in Sections 1 and 2 and checks that it has a reason, and either an undo that restores the earlier state or a stated "cannot be undone". A new kind fails this test until it is covered. No entry holds a token, link, score or document text beyond the quote.
+- **IMPLEMENT**: newest first, 50 at a time, grouped by day. Each shows what, who (you or the app), why, and [Undo] when it has one. An action that can't be undone says so. News from Canvas and reminders are no actions (01a, ACTIVITY_PATTERN). Undoing is an entry too.
+- **VALIDATE**: one test walks through **every** activity kind registered in Sections 1 and 2 and checks that it has a reason, and either an undo that restores the earlier state or a stated "cannot be undone", unless it only tells news from Canvas or reminds. A new kind fails this test until it is covered. No entry holds a token, link, score or document text beyond the quote.
 
 #### 02c, Task 9: Whole-section proof
 - **ACTION**: Write the tests that close Section 2.

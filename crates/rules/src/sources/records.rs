@@ -20,6 +20,31 @@ pub enum RecordKind {
     CalendarEvent,
 }
 
+impl RecordKind {
+    pub const ALL: [Self; 7] = [
+        Self::Assignment,
+        Self::Module,
+        Self::Page,
+        Self::File,
+        Self::Announcement,
+        Self::Syllabus,
+        Self::CalendarEvent,
+    ];
+
+    /// One, and several of them.
+    pub fn name(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Assignment => ("assignment", "assignments"),
+            Self::Module => ("module", "modules"),
+            Self::Page => ("page", "pages"),
+            Self::File => ("file", "files"),
+            Self::Announcement => ("announcement", "announcements"),
+            Self::Syllabus => ("syllabus", "syllabus"),
+            Self::CalendarEvent => ("calendar event", "calendar events"),
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecordInput {
     /// The source's own id. Two items with the same title stay two.

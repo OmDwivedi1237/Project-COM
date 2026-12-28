@@ -304,6 +304,10 @@ test("started with --hidden there is no window, and the tray's Open and Quit do 
   expect(app.closeWindow()).toEqual([TITLE]);
   await expect.poll(app.findWindows).toEqual([]);
 
+  // Without a connection "Sync now" opens the page that makes one.
+  await app.startAgain("--test-tray=sync");
+  await expect((await app.findPage()).getByRole("heading", { level: 1 })).toHaveText("Connect Canvas");
+
   await app.startAgain("--test-tray=quit");
   await expect.poll(app.isRunning, { timeout: 10_000 }).toBe(false);
 });

@@ -2,17 +2,16 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
-use jiff::{Timestamp, ToSpan};
 use rules::ids::Id;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::json;
-use ts_rs::TS;
 
 use super::address::{CanvasAddress, find_canvas, normalize_address};
 use super::canvas_source::CanvasSource;
-use super::login::CanvasLogin;
+use super::login::{CanvasLogin, LoginKind};
 use super::map_records::CanvasPerson;
 use super::token_login::{StoredToken, TOKEN, TokenLogin, make_token, read_token, save_token};
 use crate::app::Engine;
@@ -25,7 +24,7 @@ use crate::core::secret::Secret;
 use crate::core::secret_store::{delete_secret, read_secret, take_back_secret};
 
 /// Canvas gives a student's token no more than this.
-const TOKEN_LASTS_DAYS: i64 = 30;
+pub(super) const TOKEN_LASTS_DAYS: i64 = 30;
 
 /// The one source of each owner's connection, because only one at a time may ask Canvas.
 #[derive(Default)]
@@ -35,39 +34,23 @@ impl OpenSources {
     fn lock(&self) -> MutexGuard<'_, BTreeMap<Id, Arc<CanvasSource>>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    pub(super) fn is_current(&self, owner: &Id, source: &Arc<CanvasSource>) -> bool {
+        let sources = self.lock();
+        sources.get(owner).is_some_and(|it| Arc::ptr_eq(it, source))
+    }
 }
 
 #[derive(Deserialize)]
 pub(super) struct Connection {
     pub(super) source_id: Id,
+    pub(super) kind: LoginKind,
     base_url: String,
-    canvas_user_id: String,
-    last_ok_at: Option<Timestamp>,
-    last_problem: Option<ErrorCode>,
-}
-
-#[derive(Serialize, TS)]
-#[ts(export)]
-pub struct CanvasInfo {
-    connection: Option<CanvasConnection>,
-    /// Tomorrow: the first day that a new token can end.
-    first_expiry: Date,
-    /// 30 days from today: the usual end of a new token, and the latest that Canvas gives a student.
-    usual_expiry: Date,
-}
-
-#[derive(Serialize, TS)]
-#[ts(export)]
-struct CanvasConnection {
-    /// `None`: what is saved is no address of a school.
-    address: Option<CanvasAddress>,
-    /// This PC has no token for the address, so nothing but the database says that it is the right one. The student
-    /// types it with the new token.
-    needs_address: bool,
-    expires_on: Option<Date>,
-    last_ok_at: Option<Timestamp>,
-    /// Why Canvas can't be read now, in words.
-    problem: Option<String>,
+    pub(super) canvas_user_id: String,
+    /// Only a copy. The one that counts is kept with the token.
+    pub(super) expires_on: Option<Date>,
+    pub(super) reminded_days: Option<i32>,
+    pub(super) last_problem: Option<ErrorCode>,
 }
 
 /// A login that Canvas has let in.
@@ -79,41 +62,6 @@ struct ProvenLogin {
 }
 
 impl Engine {
-    pub async fn read_canvas_info(&self, owner: &Id) -> Result<CanvasInfo> {
-        let today = self.find_today();
-        let network = self.network().clone();
-        let read = move |db: &OwnerDb| {
-            let Some(connection) = read_connection(db)? else {
-                return Ok(None);
-            };
-            let origin = find_origin(&connection, &network);
-            let token = origin.as_ref().map(|origin| read_token(db, origin));
-            let (expires_on, problem) = match token {
-                Ok(Ok(StoredToken::Ready(_, day))) => {
-                    (Some(day), connection.last_problem.map(explain_problem))
-                }
-                Ok(Ok(StoredToken::Absent(words))) => (None, Some(words.to_owned())),
-                Ok(Err(error)) => {
-                    tracing::warn!(cause = error.describe_cause(), "the token was not checked");
-                    (None, Some(error.message))
-                }
-                Err(error) => (None, Some(error.message.clone())),
-            };
-            Ok(Some(CanvasConnection {
-                address: origin.ok().map(CanvasAddress::new).transpose()?,
-                needs_address: expires_on.is_none(),
-                expires_on,
-                last_ok_at: connection.last_ok_at,
-                problem,
-            }))
-        };
-        Ok(CanvasInfo {
-            connection: self.with_db(owner, read).await?,
-            first_expiry: today.saturating_add(1.day()),
-            usual_expiry: today.saturating_add(TOKEN_LASTS_DAYS.days()),
-        })
-    }
-
     pub async fn check_canvas_address(&self, typed: &str) -> Result<CanvasAddress> {
         CanvasAddress::new(find_canvas(typed, self.network()).await?)
     }
@@ -203,30 +151,37 @@ impl Engine {
         login: ProvenLogin,
         save: impl FnOnce(&OwnerDb, &ProvenLogin, Timestamp) -> Result<()> + Send + 'static,
     ) -> Result<()> {
-        let owner = owner.clone();
+        let id = owner.clone();
         self.work_alone(false, move |engine| {
-            engine.with_db_here(&owner, |db| {
+            engine.with_db_here(&id, |db| {
                 save(db, &login, engine.now())?;
-                engine.canvas.lock().insert(owner.clone(), login.source);
+                engine.canvas.lock().insert(id.clone(), login.source);
                 Ok(())
             })
         })
-        .await
-        // A sync starts here (01b.7): after a new connection, and after a new token.
+        .await?;
+        self.start_sync(owner);
+        Ok(())
     }
 
     /// What asks Canvas for this student.
     pub async fn open_canvas(&self, owner: &Id) -> Result<Arc<CanvasSource>> {
         let (engine, id) = (self.clone(), owner.clone());
         let open = move |db: &OwnerDb| {
+            let connection = find_connection(db)?;
+            // The sync has found it out. Until there is another token, nothing may ask for the courses of that person.
+            if connection.last_problem == Some(ErrorCode::DifferentCanvasUser) {
+                let words = "The Canvas token on this PC belongs to another person.";
+                return Err(ask_for_token(ErrorCode::DifferentCanvasUser, words));
+            }
             if let Some(source) = engine.canvas.lock().get(&id) {
                 return Ok(Arc::clone(source));
             }
-            let origin = find_origin(&find_connection(db)?, engine.network())?;
+            let origin = find_origin(&connection, engine.network())?;
             let token = match read_token(db, &origin)? {
                 StoredToken::Ready(token, _) => token,
                 StoredToken::Absent(words) => {
-                    return Err(AppError::new(ErrorCode::LoginRefused, words));
+                    return Err(ask_for_token(ErrorCode::LoginRefused, words));
                 }
             };
             let login = Arc::new(TokenLogin::new(token));
@@ -238,27 +193,30 @@ impl Engine {
         self.with_db(owner, open).await
     }
 
-    /// Whether the login still works. An answer to the old token says nothing about the one that has replaced it.
+    /// Whether the login still works. `false`: another login has replaced this one, so its answer says nothing any more.
+    /// What only the student or the school can change stays, also while Canvas can't be reached.
     pub async fn save_canvas_answer(
         &self,
         owner: &Id,
         source: &Arc<CanvasSource>,
         problem: Option<ErrorCode>,
-    ) -> Result<()> {
-        let (engine, id, source) = (self.clone(), owner.clone(), Arc::clone(source));
-        let now = self.now();
+    ) -> Result<bool> {
         let save = move |db: &OwnerDb| {
-            let current = engine.canvas.lock().get(&id).cloned();
-            if !current.is_some_and(|current| Arc::ptr_eq(&current, &source)) {
-                return Ok(());
-            }
-            let sql = "UPDATE connection SET last_problem = :problem,
-                last_ok_at = CASE WHEN :problem IS NULL THEN :now ELSE last_ok_at END
+            let sql = "UPDATE connection SET
+                last_problem = CASE WHEN :problem IN ('offline', 'canvas_busy') AND last_problem IN
+                    ('login_refused', 'blocked', 'blocked_by_school', 'different_canvas_user')
+                    THEN last_problem ELSE :problem END
                 WHERE owner_id = :owner_id";
-            db.run(sql, json!({ "problem": problem, "now": now }))
-                .map(drop)
+            db.run(sql, json!({ "problem": problem }))
         };
-        self.with_db(owner, save).await
+        let saved = self.with_db_of(owner, source, save).await?;
+        Ok(saved.is_some())
+    }
+
+    /// For tests with another login than the token of the student.
+    #[cfg(feature = "test-routes")]
+    pub fn use_canvas_source(&self, owner: &Id, source: Arc<CanvasSource>) {
+        self.canvas.lock().insert(owner.clone(), source);
     }
 
     async fn prove(&self, origin: &str, token: Secret, expires_on: Date) -> Result<ProvenLogin> {
@@ -298,9 +256,14 @@ impl Engine {
     }
 
     /// By the clock of this PC. The time zone of the school isn't known before the first login.
-    fn find_today(&self) -> Date {
+    pub(super) fn find_today(&self) -> Date {
         self.now().to_zoned(TimeZone::system()).date()
     }
+}
+
+fn ask_for_token(code: ErrorCode, why: &str) -> AppError {
+    let words = format!("{why} Use \"Replace token\" in Settings on your PC.");
+    AppError::new(code, &words)
 }
 
 fn read_pasted(token: &str) -> Result<Secret> {
@@ -309,7 +272,7 @@ fn read_pasted(token: &str) -> Result<Secret> {
 }
 
 /// The one address that is shown, compared and asked. The parser of addresses reads some texts differently than a person.
-fn find_origin(connection: &Connection, network: &Network) -> Result<String> {
+pub(super) fn find_origin(connection: &Connection, network: &Network) -> Result<String> {
     normalize_address(&connection.base_url, network).map_err(|error| AppError {
         message: "The saved address of Canvas can't be used. The restored data may have been changed. Restore another backup, or use \"Delete everything\" and connect again.".to_owned(),
         code: ErrorCode::WrongAddress,
@@ -326,24 +289,15 @@ fn compare_addresses(typed: Option<&str>, origin: &str, network: &Network) -> Re
     if typed == origin {
         return Ok(());
     }
-    let typed = CanvasAddress::new(typed)?.host;
-    let saved = CanvasAddress::new(origin.to_owned())?.host;
-    Err(refuse(&format!(
-        "You typed {typed}, but the saved address is {saved}. Nothing was sent. If yours is right, the restored data may have been changed: restore another backup, or use \"Delete everything\" and connect again."
-    )))
+    // Without the saved address: whoever reads it here types it, and then it confirms nothing.
+    Err(refuse(
+        "This isn't the address that the restored data was saved with. Nothing was sent. If your school has two addresses for Canvas, try the other one. If not, the data may have been changed: restore another backup, or use \"Delete everything\" and connect again.",
+    ))
 }
 
-fn explain_problem(problem: ErrorCode) -> String {
-    match problem {
-        ErrorCode::LoginRefused => "Canvas refuses the token. Replace it.",
-        ErrorCode::BlockedBySchool => "Your school doesn't let apps read Canvas.",
-        _ => "The last try to reach Canvas failed.",
-    }
-    .to_owned()
-}
-
-fn read_connection(db: &OwnerDb) -> Result<Option<Connection>> {
-    let sql = "SELECT source_id, base_url, canvas_user_id, last_ok_at, last_problem
+pub(super) fn read_connection(db: &OwnerDb) -> Result<Option<Connection>> {
+    let sql =
+        "SELECT source_id, kind, base_url, canvas_user_id, expires_on, reminded_days, last_problem
         FROM connection WHERE owner_id = :owner_id";
     db.get(sql, json!({}))
 }
@@ -371,15 +325,14 @@ fn add_connection(db: &OwnerDb, origin: &str, login: &ProvenLogin, now: Timestam
     )?;
     db.run(
         "INSERT INTO connection
-           (owner_id, id, source_id, kind, base_url, canvas_user_id, expires_on, last_ok_at)
-         VALUES (:owner_id, :id, :source, 'token', :origin, :user, :expires_on, :now)",
+           (owner_id, id, source_id, kind, base_url, canvas_user_id, expires_on)
+         VALUES (:owner_id, :id, :source, 'token', :origin, :user, :expires_on)",
         json!({
             "id": make_id(),
             "source": source_id,
             "origin": origin,
             "user": login.person.external_id,
             "expires_on": login.expires_on,
-            "now": now,
         }),
     )?;
     let summary = format!("Connected Canvas at {host}");
@@ -388,9 +341,10 @@ fn add_connection(db: &OwnerDb, origin: &str, login: &ProvenLogin, now: Timestam
 
 fn change_connection(db: &OwnerDb, login: &ProvenLogin, now: Timestamp) -> Result<()> {
     db.run(
-        "UPDATE connection SET expires_on = :expires_on, last_ok_at = :now, last_problem = NULL
+        "UPDATE connection SET expires_on = :expires_on, last_problem = NULL,
+           reminded_days = NULL
          WHERE owner_id = :owner_id",
-        json!({ "expires_on": login.expires_on, "now": now }),
+        json!({ "expires_on": login.expires_on }),
     )?;
     let day = login.expires_on.strftime("%B %-d, %Y");
     let summary = format!("Replaced the Canvas token. The new one expires on {day}");

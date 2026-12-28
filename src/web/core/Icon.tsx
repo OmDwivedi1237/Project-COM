@@ -15,6 +15,7 @@ const ICONS = {
       <circle cx="6.5" cy="12.5" r="2" />
     </>
   ),
+  sync: <path d="M15 7a6.3 6.3 0 0 0-11.5-1M3 11a6.3 6.3 0 0 0 11.5 1M3.2 2.8V6h3.2M14.8 15.2V12h-3.2" />,
 };
 
 export function Icon({ name }: { name: keyof typeof ICONS }) {

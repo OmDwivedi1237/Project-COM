@@ -24,6 +24,9 @@ pub mod canvas {
     pub mod login;
     pub mod map_records;
     pub(crate) mod routes;
+    pub mod status;
+    pub mod sync;
+    mod sync_store;
     pub mod token_login;
 }
 pub mod core {

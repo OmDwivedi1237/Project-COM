@@ -14,7 +14,7 @@ use super::log::ThreadLog;
 
 /// Every route, written by hand: `true` means that it only works in the window. A new route is added here, and one
 /// for the window only also stands in A2 of SHARED.md.
-const ROUTES: [(&str, &str, bool); 26] = [
+const ROUTES: [(&str, &str, bool); 27] = [
     ("GET", "/api/health", false),
     ("GET", "/api/me", false),
     ("GET", "/api/settings", false),
@@ -30,6 +30,7 @@ const ROUTES: [(&str, &str, bool); 26] = [
     ("POST", "/api/export", true),
     ("POST", "/api/delete-everything", true),
     ("GET", "/api/canvas", false),
+    ("POST", "/api/canvas/sync", false),
     ("POST", "/api/canvas/check-address", true),
     ("POST", "/api/canvas/connect", true),
     ("POST", "/api/canvas/token", true),
@@ -115,6 +116,8 @@ fn names(call: &str, method: &str) -> bool {
 #[tokio::test]
 async fn the_phone_reaches_every_route_but_those_for_the_window() {
     let app = make_app().await;
+    let unknown = app.get("/api/surely-unknown").await;
+    assert_eq!(unknown.status, StatusCode::NOT_FOUND);
     for (method, path, is_pc_only) in ROUTES {
         let request = from_phone(method, path).body(Body::from("{}")).unwrap();
         let answer = app.send(Caller::Phone, request).await;
@@ -126,7 +129,8 @@ async fn the_phone_reaches_every_route_but_those_for_the_window() {
 
         let as_window = app.request("ana", method, path, Some(json!({}))).await;
         assert_ne!(as_window.status, StatusCode::FORBIDDEN, "{method} {path}");
-        assert_ne!(as_window.status, StatusCode::NOT_FOUND, "{method} {path}");
+        // A route may answer 404 itself, as when Canvas isn't connected.
+        assert_ne!(as_window.body, unknown.body, "{method} {path}");
     }
     assert_eq!(app.asked.list(), [""; 0]);
 }

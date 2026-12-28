@@ -84,7 +84,7 @@ impl Job for TestJob {
         Ok(!is_pausing && at.last_finished_at.is_none_or(is_old))
     }
 
-    async fn run(&self, _engine: &Engine, owner: &Id, _now: Timestamp) -> Result<()> {
+    async fn run(&self, _engine: &Engine, owner: &Id, _at: JobMoment) -> Result<()> {
         self.started.lock().unwrap().push(owner.clone());
         let behavior = *self.behavior.lock().unwrap();
         match behavior {

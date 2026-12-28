@@ -208,7 +208,7 @@ record_activity(db, Activity { actor: Actor::User, area: "courses", kind: "cours
     summary: "Renamed BIO 101 to Bio".into(), reason: "You changed it".into(),
     undo: Some(json!({ "course_id": id, "previous_name": previous })) }, now)?;      // same transaction as the change
 ```
-`undo_activity` runs the handler registered under `kind`, marks the entry `undone_at`, and records the undo. If the thing changed again since, the handler answers `Conflict` rather than overwriting. `undo: None` means "cannot be undone", and the summary says so.
+`undo_activity` runs the handler registered under `kind`, marks the entry `undone_at`, and records the undo. If the thing changed again since, the handler answers `Conflict` rather than overwriting. `undo: None` means "cannot be undone", and the summary says so. That sentence is for things that somebody did. An entry that only tells what Canvas changed, or a reminder, has nothing to undo and leaves it out.
 
 #### JOB_PATTERN
 ```rust
@@ -253,7 +253,7 @@ The whole contract, from PRD part 10. **Each table is created only by the sectio
 | `job_run` | `name`, `last_started_at`, `last_finished_at`, `last_error` | 1a |
 | `stored_file` | `sha256`, `size_bytes`, `media_type`, `original_name`, `created_at` | 1a |
 | `source` | `id`, `kind` (canvas_api, calendar_link, upload, manual), `label` | 1b |
-| `connection` | `id`, `source_id`, `kind`, `base_url`, `canvas_user_id`, `expires_on`, `last_ok_at`, `last_problem` | 1b |
+| `connection` | `id`, `source_id`, `kind`, `base_url`, `canvas_user_id`, `expires_on`, `last_problem` | 1b |
 | `course` | `id`, `source_id`, `external_id`, `name`, `short_name`, `color`, `term_*`, `time_zone`, `is_followed`, `removed_at` | 1b |
 | `source_record` | `id`, `source_id`, `course_id`, `kind`, `external_id`, `title`, `web_url`, `due_at`, `payload` (JSON), `removed_at` | 1b |
 | `record_change` | `id`, `record_id`, `run_id`, `change`, `field`, `old_value`, `new_value`, `seen_at` | 1b |
@@ -771,7 +771,7 @@ for each followed course that is due, nearest deadline first; for each kind:
     read -> import_records in its own transaction -> save the outcome in sync_part
 finish: ok | partial (names what failed) | failed; then one activity entry per course
 ```
-- **IMPLEMENT**, timing (pure): every `sync_minutes` (60); every 30 when the course has something due within 72 hours. At once after waking, after starting, or on demand, if the last run is over 10 minutes old. A blocked kind is tried again once a day, and so is a file list that had to be collected out of texts (up to 300 single questions). "Sync now" reads both.
+- **IMPLEMENT**, timing (pure): every `sync_minutes` (60); every 30 when the course has something due within 72 hours. At once after waking or after starting, if the last run is over 10 minutes old, and always on demand. A blocked kind is tried again once a day, and so is a file list that had to be collected out of texts (up to 300 single questions). "Sync now" reads both.
 - **IMPLEMENT**, summary (pure): 5 or more changes of the same field in one course become one line: "Bio: 30 due dates moved, all 7 days later". Fewer are listed one by one, with old and new values.
 - **IMPLEMENT**: the first sync of a course says "added 40 items" once.
 - **IMPLEMENT**, the tray: Sync now, and "Last sync 2:10 pm" or the problem in words. It calls the same functions as the page.
@@ -803,6 +803,7 @@ finish: ok | partial (names what failed) | failed; then one activity entry per c
 - **IMPLEMENT**, getting a file out: [Save a copy] writes it to `exports\files\` under a safe name, and the window opens that folder (`pc_only`). WebView2 is never told to download, and the app never opens a course file itself. On the phone there is only the link to Canvas.
 - **GOTCHA**: a web page or program inside a course must never run because of the app. Files from outside get Windows' mark for the internet (`Zone.Identifier`), written by `src-tauri` through `Platform.mark_from_internet`, so Office opens them in its protected view.
 - **GOTCHA**: file names are untrusted. They are shown as text, and never used as a path.
+- **IMPLEMENT**, the Courses screen of the UX design (`CoursesPage.tsx`): for each followed course the last sync, what was read, what is blocked, and the recent changes with old and new values; its files with [Open in Canvas] and [Save a copy]. "Choose courses" stays reachable from it.
 - **VALIDATE**: tests for one download on two requests, a changed file, a size that lies, a broken download (nothing kept), and a name like `..\..\x`.
 
 #### 01b, Task 10: Whole-section proof

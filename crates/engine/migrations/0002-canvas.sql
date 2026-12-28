@@ -17,8 +17,8 @@ CREATE TABLE connection (
   base_url TEXT NOT NULL,
   canvas_user_id TEXT NOT NULL,
   expires_on TEXT,
-  last_ok_at TEXT,
   last_problem TEXT,
+  reminded_days INTEGER, -- the last reminder about the end of this token: 7, 3 or 1 days before it
   PRIMARY KEY (owner_id, id),
   UNIQUE (owner_id, source_id),
   FOREIGN KEY (owner_id, source_id) REFERENCES source(owner_id, id)
@@ -91,11 +91,14 @@ CREATE TABLE sync_part (
   kind TEXT NOT NULL,
   outcome TEXT NOT NULL CHECK (outcome IN ('ok', 'blocked', 'failed')),
   problem TEXT,
+  is_list_closed INTEGER NOT NULL DEFAULT 0 CHECK (is_list_closed IN (0, 1)), -- found one by one, without the list
   finished_at TEXT NOT NULL,
   PRIMARY KEY (owner_id, run_id, course_id, kind),
   FOREIGN KEY (owner_id, run_id) REFERENCES sync_run(owner_id, id),
   FOREIGN KEY (owner_id, course_id) REFERENCES course(owner_id, id)
 ) STRICT;
+
+CREATE INDEX sync_part_by_course ON sync_part (owner_id, course_id, kind, finished_at);
 
 CREATE TABLE record_change (
   owner_id TEXT NOT NULL REFERENCES owner(id),

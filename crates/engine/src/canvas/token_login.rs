@@ -28,13 +28,12 @@ pub(super) fn save_token(
 /// What the store of this PC has for one address.
 pub(super) enum StoredToken {
     Ready(Secret, Date),
-    /// Why not, for the student. Until the student has typed the address, nothing says that it is the right one.
+    /// Why not, for the student. What helps is said by the page, because it differs on the phone. Until the student has typed the address, nothing says that it is the right one.
     Absent(&'static str),
 }
 
-const IS_MISSING: &str =
-    "The Canvas token is missing on this PC. Enter a new one with \"Replace token\" in Settings.";
-const IS_FOR_ANOTHER_ADDRESS: &str = "The address of Canvas is not the one your token was made for. The restored data may have been changed. Enter a new token with \"Replace token\" in Settings, or restore another backup.";
+const IS_MISSING: &str = "The Canvas token is missing on this PC.";
+const IS_FOR_ANOTHER_ADDRESS: &str = "The address of Canvas is not the one your token was made for. The restored data may have been changed.";
 
 pub(super) fn read_token(db: &OwnerDb, origin: &str) -> Result<StoredToken> {
     let entry = read_secret(db, TOKEN)?;

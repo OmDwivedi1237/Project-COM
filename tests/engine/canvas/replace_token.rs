@@ -132,7 +132,7 @@ async fn a_token_that_is_missing_after_a_restore_is_told_and_replaced() {
     let entry = Entry::new(&owner, "canvas_token").unwrap();
     entry.delete_credential().unwrap();
     let connection = read_connection(&app, "ana").await;
-    let problem = connection["problem"].as_str().unwrap();
+    let problem = connection["words"].as_str().unwrap();
     assert!(problem.contains("missing on this PC"), "{problem}");
     assert_eq!(connection["needs_address"], true);
     assert_eq!(connection["expires_on"], json!(null));
@@ -148,7 +148,7 @@ async fn a_token_that_is_missing_after_a_restore_is_told_and_replaced() {
     let answer = replace_at(&app, NEW_TOKEN, typed).await;
     assert_eq!(answer.status, StatusCode::OK);
     let connection = read_connection(&app, "ana").await;
-    assert_eq!(connection["problem"], json!(null));
+    assert_eq!(connection["state"], "working");
     assert_eq!(connection["needs_address"], false);
 }
 
@@ -181,7 +181,7 @@ async fn a_pc_that_goes_off_between_the_steps_keeps_a_working_token() {
     let connection = read_connection(&app, "ana").await;
     // The day stands beside the token. The database still has the one of the old token.
     assert_eq!(connection["expires_on"], NEW_EXPIRY);
-    assert_eq!(connection["problem"], json!(null));
+    assert_eq!(connection["state"], "working");
 }
 
 /// A backup is a file that anybody can have changed. This one names the second server, which isn't the school's.
@@ -219,7 +219,9 @@ async fn a_restored_backup_with_another_address_never_gets_the_token() {
     assert_eq!(answer.json()["error"]["code"], "login_refused");
     let words = "The address of Canvas is not the one your token was made for.";
     assert!(answer.problem().starts_with(words), "{}", answer.problem());
-    assert_eq!(connection["problem"], answer.problem());
+    assert_eq!(connection["state"], "expired");
+    let shown = connection["words"].as_str().unwrap();
+    assert!(shown.starts_with(words), "{shown}");
     assert_eq!(connection["needs_address"], true);
     assert_eq!(connection["expires_on"], json!(null));
 }
@@ -234,7 +236,7 @@ async fn a_new_token_never_goes_where_only_the_database_says() {
         (json!(canvas.server.origin), vec!["Nothing was sent"]),
         (
             json!("school.example"),
-            vec!["school.example", "127.0.0.1", "Delete everything"],
+            vec!["two addresses", "Delete everything"],
         ),
     ] {
         let answer = replace_at(&app, NEW_TOKEN, typed).await;
@@ -242,6 +244,9 @@ async fn a_new_token_never_goes_where_only_the_database_says() {
         assert_eq!(answer.json()["error"]["code"], "wrong_address");
         let problem = answer.problem();
         assert!(words.iter().all(|it| problem.contains(it)), "{problem}");
+        // Whoever reads the saved address there types it, and then it confirms nothing.
+        let text = answer.json().to_string();
+        assert!(!text.contains("127.0.0.1"), "{text}");
     }
     assert_eq!(canvas.server.asked().len(), asked);
     assert_eq!(read_token(&app, "ana").await.as_deref(), Some(TOKEN_OF_SAM));
@@ -288,11 +293,11 @@ async fn a_saved_address_that_is_none_is_told_and_gets_nothing() {
     let app = app.close().open();
     let asked = canvas.server.asked().len();
     let connection = read_connection(&app, "ana").await;
-    let problem = connection["problem"].as_str().unwrap();
+    let problem = connection["words"].as_str().unwrap();
     assert!(problem.contains("can't be used"), "{problem}");
     assert_eq!(connection["address"], json!(null));
     let answer = replace_at(&app, NEW_TOKEN, json!(canvas.server.origin)).await;
-    assert_eq!(answer.problem(), problem);
+    assert!(problem.starts_with(&answer.problem()), "{problem}");
     assert_eq!(canvas.server.asked().len(), asked);
 }
 
@@ -331,8 +336,10 @@ async fn a_store_that_windows_does_not_open_is_told_beside_the_connection() {
     assert_eq!(canvas.server.asked().len(), asked);
     close_once();
     let connection = read_connection(&app, "ana").await;
-    let problem = connection["problem"].as_str().unwrap();
-    assert!(problem.starts_with("Windows didn't open"), "{problem}");
+    let problem = connection["words"].as_str().unwrap();
+    assert!(problem.contains("Windows didn't open"), "{problem}");
+    // Another token wouldn't help.
+    assert_eq!(connection["needs_token"], false);
     assert_eq!(connection["address"]["host"], "127.0.0.1");
 }
 
@@ -381,15 +388,13 @@ async fn an_answer_to_the_old_token_is_no_refusal_of_the_new_one() {
 
     let save = |source, problem| app.engine.save_canvas_answer(&owner, source, problem);
     save(&old, Some(refused.code)).await.unwrap();
-    assert_eq!(read_connection(&app, "ana").await["problem"], json!(null));
+    assert_eq!(read_connection(&app, "ana").await["state"], "working");
 
     let new = app.engine.open_canvas(&owner).await.unwrap();
     save(&new, Some(refused.code)).await.unwrap();
-    let problem = read_connection(&app, "ana").await["problem"].clone();
-    assert_eq!(problem, "Canvas refuses the token. Replace it.");
+    assert_eq!(read_connection(&app, "ana").await["state"], "expired");
     app.move_clock("2026-10-06T13:00:00Z");
     save(&new, None).await.unwrap();
     let connection = read_connection(&app, "ana").await;
-    assert_eq!(connection["problem"], json!(null));
-    assert_eq!(connection["last_ok_at"], "2026-10-06T13:00:00Z");
+    assert_eq!(connection["state"], "working");
 }

@@ -55,10 +55,10 @@ pub async fn plant_sync(app: &RunningApp, owner: &str) -> PlantedCourse {
     let run_id = make_id();
     let (now, course) = (app.engine.now(), planted.clone());
     app.db(owner, move |db| {
-        let ids = json!({ "id": make_id(), "source": course.source_id, "now": now });
+        let ids = json!({ "id": make_id(), "source": course.source_id });
         db.run(
-            "INSERT INTO connection (owner_id, id, source_id, kind, base_url, canvas_user_id, last_ok_at)
-             VALUES (:owner_id, :id, :source, 'token', 'https://school.example', '7', :now)",
+            "INSERT INTO connection (owner_id, id, source_id, kind, base_url, canvas_user_id)
+             VALUES (:owner_id, :id, :source, 'token', 'https://school.example', '7')",
             ids,
         )?;
         let run = json!({ "id": run_id, "source": course.source_id, "now": now });

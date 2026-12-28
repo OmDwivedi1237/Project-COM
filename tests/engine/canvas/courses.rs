@@ -7,6 +7,7 @@ use engine::core::owner_db::make_id;
 use rules::ids::Id;
 use serde_json::{Value, json};
 use support::fake_canvas::sample_courses::{make_closed_course, make_course};
+use support::fake_canvas::server::FakeAnswer;
 use support::fake_canvas::state::{FakeCanvas, FakeCourse, TOKEN_OF_KIM, TOKEN_OF_SAM};
 use support::make_test_app::{Answer, RunningApp};
 
@@ -100,7 +101,7 @@ async fn the_classes_of_now_are_ticked_and_every_row_says_why() {
         show(&older),
         "[ ] MAT 90: Canvas lists it as finished (older)"
     );
-    assert_eq!(read_connection(&app, "ana").await["problem"], Value::Null);
+    assert_eq!(read_connection(&app, "ana").await["state"], "working");
 }
 
 #[tokio::test]
@@ -215,8 +216,7 @@ async fn a_failed_read_changes_no_course_and_is_remembered() {
     let answer = read(&app, "ana", false).await;
     assert_eq!(answer.json()["error"]["code"], "login_refused");
     assert_eq!(list(&app, "ana").await, before);
-    let problem = read_connection(&app, "ana").await["problem"].clone();
-    assert_eq!(problem, "Canvas refuses the token. Replace it.");
+    assert_eq!(read_connection(&app, "ana").await["state"], "expired");
 }
 
 async fn list_undos(app: &RunningApp) -> Vec<Id> {
@@ -303,4 +303,16 @@ async fn another_owner_neither_sees_nor_changes_the_courses() {
     assert_eq!(of_ben.len(), before.len());
     save(&app, "ben", json!([choose(&of_ben[0], false, "Mine")])).await;
     assert_eq!(list(&app, "ana").await, before);
+}
+
+#[tokio::test]
+async fn a_course_in_both_lists_stays_one_of_now_when_the_student_looks_at_the_older_ones() {
+    let (app, canvas) = start_connected().await;
+    read(&app, "ana", false).await;
+    let before = find(&app, "BIO 101").await;
+    let bio = canvas.change(|state| state.course(101).info.clone());
+    let both = FakeAnswer::json(json!([bio]));
+    canvas.interfere("completed", 1, both);
+    assert_eq!(read(&app, "ana", true).await.status, StatusCode::OK);
+    assert_eq!(find(&app, "BIO 101").await, before);
 }

@@ -58,11 +58,12 @@ export function useRowWithPart(heading: RefObject<HTMLElement | null>) {
     row.clear();
     close();
   };
+  const open = () => setIsOpen(true);
   const toggle = () => {
     row.clear();
     setIsOpen(!isOpen);
   };
-  return { ...row, isOpen, close, cancel, toggle };
+  return { ...row, isOpen, open, close, cancel, toggle };
 }
 
 export type Row = ReturnType<typeof useRowWithPart>;
