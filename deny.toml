@@ -1,0 +1,22 @@
+# `npm run audit`: known holes and unwanted licenses in all crates of the Windows program.
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+all-features = true
+
+[advisories]
+# Inside this folder, so that nothing outside it is changed.
+db-path = ".tools/advisory-dbs"
+
+[bans]
+# Tauri's crates bring some in two versions, which nobody here can change.
+multiple-versions = "allow"
+
+[licenses]
+# All of them allow this app to be handed out. MPL-2.0 asks only for changes to its own files, and we make none.
+allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "MPL-2.0", "Unicode-3.0", "Zlib"]
+# Our own crates are never published.
+private = { ignore = true }
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

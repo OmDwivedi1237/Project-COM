@@ -8,7 +8,7 @@ use axum::http::{self, header};
 use axum::response::{IntoResponse, Response};
 use engine::app::answer;
 use engine::core::errors::{AppError, ErrorCode, Result};
-use serde_json::json;
+use serde_json::{Value, json};
 use tauri::State;
 use tauri::ipc::{self, InvokeBody};
 
@@ -37,8 +37,10 @@ fn unpack(request: &ipc::Request) -> Result<http::Request<Body>> {
     };
     let read = |name| request.headers().get(name);
 
-    let InvokeBody::Raw(body) = request.body() else {
-        return Err(refuse());
+    let body = match request.body() {
+        InvokeBody::Raw(body) => body.clone(),
+        // After one failed call Tauri uses `postMessage` until the window is closed. Bytes are a list of numbers there.
+        InvokeBody::Json(list) => read_bytes(list).ok_or_else(refuse)?,
     };
     let method = read("x-method").ok_or_else(refuse)?;
     let path = read("x-path")
@@ -55,7 +57,12 @@ fn unpack(request: &ipc::Request) -> Result<http::Request<Body>> {
     if let Some(file_name) = read("x-file-name") {
         builder = builder.header("x-file-name", file_name);
     }
-    builder.body(Body::from(body.clone())).map_err(|_| refuse())
+    builder.body(Body::from(body)).map_err(|_| refuse())
+}
+
+fn read_bytes(list: &Value) -> Option<Vec<u8>> {
+    let read = |number: &Value| u8::try_from(number.as_u64()?).ok();
+    list.as_array()?.iter().map(read).collect()
 }
 
 async fn pack(response: Response) -> std::result::Result<Vec<u8>, axum::Error> {

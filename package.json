@@ -6,8 +6,14 @@
     "node": ">=22.12"
   },
   "scripts": {
+    "check": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && tsc --noEmit && biome ci . && node scripts/check-api-types.mjs",
     "test": "cargo test --workspace",
+    "build": "vite build && cargo build --workspace",
+    "test:e2e": "vite build && cargo build -p tests --bin test-app && playwright test --project e2e",
     "test:window": "vite build --mode window-test && cargo build -p study-app --features test-routes && playwright test --project window",
+    "audit": ".tools\\cargo-deny.exe check && npm audit --omit=dev",
+    "setup": "node scripts/setup.mjs",
+    "dev": "tauri dev --no-dev-server",
     "tauri": "tauri"
   },
   "dependencies": {
@@ -16,6 +22,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.66.1",
     "@tauri-apps/cli": "2.13.1",
     "@types/node": "22.20.8",

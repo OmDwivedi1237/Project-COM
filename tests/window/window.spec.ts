@@ -1,6 +1,9 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import type { callApi as CallApi } from "../../src/web/core/call-api.ts";
-import { type App, OWN_ADDRESS, startApp } from "./start-app.ts";
+import development from "../../src-tauri/tauri.dev.conf.json" with { type: "json" };
+import { type App, makeHome, OWN_ADDRESS, startApp, startAppIn } from "./start-app.ts";
 
 declare global {
   interface Window {
@@ -9,7 +12,7 @@ declare global {
   }
 }
 
-const TITLE = "Project COM (development)";
+const TITLE = development.productName;
 /** The yellow dot of `/api/test/picture`. */
 const PICTURE = Buffer.from("47494638396101000100800000f2c04e0000002c00000000010001000002024401003b", "hex");
 let app: App;
@@ -69,6 +72,23 @@ test.describe("the open window", () => {
     });
   });
 
+  test("goes on when Tauri has to use its second way in", async () => {
+    const answers = await page.evaluate(async () => {
+      const upload = async () => {
+        const body = Uint8Array.from([0, 127, 128, 255]);
+        const answer = await window.callApi("/api/test/upload", { method: "POST", body });
+        return { status: answer.status, bytes: (await answer.json()).bytes };
+      };
+      const realFetch = window.fetch;
+      window.fetch = () => Promise.reject(new TypeError("on purpose"));
+      const during = await upload();
+      window.fetch = realFetch;
+      return [during, await upload()];
+    });
+    const expected = { status: 200, bytes: [0, 127, 128, 255] };
+    expect(answers).toEqual([expected, expected]);
+  });
+
   test("still answers after a request panicked", async () => {
     const read = (path: string) =>
       page.evaluate(async (path) => {
@@ -77,6 +97,7 @@ test.describe("the open window", () => {
       }, path);
     const panicked = await read("/api/test/panic");
     expect(panicked).toMatchObject({ status: 500, body: { error: { code: "internal" } } });
+    expect(app.readLog()).toContain('"cause":"on purpose"');
     const next = await read("/api/health");
     expect(next).toMatchObject({ status: 200, body: { last_tick_at: expect.any(String) } });
   });
@@ -85,8 +106,9 @@ test.describe("the open window", () => {
     for (const path of ["/index.html", "api/health", "/apis", "https://example.com/api/health"]) {
       const answer = await page.evaluate(async (path) => {
         // Straight to the command, since callApi is not what protects it.
-        const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: typeof import("@tauri-apps/api/core").invoke } })
-          .__TAURI_INTERNALS__;
+        const internals = (
+          window as unknown as { __TAURI_INTERNALS__: { invoke: typeof import("@tauri-apps/api/core").invoke } }
+        ).__TAURI_INTERNALS__;
         const headers = { "X-Method": "GET", "X-Path": path };
         const bytes = await internals.invoke<ArrayBuffer>("api", new Uint8Array(), { headers });
         return new TextDecoder().decode(bytes.slice(4));
@@ -164,5 +186,21 @@ test("started with --hidden there is no window, and the tray's Open and Quit do 
   await expect.poll(app.findWindows).toEqual([]);
 
   await app.startAgain("--test-tray=quit");
+  await expect.poll(app.isRunning, { timeout: 10_000 }).toBe(false);
+});
+
+test("an app that can't start says why in a message box, and ends with it", async () => {
+  const home = makeHome();
+  writeFileSync(join(home, "data"), "a file where the folder should be");
+  app = await startAppIn(home);
+  await expect.poll(app.findWindows, { timeout: 20_000 }).toEqual([TITLE]);
+
+  // The box is still the only window after a second start.
+  await app.startAgain();
+  await new Promise((done) => setTimeout(done, 2_000));
+  expect(app.findWindows()).toEqual([TITLE]);
+  expect(readFileSync(join(home, "logs", "startup-error.log"), "utf8")).not.toBe("");
+
+  app.closeWindow(); // the X of a box that only has an OK means OK
   await expect.poll(app.isRunning, { timeout: 10_000 }).toBe(false);
 });

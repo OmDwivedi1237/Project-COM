@@ -6,13 +6,15 @@ use axum::routing::get;
 use axum::{Json, Router};
 use serde::Serialize;
 use tower_http::catch_panic::CatchPanicLayer;
+use ts_rs::TS;
 
 use super::errors::{AppError, ErrorCode, Result};
 use crate::app::Engine;
 
 const BODY_LIMIT_BYTES: usize = 1024 * 1024;
 
-#[derive(Serialize)]
+#[derive(Serialize, TS)]
+#[ts(export)]
 struct Health {
     last_tick_at: Option<String>,
 }
@@ -39,6 +41,6 @@ async fn refuse_unknown_address() -> AppError {
 }
 
 fn answer_panic(_panic: Box<dyn Any + Send>) -> Response {
-    // The panic itself was already written down by Rust's panic hook.
+    // The panic itself was already written to the log by `log_panics`.
     AppError::internal("a request panicked").into_response()
 }

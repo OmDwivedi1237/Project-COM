@@ -14,16 +14,13 @@ const MIGRATIONS: [&str; 1] = [include_str!("../../migrations/0001-core.sql")];
 pub struct Database(Arc<Mutex<Connection>>);
 
 impl Database {
-    pub fn open(file: &Path) -> Result<Self> {
+    pub fn open(file: &Path, now: Timestamp) -> Result<Self> {
         let mut connection = Connection::open(file)?;
         run_migrations(&mut connection)?;
         connection.execute(
             "INSERT INTO owner (id, label, created_at)
              SELECT ?1, 'Me', ?2 WHERE NOT EXISTS (SELECT 1 FROM owner)",
-            (
-                uuid::Uuid::new_v4().to_string(),
-                format_moment(Timestamp::now()),
-            ),
+            (uuid::Uuid::new_v4().to_string(), format_moment(now)),
         )?;
         Ok(Self(Arc::new(Mutex::new(connection))))
     }

@@ -16,8 +16,8 @@ impl Engine {
         ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
             ticker.tick().await;
-            if let Err(error) = self.tick(Timestamp::now()).await {
-                eprintln!("job tick failed: {error}");
+            if let Err(error) = self.tick(self.now()).await {
+                tracing::error!(job = "tick", cause = error.describe_cause(), "job failed");
             }
         }
     }

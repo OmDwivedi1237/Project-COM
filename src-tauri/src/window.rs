@@ -9,7 +9,7 @@ pub fn open_window(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         if let Err(error) = show_or_build(&app) {
-            eprintln!("the window did not open: {error}");
+            tracing::error!(cause = %error, "the window did not open");
         }
     });
 }

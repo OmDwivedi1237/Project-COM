@@ -1,35 +1,104 @@
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::Path;
 
-use engine::core::config::choose_home;
+use engine::core::config::{Config, check_config};
+use engine::core::errors::Result;
+use support::make_test_app::TestFolder;
 
-fn local_app_data() -> Option<OsString> {
-    Some("C:\\Local".into())
+const LOCAL: (&str, &str) = ("LOCALAPPDATA", "C:\\Local");
+
+/// Never the environment of this PC.
+fn check(environment: &[(&str, &str)], is_development: bool) -> Result<Config> {
+    let read = |name: &str| {
+        let found = environment.iter().find(|(key, _)| *key == name);
+        found.map(|(_, value)| OsString::from(value))
+    };
+    check_config(read, is_development)
+}
+
+fn check_home(home: &str) -> Result<Config> {
+    check(&[LOCAL, ("STUDY_HOME", home)], false)
 }
 
 #[test]
 fn study_home_wins_over_the_default_folder() {
-    let home = choose_home(Some("D:\\Made up".into()), local_app_data(), false).unwrap();
-    assert_eq!(home, PathBuf::from("D:\\Made up"));
+    let config = check_home("D:\\Made up\\Übung").unwrap();
+    assert_eq!(config.home, Path::new("D:\\Made up\\Übung"));
 }
 
 #[test]
-fn the_installed_app_and_a_development_build_have_folders_of_their_own() {
-    let installed = choose_home(None, local_app_data(), false).unwrap();
-    let development = choose_home(None, local_app_data(), true).unwrap();
-    assert_eq!(installed, PathBuf::from("C:\\Local").join("study-app-data"));
-    assert_eq!(
-        development,
-        PathBuf::from("C:\\Local").join("study-app-data-dev")
-    );
+fn the_installed_app_and_a_development_build_share_neither_folder_nor_port() {
+    let installed = check(&[LOCAL], false).unwrap();
+    assert_eq!(installed.home, Path::new("C:\\Local\\study-app-data"));
+    assert_eq!(installed.port, 8787);
+
+    let development = check(&[LOCAL], true).unwrap();
+    assert_eq!(development.home, Path::new("C:\\Local\\study-app-data-dev"));
+    assert_eq!(development.port, 8788);
 }
 
 #[test]
-fn an_empty_study_home_is_refused_and_never_means_the_real_data() {
-    assert!(choose_home(Some("".into()), local_app_data(), false).is_err());
+fn a_refused_study_home_never_means_the_real_data() {
+    for home in ["", "study", "..\\study", "\\study", "C:study"] {
+        let error = check_home(home).unwrap_err();
+        assert!(error.message.contains("STUDY_HOME"), "{home}: {error:?}");
+    }
 }
 
 #[test]
 fn no_known_folder_is_an_error() {
-    assert!(choose_home(None, None, false).is_err());
+    assert!(check(&[], false).is_err());
+}
+
+#[test]
+fn a_folder_inside_a_git_repository_is_refused() {
+    let folder = TestFolder::new();
+    let inside = folder.path().join("a").join("b");
+    assert!(check_home(inside.to_str().unwrap()).is_ok());
+
+    std::fs::create_dir(folder.path().join(".git")).unwrap();
+    for home in [folder.path(), &inside] {
+        assert!(check_home(home.to_str().unwrap()).is_err(), "{home:?}");
+    }
+}
+
+#[test]
+fn a_folder_with_the_name_of_a_cloud_drive_is_refused() {
+    for home in [
+        "C:\\Users\\sam\\OneDrive\\study",
+        "C:\\Users\\sam\\onedrive - Made Up School\\study",
+        "D:\\Dropbox",
+        "D:\\Dropbox (Personal)\\study",
+        "D:\\Made Up Team Dropbox\\Sam\\study",
+        "C:\\Users\\sam\\Google Drive\\study",
+        "C:\\Users\\sam\\My Drive (sam@example.com)\\study",
+        "G:\\My Drive\\study",
+        "G:\\Shared drives\\study",
+    ] {
+        assert!(check_home(home).is_err(), "{home}");
+    }
+    for home in ["C:\\Users\\sam\\study", "C:\\My Drives", "C:\\Drop"] {
+        assert!(check_home(home).is_ok(), "{home}");
+    }
+}
+
+#[test]
+fn a_moved_onedrive_folder_is_known_from_the_environment() {
+    for name in ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] {
+        let check_in = |home| check(&[(name, "D:\\Cloud"), ("STUDY_HOME", home)], false);
+        assert!(check_in("d:\\cloud\\study").is_err(), "{name}");
+        assert!(check_in("D:\\study\\..\\Cloud").is_err(), "{name}");
+        assert!(check_in("D:\\Cloudless\\study").is_ok(), "{name}");
+    }
+    let unset = check(&[("OneDrive", ""), ("STUDY_HOME", "D:\\study")], false);
+    assert!(unset.is_ok());
+}
+
+#[test]
+fn a_port_that_is_no_port_is_refused() {
+    let check_port = |port| check(&[LOCAL, ("STUDY_PORT", port)], false);
+    assert_eq!(check_port("9000").unwrap().port, 9000);
+    for port in ["", "0", "-1", "65536", "phone"] {
+        assert!(check_port(port).is_err(), "{port}");
+    }
 }

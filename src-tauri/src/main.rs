@@ -1,45 +1,63 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod api;
+mod stop;
 mod tray;
 mod window;
 
 use engine::app::Engine;
-use engine::core::config::find_home;
-use tauri::{AppHandle, Manager, RunEvent};
+use engine::core::config::read_config;
+use tauri::{App, AppHandle, Manager, RunEvent};
+
+use crate::stop::stop_with_message;
 
 const HIDDEN: &str = "--hidden";
 
 fn main() {
-    tauri::Builder::default()
+    let context = tauri::generate_context!();
+    let product_name = context.package_info().name.clone();
+    let app = tauri::Builder::default()
         // First, so that a second start ends before it touches anything.
         .plugin(tauri_plugin_single_instance::init(|app, args, _folder| {
             start_again(app, &args)
         }))
         .invoke_handler(tauri::generate_handler![api::api])
         .setup(|app| {
-            let is_development = app.config().identifier.ends_with(".dev");
-            let engine = Engine::open(&find_home(is_development)?)?;
-            app.manage(engine.router());
-            tauri::async_runtime::spawn(engine.run_jobs());
-            tray::add_tray(app.handle())?;
-            if !std::env::args().any(|arg| arg == HIDDEN) {
-                window::open_window(app.handle());
+            // Tauri turns an error of this function into a panic, which nobody would see.
+            if let Err(reason) = start(app) {
+                stop_with_message(&app.package_info().name, &reason);
             }
             Ok(())
         })
-        .build(tauri::generate_context!())
-        // Nothing runs yet that could show an error. The words go to the panic message.
-        .expect("the app can start")
-        .run(|_app, event| {
-            // Without a code it was only the last window that closed. [Quit] gives a code.
-            if let RunEvent::ExitRequested {
-                code: None, api, ..
-            } = event
-            {
-                api.prevent_exit();
-            }
-        });
+        .build(context);
+    match app {
+        Ok(app) => app.run(go_on_without_window),
+        Err(error) => stop_with_message(&product_name, &error.to_string()),
+    }
+}
+
+/// The error is the text for the student.
+fn start(app: &App) -> Result<(), String> {
+    let is_development = app.config().identifier.ends_with(".dev");
+    let engine = Engine::start(read_config(is_development))?;
+    app.manage(engine.router());
+    tauri::async_runtime::spawn(engine.run_jobs());
+    tray::add_tray(app.handle())
+        .map_err(|error| format!("Windows didn't show its icon in the tray: {error}"))?;
+    if !std::env::args().any(|arg| arg == HIDDEN) {
+        window::open_window(app.handle());
+    }
+    Ok(())
+}
+
+fn go_on_without_window(_app: &AppHandle, event: RunEvent) {
+    // Without a code it was only the last window that closed. [Quit] gives a code.
+    if let RunEvent::ExitRequested {
+        code: None, api, ..
+    } = event
+    {
+        api.prevent_exit();
+    }
 }
 
 /// The student started the app while it was already running.

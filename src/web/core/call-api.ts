@@ -15,13 +15,15 @@ export async function callApi(path: string, init?: RequestInit): Promise<Respons
   const fileName = request.headers.get("X-File-Name");
   if (fileName) headers["X-File-Name"] = fileName;
 
-  const envelope = await invoke<ArrayBuffer>("api", new Uint8Array(await request.arrayBuffer()), { headers });
-  const bodyStart = 4 + new DataView(envelope).getUint32(0);
+  // After one failed call Tauri uses a second way in, which gives bytes as a list of numbers.
+  const answer = await invoke<ArrayBuffer | number[]>("api", new Uint8Array(await request.arrayBuffer()), { headers });
+  const envelope = new Uint8Array(answer);
+  const bodyStart = 4 + new DataView(envelope.buffer).getUint32(0);
   const head: { status: number; content_type: string | null } = JSON.parse(
-    new TextDecoder().decode(envelope.slice(4, bodyStart)),
+    new TextDecoder().decode(envelope.subarray(4, bodyStart)),
   );
   // A `Response` with a status like 204 refuses even an empty body.
-  const body = envelope.byteLength > bodyStart ? envelope.slice(bodyStart) : null;
+  const body = envelope.length > bodyStart ? envelope.subarray(bodyStart) : null;
   return new Response(body, {
     status: head.status,
     headers: head.content_type ? { "Content-Type": head.content_type } : {},

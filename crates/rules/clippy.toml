@@ -1,0 +1,13 @@
+# Clippy reads only the nearest of these files, so the two lines of the root file stand here again.
+allow-expect-in-tests = true
+allow-unwrap-in-tests = true
+
+disallowed-methods = [
+  { path = "jiff::Timestamp::now", reason = "the current time is passed in" },
+  { path = "jiff::Zoned::now", reason = "the current time is passed in" },
+  { path = "jiff::tz::TimeZone::system", reason = "the time zone is passed in" },
+]
+disallowed-types = [
+  { path = "std::collections::HashMap", reason = "its order differs from run to run, use BTreeMap" },
+  { path = "std::collections::HashSet", reason = "its order differs from run to run, use BTreeSet" },
+]

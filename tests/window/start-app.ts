@@ -1,5 +1,5 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -8,9 +8,13 @@ import { type Browser, chromium, expect, type Page } from "@playwright/test";
 const PROGRAM = resolve("target/debug/study-app.exe");
 export const OWN_ADDRESS = "http://tauri.localhost/";
 
+export const makeHome = () => mkdtempSync(join(tmpdir(), "study-app-window-"));
+
 /** Starts the development build with data and browser files in a temporary folder. */
-export async function startApp(...args: string[]) {
-  const home = mkdtempSync(join(tmpdir(), "study-app-window-"));
+export const startApp = (...args: string[]) => startAppIn(makeHome(), ...args);
+
+/** The same with a folder that the test has filled. `stop` removes it. */
+export async function startAppIn(home: string, ...args: string[]) {
   const port = await findFreePort();
   const env = {
     ...process.env,
@@ -23,6 +27,8 @@ export async function startApp(...args: string[]) {
 
   return {
     isRunning: () => isRunning(first),
+
+    readLog: () => readFileSync(join(home, "logs", `${new Date().toISOString().slice(0, 10)}.log`), "utf8"),
 
     /** The page in the window. Asks again until there is one. */
     async findPage(): Promise<Page> {

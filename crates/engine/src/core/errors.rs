@@ -1,17 +1,26 @@
 use std::error::Error;
 use std::fmt;
+use std::io::ErrorKind;
+use std::path::Path;
 
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 use serde_json::json;
+use ts_rs::TS;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// Each area adds its own here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(export)]
 pub enum ErrorCode {
     BadRequest,
     NotFound,
+    Forbidden,
+    Conflict,
+    Offline,
+    LoginRefused,
     Internal,
 }
 
@@ -20,6 +29,8 @@ pub struct AppError {
     pub code: ErrorCode,
     /// For the student: what happened, and what to do.
     pub message: String,
+    /// For the log only: ids and names of steps, never contents.
+    pub context: Vec<(&'static str, String)>,
     /// For the log only.
     pub source: Option<Box<dyn Error + Send + Sync>>,
 }
@@ -31,30 +42,47 @@ impl AppError {
         Self {
             code,
             message: message.to_owned(),
+            context: Vec::new(),
             source: None,
         }
     }
 
     pub fn internal(source: impl Into<Box<dyn Error + Send + Sync>>) -> Self {
-        let message = "Something went wrong in the app. Try again.".to_owned();
         Self {
-            code: ErrorCode::Internal,
-            message,
             source: Some(source.into()),
+            ..Self::new(
+                ErrorCode::Internal,
+                "Something went wrong in the app. Try again.",
+            )
         }
+    }
+
+    /// Everything for the log except the code: the context, then each cause down to the first one.
+    pub fn describe_cause(&self) -> String {
+        let context = self.context.iter();
+        let mut parts: Vec<_> = context
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect();
+        let mut next = self.source();
+        while let Some(cause) = next {
+            parts.push(cause.to_string());
+            next = cause.source();
+        }
+        parts.join(": ")
     }
 }
 
 impl fmt::Display for AppError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.message)?;
-        self.source
-            .iter()
-            .try_for_each(|source| write!(f, " ({source})"))
+        f.write_str(&self.message)
     }
 }
 
-impl Error for AppError {}
+impl Error for AppError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        self.source.as_deref().map(|source| source as _)
+    }
+}
 
 impl From<rusqlite::Error> for AppError {
     fn from(error: rusqlite::Error) -> Self {
@@ -73,11 +101,14 @@ impl IntoResponse for AppError {
         let status = match self.code {
             ErrorCode::BadRequest => StatusCode::BAD_REQUEST,
             ErrorCode::NotFound => StatusCode::NOT_FOUND,
+            ErrorCode::Forbidden => StatusCode::FORBIDDEN,
+            ErrorCode::Conflict => StatusCode::CONFLICT,
+            ErrorCode::Offline => StatusCode::SERVICE_UNAVAILABLE,
+            ErrorCode::LoginRefused => StatusCode::BAD_GATEWAY,
             ErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         };
         if self.source.is_some() {
-            // shortcut: a program with a window has no console, use the log once log.rs is there (01a, Task 3)
-            eprintln!("request failed: {self}");
+            tracing::error!(code = ?self.code, cause = self.describe_cause(), "request failed");
         }
         (
             status,
@@ -85,4 +116,37 @@ impl IntoResponse for AppError {
         )
             .into_response()
     }
+}
+
+/// The reason in the message box when the app can't start. The words of the error win if it has some of its own.
+pub fn explain_start_failure(error: &AppError, home: &Path) -> String {
+    let Some(source) = &error.source else {
+        return error.message.clone();
+    };
+    let file_problem = source.downcast_ref::<std::io::Error>().map(|e| e.kind());
+    let database_problem = source
+        .downcast_ref::<rusqlite::Error>()
+        .and_then(|error| error.sqlite_error_code());
+
+    if file_problem == Some(ErrorKind::StorageFull)
+        || database_problem == Some(rusqlite::ErrorCode::DiskFull)
+    {
+        return "The disk is full. Free some space, then start the app again.".to_owned();
+    }
+    let is_unusable = matches!(
+        database_problem,
+        Some(
+            rusqlite::ErrorCode::CannotOpen
+                | rusqlite::ErrorCode::ReadOnly
+                | rusqlite::ErrorCode::PermissionDenied
+                | rusqlite::ErrorCode::SystemIoFailure
+        )
+    );
+    if file_problem.is_some() || is_unusable {
+        return format!(
+            "The app can't use its data folder. Check that {} is a folder that you may write to, then start the app again.",
+            home.display()
+        );
+    }
+    "Something went wrong while the app was starting. Start it again.".to_owned()
 }

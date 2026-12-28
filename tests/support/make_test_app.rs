@@ -4,6 +4,7 @@ use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use engine::app::{Engine, answer};
+use jiff::Timestamp;
 
 /// A folder of its own for one test, removed at the end.
 pub struct TestFolder(PathBuf);
@@ -54,7 +55,8 @@ impl Answer {
 
 pub fn make_test_app() -> TestApp {
     let folder = TestFolder::new();
-    let engine = Engine::open(folder.path()).expect("the engine opens in an empty folder");
+    let engine =
+        Engine::open(folder.path(), Timestamp::now).expect("the engine opens in an empty folder");
     TestApp {
         router: engine.router(),
         engine,

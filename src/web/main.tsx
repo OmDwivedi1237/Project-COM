@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import type { Health } from "./api-types/Health.ts";
 import { callApi } from "./core/call-api.ts";
 
 // The tests of the real window call routes through this. The installer build leaves the line out.
@@ -21,7 +22,7 @@ async function readLastTick(): Promise<string | null> {
   const answer = await callApi("/api/health");
   const body = await answer.json();
   if (!answer.ok) throw new Error(body.error.message);
-  return body.last_tick_at;
+  return (body as Health).last_tick_at;
 }
 
 const root = document.getElementById("root");
