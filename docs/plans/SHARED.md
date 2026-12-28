@@ -257,7 +257,7 @@ Names that more than one section uses. The plan that creates a contract adds it 
 | `import_records`, `RecordInput`, `record_kinds` | The one way outside data enters, from any source | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), IMPORT_PATTERN, RECORD_SHAPE |
 | `CanvasSource`, `ReadResult` | Canvas boundary. The login stays inside `crates/engine/src/canvas`. | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), CANVAS_BOUNDARY |
 | `ensure_file` | Get a course file's content, downloading only if needed | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 9 |
-| `connection_state`, `due_reminder` | Connection status and expiry reminders. Section 5 sends them. | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 8 |
+| `read_canvas_info`, and the rules `find_connection_state`, `find_reminder` | Connection status and expiry reminders. Section 5 sends them. | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 8 |
 | Fake Canvas, `describe_for_each_login` | Test support | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 3 |
 | `open_public_url` | The only way to open an address outside Canvas. Refuses private network addresses. | Section 1b | [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 2 |
 | `fill_form`, `FormJob`, `FormResult`, `AiModel`, `ai_for(db)` | AI boundary: read this text, fill in this form. "waiting" is a normal result. The queue always comes from `ai_for(db)`, also for `write_text`. | Section 2a | [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), AI_BOUNDARY |

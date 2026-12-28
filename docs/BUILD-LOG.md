@@ -4,6 +4,85 @@ What was built, how it was checked, and how to undo it. Newest first. The rules 
 
 To undo a whole entry, on a new branch from `develop`: `git revert -m 1 <merge commit>`.
 
+## Section 1: Foundation and Canvas connection, 28 December 2026
+
+**Branch** `feat/01-canvas-connection`, tag `section-01`. The app itself: a window, a tray icon, its data, backups, access for the phone, and Canvas. It was built and tested against a made-up Canvas only. **The real one has never been asked**, and the installer was built but never run.
+
+**What changed**
+
+| Area | Files |
+|---|---|
+| Engine | `crates/engine/`, new: data for each owner, secrets, log, jobs, phone access, backup, restore, export, "Delete everything", and all of `canvas/` |
+| Rules | `crates/rules/`, new: pure decisions, such as when to sync and what the connection's state is |
+| App | `src-tauri/`, new: window with its own title bar, tray, start with Windows, installer |
+| Screens | `src/web/`, new: Connect Canvas, Choose courses, Courses, Settings. `styles.css`, `screens.css`, `DESIGN.md` and `docs/design/states.html` extended |
+| Tests | `tests/`, new: engine, rules, architecture, e2e in a hidden Edge, the real window on an invisible desktop, a made-up Canvas |
+| Tools | `package.json`, `Cargo.toml`, both lock files, `scripts/`, and settings of the checks, new |
+| Documents | `docs/results/01-results.md`, new: your 20 steps. Plans 00, 01, 02, 03 and 05, `SHARED.md` and `PRODUCT.md` corrected where building showed them wrong |
+
+Nothing was deleted.
+
+**Checked**, all on the last state of the code
+
+| Command | Result |
+|---|---|
+| `npm run check` | clean: types, format, lint, generated types |
+| `npm test` | 443 passed, 0 failed, 0 ignored: 362 of the engine from outside, 30 of the rules, 10 of the architecture, 41 small ones beside the code |
+| `npm run build` | works |
+| `npm run test:e2e` | 106 passed, in a hidden Edge |
+| `npm run test:window` | 26 passed, in the real window on an invisible desktop |
+| `npm run audit` | no known hole, all licenses allowed |
+| `npm run tauri build` | an installer of 4.74 MiB, built and never run. The routes for tests are not in it |
+
+- Every group of tasks was reviewed by a second agent, for security too, and its serious findings were fixed and looked at again. Then a fresh agent read the whole branch (nothing critical, two important points), and another one judged the screens (eight small points). All of these are fixed.
+- The screens, light and dark, at 1376, 1280, 1100, 1000, 720, 390 and 320 px, with long names, 60 changes and 300 files: no sideways scrolling.
+- Each push was searched for names, tokens and personal paths: nothing found.
+
+**Not checked**
+- Anything against a real Canvas: field names, certificates, refusals, how it answers for blocked pages.
+- Installing, updating and uninstalling. Starting after sign-in. The real Windows store for passwords. Real sleep.
+- A real phone and Tailscale. A screen reader. Dragging the window to an edge with the mouse. How the tray menu looks.
+- A disk that is really full, a power cut, cloud and USB drives, what the internet mark does in Explorer and Office.
+- The private-words check was not run: its file doesn't exist. Only made-up data was used.
+
+**Decided for the owner**
+- The app keeps its own title bar. It held in the tests, so Windows' own didn't have to come back.
+- After a restore, phone access is off, no login is allowed any more, and the second backup folder stays as it is today: these belong to the PC, not to the backup.
+- Two PCs with the same second backup folder delete each other's old backups. The field warns, the app doesn't stop it.
+- Phone access allows one login at one address. A second one replaces the first.
+- A Canvas token is stored together with its school's address, so a changed backup can't send it elsewhere. If the address changes, you type it again. The app doesn't say which one it had.
+- Copies of course files that you save survive "Delete everything", because you may have worked in them. The page says so before.
+- "Synced" tells the age of the oldest data, not of the last try. "Sync now" reads everything.
+- A changed score says only "score changed". Scores come in Section 9.
+- The Courses screen stood in the design but in no task. It was built here.
+- Start with Windows is a few lines of our own instead of a plugin.
+- The app refuses to keep its data inside a git folder, so that it can't be published by mistake.
+- The reviews ran on Opus, not on the strongest model, because that one asked for paid credits.
+
+**Known, and left for now** (none loses data)
+- A list of closed files can be up to a day older than "Synced" says.
+- A file read that is cut off after 15 minutes starts again from the beginning.
+- A text that a professor empties can stay visible, if Canvas answers with nothing instead of an empty text.
+- When Canvas is busy, that kind of data waits 30 to 60 minutes.
+- An opening date at midnight can be read as a day later. To be cured before Section 3 shows such dates.
+- When the disk is completely full, even the note about it may not be stored. Then only the age beside "Synced" shows that something is wrong.
+- With a very large semester, the Courses page loads more than it shows. To be cured when it feels slow.
+- After "Delete everything" without the backups, a backup folder that was renamed by hand and can't be read stays, without a word.
+- One file at a time is downloaded. Section 2 has to know this when it reads many (02c).
+- For Section 11: a login that was renewed while the answer got lost was not tried.
+
+**What a different result of Section 0 would change**
+- Other field names: `canvas/map_records.rs` and the made-up Canvas.
+- Files that can't be read while the Files page is hidden: the step that collects file ids goes.
+- Another answer for blocked pages: only the examples of the made-up Canvas.
+- The school doesn't allow it: the app stays off Canvas. Section 2's calendar link and uploads use the same way in.
+
+**Open for the owner**
+- Decision 1: may the app use your own Canvas account?
+- The 20 steps in [01-results.md](results/01-results.md), in that order.
+- Folders `study-app-*` and `launcher-*` in your temp folder hold made-up data from tests. They may go.
+- During the work, an early version wrote a made-up backup to `C:\study-app-backups`. It was deleted at once, and the app now refuses the odd way of writing a path (`\\?\C:\`) that led there.
+
 ## The approved look: Skyline, 27 December 2026
 
 **Branch** `feat/skyline-design`. No app code: the look as real stylesheets, and the documents that later chats build every screen from. The owner approved it from pictures: "yes I approve Skyline, replace the old design files".

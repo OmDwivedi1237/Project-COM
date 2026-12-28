@@ -126,7 +126,7 @@ M = must have for the section to be done. S = should have, included unless it bl
 | # | Section | Result for the user | Depends on | Status | Plan |
 |---|---|---|---|---|---|
 | 0 | [Prove the risky parts](prd/00-prove-the-risks.md) | We know the idea works on real courses | - | planned | [plan](plans/00-prove-the-risks.plan.md) |
-| 1 | [Foundation and Canvas connection](prd/01-canvas-connection.md) | Canvas data arrives and stays fresh | 0 | planned | [plan](plans/01-canvas-connection.plan.md) |
+| 1 | [Foundation and Canvas connection](prd/01-canvas-connection.md) | Canvas data arrives and stays fresh | 0 | Built, owner's checks open | [plan](plans/01-canvas-connection.plan.md) |
 | 2 | [Course knowledge](prd/02-course-knowledge.md) | Every deadline in one place, with gaps shown | 1 | planned | [plan](plans/02-course-knowledge.plan.md) |
 | 3 | [Calendar and Today](prd/03-calendar-and-today.md) | One screen says what matters today | 2 | planned | [plan](plans/03-calendar-and-today.plan.md) |
 | 4 | [Planner](prd/04-planner.md) | The week plans itself | 3 | planned | [plan](plans/04-planner.plan.md) |

@@ -109,7 +109,7 @@ Checked 27 December 2026. The pages behind the decisions are linked in SHARED's 
 Not chosen: an ORM (plain SQL is short and visible), a data-fetching library, a CSS framework, a second test runner for the web side, a file-dialog plugin (a folder is typed or pasted).
 
 ### Patterns to Mirror
-All of these are **planned, not yet real code**. Later plans cite them by heading.
+All of these are real code since Section 1. Where a detail differs, the code is right. Later plans cite them by heading.
 
 #### NAMING_CONVENTION
 Rust files, functions, fields, tables and columns are `snake_case`, tables singular, types `PascalCase`. React files are `PascalCase.tsx`, other web files `kebab-case.ts`. Functions start with a verb. JSON and generated types keep the Rust names ([Names in two languages](SHARED.md#names-in-two-languages)). Moments end in `_at` (`Timestamp`, UTC text `2026-10-06T03:59:00Z`), plain dates in `_on` (`Date`, `2026-10-06`), amounts carry a unit (`size_bytes`). `Id(String)` holds a UUID as text. New ones are made in the engine.
@@ -511,9 +511,9 @@ npm run tauri build  # EXPECT: a -setup.exe. Never run it.
 - [ ] Window and phone change the same thing
 
 ### Acceptance Criteria
-- [ ] All tasks done, all validation commands pass, and the owner's list in Task 11 is written down
-- [ ] Every row of the trace table has a passing test or a written hand check
-- [ ] No Windows-only code outside `src-tauri`
+- [x] All tasks done, all validation commands pass, and the owner's list in Task 11 is written down
+- [x] Every row of the trace table has a passing test or a written hand check
+- [x] No Windows-only code outside `src-tauri`
 
 ### Risks
 | Risk | Likelihood | Impact | Mitigation |
@@ -584,9 +584,9 @@ Canvas facts come only from the tables in the [Section 0 plan](00-prove-the-risk
 New library: [`reqwest`](https://docs.rs/reqwest/latest/reqwest/) (MIT or Apache-2.0), with [its own name lookup](https://docs.rs/reqwest/latest/reqwest/dns/trait.Resolve.html) as the hook for the address check in Task 2. Checked 27 December 2026.
 
 ### Patterns to Mirror
-From [part 01a](#part-01a-foundation), planned and not yet real code: NAMING_CONVENTION, ERROR_HANDLING, LOGGING_PATTERN, REPOSITORY_PATTERN, SERVICE_AND_ROUTE_PATTERN, REGISTRY, ACTIVITY_PATTERN, JOB_PATTERN, TEST_STRUCTURE.
+From [part 01a](#part-01a-foundation): NAMING_CONVENTION, ERROR_HANDLING, LOGGING_PATTERN, REPOSITORY_PATTERN, SERVICE_AND_ROUTE_PATTERN, REGISTRY, ACTIVITY_PATTERN, JOB_PATTERN, TEST_STRUCTURE.
 
-This plan adds three, also **planned, not yet real code**.
+This plan adds three.
 
 #### CANVAS_BOUNDARY
 ```rust
@@ -863,9 +863,9 @@ finish: ok | partial (names what failed) | failed; then one activity entry per c
 The same as in [part 01a](#part-01a-foundation): `npm run check`, `npm test`, `npm run build`, `npm run test:e2e`. EXPECT: all pass, without internet. The tests must never contact a real Canvas: `make_test_app` refuses any address that is not local.
 
 ### Acceptance Criteria
-- [ ] All tasks done, and every trace row has a passing test
+- [x] All tasks done, and every trace row has a passing test
 - [ ] The six "Done when" lines in the PRD are ticked, with the real-course check done by the user, or Section 1 stays "waiting for 0E"
-- [ ] Nothing outside `crates/engine/src/canvas` knows how the login works. `architecture.rs` checks that no other folder uses `login`, `token_login` or `client`, and that `reqwest` is named only in `canvas`, `core/public_fetch.rs`, and later `ai` and `notify`.
+- [x] Nothing outside `crates/engine/src/canvas` knows how the login works. `architecture.rs` checks that no other folder uses `login`, `token_login` or `client`, and that `reqwest` is named only in `canvas`, `core/public_fetch.rs`, and later `ai` and `notify`.
 - [ ] The private-words check from Section 0, Task 2 passes before every commit. Without your private list it cannot run: then only made-up data is used, and the debrief says so.
 
 ### Risks
@@ -879,5 +879,5 @@ The same as in [part 01a](#part-01a-foundation): `npm run check`, `npm test`, `n
 
 ### Notes
 - **For Section 2**: call `import_records` for the calendar link and uploads. Add quiz limits (S2-12) and grade groups as new record kinds. Descriptions, pages and the syllabus are stored as untrusted HTML text.
-- **For Section 5**: send messages from `connection_state` and `due_reminder`. Don't work them out again.
+- **For Section 5**: send messages from `read_canvas_info` (state and words) and `find_reminder`. Don't work them out again.
 - **Confidence**: 7 out of 10. The logic is well covered by the fake. The uncertain part is how this school's Canvas really behaves.
