@@ -1,0 +1,21 @@
+[package]
+name = "tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "support"
+path = "support/lib.rs"
+
+[[test]]
+name = "engine"
+path = "engine/main.rs"
+
+[dependencies]
+axum = "0.8"
+engine = { path = "../crates/engine", features = ["test-routes"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+uuid = { version = "1", features = ["v4"] }

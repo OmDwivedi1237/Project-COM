@@ -1,0 +1,10 @@
+[workspace]
+members = ["src-tauri", "crates/rules", "crates/engine", "tests"]
+resolver = "3"
+
+# The one version number: 0.<section>.<fix>. Tauri takes it for the installer.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false

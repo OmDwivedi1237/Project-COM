@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "All that the web side may do: call the one command.",
+  "windows": ["main"],
+  "permissions": ["allow-api"]
+}

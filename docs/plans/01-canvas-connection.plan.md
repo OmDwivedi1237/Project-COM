@@ -84,7 +84,7 @@ Checked 27 December 2026. The pages behind the decisions are linked in SHARED's 
 
 | Topic | Source | Key takeaway |
 |---|---|---|
-| Config file | [Reference](https://v2.tauri.app/reference/config/) | A second file given with `--config` is merged over the first. Used for the development build. |
+| Config file | [Reference](https://v2.tauri.app/reference/config/) | A second file is merged over the first. For the development build `build.rs` does it, by the variable `TAURI_CONFIG`, so that a plain `cargo build` gets it too. |
 | SQL parameters | [rusqlite `Error`](https://docs.rs/rusqlite/latest/rusqlite/enum.Error.html) | Binding a name that the statement doesn't have gives `InvalidParameterName`. The owner rule uses this. |
 | SQLite copy | [VACUUM](https://www.sqlite.org/lang_vacuum.html) | `VACUUM INTO` makes a consistent copy while in use. The target must not exist. An interrupted copy can be corrupt. |
 | Panics in a request | [`catch_panic`](https://docs.rs/tower-http/latest/tower_http/catch_panic/index.html) | Turns a panic in a handler into an answer |
@@ -360,7 +360,7 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 - **ACTION**: Build `config.rs`, `errors.rs`, `secret.rs`, `log.rs`.
 - **MIRROR**: ERROR_HANDLING, LOGGING_PATTERN
 - **IMPLEMENT**: `STUDY_HOME` must be an absolute path, not inside the repo, and not inside a folder of OneDrive, Dropbox or Google Drive (by the folder names Windows and those programs use). Scrubbing replaces each known secret, its URL-encoded and its base64 form.
-- **GOTCHA**: a program with a window has no console. Logs go to the file, and errors before the log exists go to `logs\startup-error.log`. If the app can't start (newer database, folder not writable, disk full), it shows one window with the reason and [Quit], never nothing.
+- **GOTCHA**: a program with a window has no console. Logs go to the file, and errors before the log exists go to `logs\startup-error.log`. If the app can't start (newer database, folder not writable, disk full), it shows Windows' own message box with the reason, and its OK ends the program. Never nothing. (Not a web window: it must work when the web side can't.)
 - **VALIDATE**: tests plant a secret in a message, a field, a nested error cause and an address, and find it in no log line; a panic is written to the log.
 
 #### 01a, Task 4: Database, migrations and the owner rule

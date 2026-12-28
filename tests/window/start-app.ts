@@ -1,0 +1,84 @@
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { type Browser, chromium, expect, type Page } from "@playwright/test";
+
+const PROGRAM = resolve("target/debug/study-app.exe");
+export const OWN_ADDRESS = "http://tauri.localhost/";
+
+/** Starts the development build with data and browser files in a temporary folder. */
+export async function startApp(...args: string[]) {
+  const home = mkdtempSync(join(tmpdir(), "study-app-window-"));
+  const port = await findFreePort();
+  const env = {
+    ...process.env,
+    STUDY_HOME: home,
+    WEBVIEW2_USER_DATA_FOLDER: join(home, "webview"),
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+  };
+  const first = spawn(PROGRAM, args, { env, stdio: "ignore" });
+  let browser: Browser | undefined;
+
+  return {
+    isRunning: () => isRunning(first),
+
+    /** The page in the window. Asks again until there is one. */
+    async findPage(): Promise<Page> {
+      await expect(async () => {
+        browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+        expect(browser.contexts()[0]?.pages()).toHaveLength(1);
+      }).toPass({ timeout: 30_000 });
+      const page = browser?.contexts()[0]?.pages()[0];
+      if (!page) throw new Error("the window has no page");
+      await page.waitForURL(OWN_ADDRESS);
+      return page;
+    },
+
+    /** Starts the program again, as the student does, and waits until this second copy has ended. */
+    async startAgain(...moreArgs: string[]) {
+      const second = spawn(PROGRAM, moreArgs, { env, stdio: "ignore" });
+      await expect.poll(() => isRunning(second), { timeout: 20_000 }).toBe(false);
+      expect(second.exitCode).toBe(0);
+    },
+
+    /** Asks Windows, not the page. */
+    findWindows: () => askWindows(first),
+
+    /** What the X of the window does. */
+    closeWindow: () => askWindows(first, "-Close"),
+
+    async stop() {
+      await browser?.close(); // only the connection
+      if (isRunning(first)) {
+        first.kill();
+        await expect.poll(() => isRunning(first)).toBe(false);
+      }
+      // The browser of the window ends a moment after the program, and still writes files while it does.
+      await expect(() => rmSync(home, { recursive: true, force: true })).toPass({ timeout: 20_000 });
+    },
+  };
+}
+
+export type App = Awaited<ReturnType<typeof startApp>>;
+
+const isRunning = (program: ChildProcess) => program.exitCode === null && program.signalCode === null;
+
+/** The titles of the windows that a person can see. */
+function askWindows(program: ChildProcess, ...more: string[]): string[] {
+  const script = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "tests/window/windows.ps1"];
+  const answer = execFileSync("powershell.exe", [...script, String(program.pid), ...more], { encoding: "utf8" });
+  return answer.split(/\r?\n/).filter(Boolean);
+}
+
+function findFreePort(): Promise<number> {
+  return new Promise((done, fail) => {
+    const server = createServer();
+    server.once("error", fail);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      server.close(() => (address && typeof address === "object" ? done(address.port) : fail(new Error("no port"))));
+    });
+  });
+}
