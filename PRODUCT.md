@@ -6,7 +6,7 @@ Product facts for design work, confirmed 2026-12-27. Requirements live in [docs/
 
 ## Platform
 
-web
+web (React inside a Tauri 2 window on Windows, and the same screens in the phone's browser)
 
 ## Users
 
@@ -31,14 +31,14 @@ A missed lecture becomes a scheduled catch-up block with that day's topic, slide
 - **PC first:** mostly open at a desk while studying. The phone is for notifications and quick answers, but every screen still works at phone width, with Today, Calendar, Study and Chat one tap away.
 - **Weekly rhythm:** a weekly plan on Sunday evening, a brief each morning, study blocks opened from a notification, and changes accepted with one tap.
 - **Sources:** Canvas, syllabus files, announcements, slides, recordings, a calendar link and the student's own uploads. Professors use all of these inconsistently.
-- **Where it runs:** the app, database and AI run on the student's PC, and the phone opens the same web app over a private connection. The PC can be off or asleep, so screens must be able to show how old their data is.
+- **Where it runs:** the app, database and AI run on the student's PC, and the phone opens the same screens over a private connection. The PC can be off or asleep, so screens must be able to show how old their data is.
 
 ## Capabilities and Constraints
 
 Everything here is planned, not built. Section 0 is still testing whether slide matching, local AI, phone messages and Canvas access work well enough.
 
 - **Screens:** Today, Needs you, Calendar, Course, Library, Study, Chat, Activity, Settings.
-- **Stack, already decided:** TypeScript, and React with Vite, served by one local server. Details are in [docs/plans/SHARED.md](docs/plans/SHARED.md).
+- **Stack, already decided:** one Tauri 2 app for Windows. Rust decides, stores and connects, and TypeScript with React only draws. Details are in [docs/plans/SHARED.md](docs/plans/SHARED.md).
 - **Canvas is read-only.** The app never submits, posts or messages anyone.
 - **Three levels of autonomy:** it Acts (recorded, can be undone), Asks (waits for one tap in Needs you), or Never does it.
 - **Private by default.** Course data stays on the PC, and notifications never include grades or absence counts.
@@ -73,4 +73,4 @@ Everything here is planned, not built. Section 0 is still testing whether slide 
 - Every screen works with a keyboard alone and with a screen reader.
 - Contrast is readable, and color is never the only signal.
 - No sideways scrolling at 320 px, and targets are at least 24 by 24 px (WCAG 2.2, 1.4.10 and 2.5.8).
-- Automatic accessibility checks are planned for every screen, in light and dark, at 360 and 1280 px.
+- Automatic accessibility checks are planned for every screen, in light and dark, at the widths listed in DESIGN.md.

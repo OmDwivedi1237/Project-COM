@@ -2,23 +2,23 @@
 version: 1
 slug: "docs-design-today-html"
 primary_target: "docs/design/today.html"
-related_targets: ["src/web/core/styles.css"]
+related_targets: ["src/web/core/styles.css", "src/web/core/screens.css", "docs/design/calendar.html", "docs/design/course.html", "docs/design/study.html", "docs/design/chat.html", "docs/design/states.html"]
 ---
 
-# Today
+# Skyline
 
-**Scope:** the Today screen and the shared stylesheet every later screen extends.
+**Scope:** Today, Calendar, Course, Study, Chat, and the shared parts every later screen extends.
 **Mode:** operate.
-**Audience and job:** a student at a desk, or walking between classes, who needs to know what is next within five seconds.
-**Constraints:** plain CSS, light and dark, usable at 320 px, fonts served by the app itself (the content security policy allows nothing else). Desktop navigation is a row on top, phone navigation a bar at the bottom (plan 03b). All course data shown is made up.
-**What would feel wrong:** gradients, glow, glass, stat tiles, a wall of cards, a growing pile of red.
-**Decided by:** the owner asked for "nice, clean, still modern and pretty looking, but not some AI slop" and delegated the choice. No decision page was shown.
+**Audience and job:** a student at a desk, or walking between classes, who needs to know what is next and which day is full within five seconds.
+**Constraints:** plain CSS, light and dark, usable at 320 px, fonts served by the app itself. No grades outside the course page (plan 09). All course data shown is made up.
+**What would feel wrong:** gradients, glow, glass, stat tiles, a wall of cards, a growing pile of red, an outdated or phone-like look.
+**Decided by:** the owner. They rejected the first look, asked for "something unique functional, eyecandy but not obnoxious, modern but not full on ios weird modern", picked "Skyline" from several pictures, and approved these screens on 27 December 2026.
 
 ## Direction contract
 
-- **THESIS:** The day is a line you travel, not a dashboard you monitor. It refuses the grid of cards and stat tiles that student planners ship.
-- **OWN-WORLD:** Transit timetable. Cool white ground, dark spruce shell, one flat color per course used as a line and as the fill of the Next panel, one clear sans with aligned figures. No gradients. Shadows only on things that float.
-- **STORY:** The student sees what is next, where and when, then what must be handed in, then the rest of the day in order, and trusts that a moved block says where it came from.
-- **FIRST VIEWPORT:** Spruce bar with navigation across the top. Date and data freshness on one line, quick add at its right. Left, 60 percent: the Next panel filled with the course color, its time at the largest size on the page, one white button to open it. Under it the day line: times in a column, a colored line with stops, a marker for now. Right, 40 percent: Due, then Needs you.
-- **FORM:** Timetable day line, first of seven candidates by resonance. seed: none (roll skipped; it waits for the owner's own answer about sharing usage data).
+- **THESIS:** Your time is a row of buildings. Height is hours, color is the course.
+- **OWN-WORLD:** Warm gray and near-black, Geist, thin rules, flat blocks in eight clear course colors. Nothing else has color.
+- **STORY:** The student sees which day is full, what moved and why, then what is next, what is due and what the app needs to know.
+- **FIRST VIEWPORT:** Title bar with the command box, navigation at the left, ten days as stacks of blocks, and below them Next, Due soon and Needs you.
+- **FORM:** The block returns everywhere: at its hour in the calendar, as weight and score on the course page, draining as the study timer, as a preview in chat.
 - **FINISH:** "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"

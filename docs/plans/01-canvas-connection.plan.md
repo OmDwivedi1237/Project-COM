@@ -15,7 +15,7 @@ Inside a part, "this plan" means that part, and "Task 3" means that part's Task 
 | # | Decision | Default until you say otherwise |
 |---|---|---|
 | 1 | **Before this section starts**: update Rust once with `rustup update stable`. The PC has 1.92, and the libraries ask for 1.96. | None. Task 1 checks it and stops if it is older. Everything else that is needed was there on 27 December 2026 ([list](SHARED.md#what-the-pc-needs-to-build-it)). |
-| 2 | **The new look.** No screen is built until `DESIGN.md` is replaced and says that you approved it. | Tasks 1 to 7 and 9 to 11 are built without screens. Task 8 and the pages of the others wait ([rule 12](SHARED.md#rules-for-every-plan)). |
+| 2 | The look of the screens. | Done: approved on 27 December 2026 ([DESIGN.md](../../DESIGN.md)). |
 | 3 | Install the finished app with its `-setup.exe`. It isn't signed, so Windows may warn you ([what you will see](SHARED.md#a10-installer-versions-and-updates)). | A chat builds the installer and never runs it. |
 | 4 | Start with Windows, after you sign in, hidden in the tray. | On in the installed app, with a switch in Settings. |
 | 5 | Turn on Windows **device encryption** (Settings, Privacy & security, Device encryption). It is what protects your data if the PC is stolen. | The app works without it, and Settings recommends it. |
@@ -301,7 +301,7 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 | `crates/engine/src/core/`: `config`, `errors`, `secret`, `log`, `database`, `owner_db`, `secret_store`, `settings`, `activity`, `jobs`, `registry`, `platform`, `file_store`, `http`, `caller`, `phone_listener`, `access_guard`, `routes` | CREATE | Foundation |
 | `crates/engine/src/backup/`: `backup.rs`, `restore.rs`, `export.rs`, `delete_all.rs`, `pending.rs`, `routes.rs` | CREATE | S1-32, S1-35, S1-36 |
 | `src/web/main.tsx`, `src/web/core/` (`AppShell.tsx`, `StatusLine.tsx`, `call-api.ts`, `use-api.ts`, `show-time.ts`), `src/web/settings/`, `src/web/api-types/` (generated) | CREATE | Shell and Settings |
-| `src/web/core/styles.css`, `src/web/core/fonts/` | EXISTS | Belongs to the rejected look. Replaced together with `DESIGN.md`, not by this plan. |
+| `src/web/core/styles.css`, `src/web/core/screens.css`, `src/web/core/fonts/` | EXISTS | The approved look. Add to it only what `DESIGN.md` allows. |
 | `scripts/setup.mjs` | CREATE | `npm run setup`: tools and files with a fixed version and hash |
 | `tests/`: `Cargo.toml`, `rules/`, `engine/`, `architecture.rs`, `support/` (`make_test_app.rs`, `bin/test_app.rs`), `e2e/`, `window/` | CREATE | Tests |
 
@@ -326,8 +326,8 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 | Free space on the disk of the repo | 15 GB | Make room |
 
 - **IMPLEMENT**: the workspace (`src-tauri`, `crates/rules`, `crates/engine`, `tests`), written by hand and not with a starter kit. Migration `0001-core.sql` with only `owner` and `job_run`; a job `tick` that writes its time each minute; `GET /api/health` that reads it; a plain page that shows it. The page has no styling and is no screen in the sense of the look.
-- **IMPLEMENT**: `api.rs` and `call-api.ts` with [the envelope](SHARED.md#a2-one-interface-for-window-and-phone), and an address that doesn't begin with `/api/` is refused. `window.rs` with `open_window()`, `tray.rs`, `--hidden`, single instance as the first plugin, `prevent_exit` on the last window. CSP and capability exactly as in [A9](SHARED.md#a9-permissions-csp-and-what-the-web-side-may-do). `tauri.dev.conf.json` as in [A4](SHARED.md#a4-the-database).
-- **IMPLEMENT**: the app's name stands only in `tauri.conf.json`, and Rust reads it from there. Identifier `io.github.project-com.desktop`, for development with `.dev` at the end. The icon is a plain placeholder until the new look exists.
+- **IMPLEMENT**: `api.rs` and `call-api.ts` with [the envelope](SHARED.md#a2-one-interface-for-window-and-phone), and an address that doesn't begin with `/api/` is refused. `window.rs` with `open_window()`, `tray.rs`, `--hidden`, single instance as the first plugin, `prevent_exit` on the last window. CSP and capability as in [A9](SHARED.md#a9-permissions-csp-and-what-the-web-side-may-do), without the title bar: the window keeps Windows' own frame until Task 8 brings ours. `tauri.dev.conf.json` as in [A4](SHARED.md#a4-the-database).
+- **IMPLEMENT**: the app's name stands only in `tauri.conf.json`, and Rust reads it from there. Identifier `io.github.project-com.desktop`, for development with `.dev` at the end. The icon is a plain placeholder: a few blocks in the course colors of `DESIGN.md`.
 - **IMPLEMENT**, for this task only: routes `/api/test/error`, `/api/test/picture`, `/api/test/upload` and `/api/test/panic`, compiled only with the feature `test-routes`, never in the installer build.
 - **GOTCHA**: a release build started from `target\` is "the installed app" for Windows. So with `STUDY_HOME` set, the app never touches start with Windows, and every build that a chat starts has it set to a temporary folder.
 - **VALIDATE**: the seven proofs of [A12](SHARED.md#a12-what-part-01a-task-1-has-to-prove). A chat checks 2 and 5 to 7 with `cargo test` and Playwright on WebView2's debugging port, and 3 and 4 by starting and ending the programs it built, reading `job_run`, and asking Windows for the windows of the process. The tray's menu, and 1 with a real installation, are the owner's: Task 11. Write the size of the installer, the build time and the memory with an open and a closed window into the build log.
@@ -409,11 +409,11 @@ Settings from the environment, checked once in `config.rs`: `STUDY_HOME`, `STUDY
 - **GOTCHA**: another program on this PC can knock on the port with made-up headers while phone access is on. Accepted ([A6](SHARED.md#a6-the-phone)), and written in Settings.
 - **VALIDATE**: one test for each table row; each `pc_only` route as the phone (403), and the marked routes are exactly those of a written list in the test, which follows [A2](SHARED.md#a2-one-interface-for-window-and-phone); a header that claims to be the window (ignored); `/api/open` with `http:`, `file:`, `javascript:` and a path (refused); a test over all routes that no `GET` changes the database; the listener doesn't answer on the wifi address.
 
-#### 01a, Task 8: Web shell (waits for the approved `DESIGN.md`)
+#### 01a, Task 8: Web shell
 - **ACTION**: Build the shell, status line and Settings page.
 - **IMPLEMENT**: `useApi(path)` loads through `callApi`, and returns `loading`, `data` or `error`. It refreshes when the screen is shown again and every 60 seconds. `StatusLine` lists problems in words, in an `aria-live` area.
 - **IMPLEMENT**: `show-time.ts` shows a moment in a given time zone, using `Intl`. It decides nothing. Exactly midnight reads "Mon Oct 5, 12:00 am (midnight tonight)", dated to the evening it ends, never as the next morning.
-- **IMPLEMENT**: the look, the parts and their names come from `DESIGN.md`. Whatever it says, there is a "skip to content" link, visible focus, real buttons and labels, nothing told by color alone, and use at 320 px width.
+- **IMPLEMENT**: the look, the parts and their class names come from `DESIGN.md` and the pages in `docs/design/`. The shell is the title bar and `.nav`, with only the screens that exist. The title bar brings its five window permissions ([A9](SHARED.md#a9-permissions-csp-and-what-the-web-side-may-do)). On the phone it is left out. The command box comes with quick add (Section 3). In any case there is a "skip to content" link, visible focus, real buttons and labels, nothing told by color alone, and use at 320 px width.
 - **IMPLEMENT**: an outside link is one component, `OutsideLink.tsx`: in the window it calls `/api/open`, on the phone it is a plain link with `rel="noopener noreferrer"`.
 - **GOTCHA**: the CSP blocks `style="..."` in HTML and styles that a script adds as text. React's `style` property is allowed, since it sets each value through the page's own script.
 - **VALIDATE**: Playwright opens Settings with the keyboard only, at phone and desktop width, as window and as phone (no `pc_only` part is shown). `show-time.ts` for 11:59 pm, midnight, a clock change and a PC in another time zone. `test:window`: the real window shows Settings, and an outside link opens nothing inside.
@@ -567,7 +567,7 @@ Connect Canvas                                     Step 2 of 3
 
 | Touchpoint | Behavior |
 |---|---|
-| Status line, every screen. On the phone "Replace it in the app on your PC" stands in place of [Replace token], since only the window may do it. | "Working, synced 12 min ago", "Expires in 3 days. [Replace token]", "Expired. Showing data from Tue 4:10 pm", "Blocked by your school", "Offline" |
+| Status line, every screen. On the phone "Replace it in the app on your PC" stands in place of [Replace token], since only the window may do it. | "Working, synced 12 min ago", "Expires in 3 days. [Replace token]", "Expired. Showing data from Tue 4:10", "Blocked by your school", "Offline" |
 | Courses screen | Each course: last sync, what was read, what is blocked, recent changes. [Sync now] |
 | Replace token | One box and one date, under a minute. The old token stays until the new one is proven. |
 

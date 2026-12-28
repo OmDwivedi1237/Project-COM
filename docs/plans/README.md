@@ -1,6 +1,6 @@
 # The implementation plans
 
-This folder says how to build the study assistant, step by step: one implementation plan for each PRD section. They are ready to build from, so no further plan is needed on top. The [build log](../BUILD-LOG.md) says what is built. **The app is one Tauri desktop app for Windows with everything inside it.** **How it looks is being redone**: no screen is built until [DESIGN.md](../../DESIGN.md) is replaced and approved. **What** the app should do is in the [main PRD](../PRD.md) and `docs/prd/`. **How** to build it is here. [SHARED.md](SHARED.md) holds the rules, the shared names, the decisions and every mistake found so far.
+This folder says how to build the study assistant, step by step: one implementation plan for each PRD section. They are ready to build from, so no further plan is needed on top. The [build log](../BUILD-LOG.md) says what is built. **The app is one Tauri desktop app for Windows with everything inside it.** **How it looks** is in [DESIGN.md](../../DESIGN.md), approved by the owner. **What** the app should do is in the [main PRD](../PRD.md) and `docs/prd/`. **How** to build it is here. [SHARED.md](SHARED.md) holds the rules, the shared names, the decisions and every mistake found so far.
 
 ## Build order
 
@@ -40,7 +40,7 @@ Soonest first. Everything else has a safe default, listed under "Needs the user"
 
 - **Now:** send the school the 0E message, since the answer can take two weeks. The app is built first, against a fake Canvas. Your token comes in after part 01b: [Tasks 11 and 12](00-prove-the-risks.plan.md).
 - **00, after the Canvas test:** iPhone or Android? Is the PC on most of the day? Does the GitHub repo stay public? Find the slides of 10 lectures by hand, and write the answer lists. Install Ollama, ntfy and Tailscale (rename the PC first if its name contains yours). Read the five results and say go or stop.
-- **Before 01a:** run `rustup update stable` once. Approve the new look, or the screens wait.
+- **Before 01a:** run `rustup update stable` once.
 - **01a:** install the finished app and go through its short list. Turn on Windows device encryption. Choose a second backup folder, or none.
 - **01b:** decide if the app may use the real Canvas. Compare two courses with Canvas by hand.
 - **02a, 02b, 02c:** choose the AI model from the 0C results. Confirm term dates and breaks. Write down DormWay's mistakes, and all graded items of each course, to compare.
@@ -59,8 +59,7 @@ Soonest first. Everything else has a safe default, listed under "Needs the user"
 1. Read the [build rules](../../.claude/build-rules.md). Every new chat loads them by itself: branches, commits, skills, reviews, and what only you can do.
 2. Start one new chat for the section and say: "Build Section 1." It works on its own branch, cut from `develop`.
 3. When it is merged into `develop`, read its entry in the [build log](../BUILD-LOG.md). It also says how to undo it.
-4. While the new look isn't approved, a section is built and merged without its screens. They come later, in one chat for each section: "Build the screens of Section 1." ([rule 12](SHARED.md#rules-for-every-plan))
-5. Plan files stay where they are. Later sections still need them.
-6. Do the checks marked "by the user" yourself. They don't hold up the next section, but a section is finished only when its "Done when" list in the PRD is ticked.
+4. Plan files stay where they are. Later sections still need them.
+5. Do the checks marked "by the user" yourself. They don't hold up the next section, but a section is finished only when its "Done when" list in the PRD is ticked.
 
 **Section 0 is different.** Most of it is your own work. An AI may write the small scripts, but only you run the ones that touch Canvas, and you never paste a token or private results into a chat. If something turns out different from a plan, fix the plan first and note it in SHARED.md.

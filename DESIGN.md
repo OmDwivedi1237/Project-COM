@@ -1,374 +1,339 @@
 ---
 name: Project COM
-description: A student's day drawn as a transit timetable, flat, calm and easy to read.
+description: A student's days drawn as a skyline of colored blocks. Dark or light, flat, and useful first.
 colors:
-  ground: "#f2f6f4"
-  ground-dark: "#101614"
-  surface: "#ffffff"
-  surface-dark: "#1a2220"
-  ink: "#14201c"
-  ink-dark: "#e8eeeb"
-  ink-soft: "#4a5a54"
-  ink-soft-dark: "#a6b4ae"
-  rule: "#d0dad6"
-  rule-dark: "#2f3a36"
-  control-edge: "#71817a"
-  control-edge-dark: "#7a8a83"
-  shell: "#12382e"
-  shell-dark: "#0b2720"
-  on-shell: "#f3f8f6"
-  on-shell-soft: "#bcd0c8"
-  action: "#14503f"
-  action-dark: "#8fd3ba"
-  action-hover: "#0d3b2e"
-  action-hover-dark: "#b0e4d1"
-  on-action: "#ffffff"
-  on-action-dark: "#0c2019"
-  urgent: "#983200"
-  urgent-dark: "#ffb48c"
-  urgent-tint: "#fdeee5"
-  urgent-tint-dark: "#38211a"
-  on-course: "#ffffff"
-  course-blue: "#1f5fbf"
-  course-blue-line-dark: "#7fb0ff"
-  course-teal: "#0b6b7a"
-  course-teal-line-dark: "#5cc3d3"
-  course-green: "#2a7036"
-  course-green-line-dark: "#7cc98a"
-  course-olive: "#635d10"
-  course-olive-line-dark: "#c9c05a"
-  course-brown: "#885224"
-  course-brown-line-dark: "#dda375"
-  course-magenta: "#ab2970"
-  course-magenta-line-dark: "#f08abf"
-  course-violet: "#6845b3"
-  course-violet-line-dark: "#b79cf5"
-  course-slate: "#4c5b70"
-  course-slate-line-dark: "#a7b6cc"
+  frame: "#e7e6e3"
+  frame-dark: "#161618"
+  surface: "#fcfcfb"
+  surface-dark: "#1e1e21"
+  raised: "#efeeec"
+  raised-dark: "#29292d"
+  selected: "#fcfcfb"
+  selected-dark: "#29292d"
+  rule: "#dddcd8"
+  rule-dark: "#323237"
+  button-edge: "#d0cfcb"
+  button-edge-dark: "#3b3b41"
+  control-edge: "#86858b"
+  control-edge-dark: "#77767d"
+  ink: "#1a1a1c"
+  ink-dark: "#f1f0ee"
+  ink-soft: "#5c5b61"
+  ink-soft-dark: "#a5a4a8"
+  on-ink: "#fcfcfb"
+  on-ink-dark: "#1a1a1c"
+  on-course: "#1a1a1c"
+  busy: "#e3e2df"
+  busy-dark: "#2b2b2f"
+  course-coral: "#ef897a"
+  course-blue: "#74bdfb"
+  course-yellow: "#f2c04e"
+  course-violet: "#ae84e2"
+  course-green: "#75d8af"
+  course-pink: "#fc5cbc"
+  course-ice: "#d0e1f8"
+  course-lime: "#97b20d"
+  course-none: "#9a99a0"
 typography:
   time:
-    fontFamily: "Figtree, system-ui, sans-serif"
-    fontSize: "3.5rem"
-    fontWeight: 700
-    lineHeight: 1
-    letterSpacing: "-0.02em"
-  title:
-    fontFamily: "Figtree, system-ui, sans-serif"
-    fontSize: "1.75rem"
-    fontWeight: 700
-    lineHeight: 1.25
-  heading:
-    fontFamily: "Figtree, system-ui, sans-serif"
-    fontSize: "1.375rem"
-    fontWeight: 700
-    lineHeight: 1.25
-  row:
-    fontFamily: "Figtree, system-ui, sans-serif"
-    fontSize: "1.125rem"
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "2.75rem"
     fontWeight: 600
-    lineHeight: 1.25
-  body:
-    fontFamily: "Figtree, system-ui, sans-serif"
+    lineHeight: 1
+    letterSpacing: "-0.04em"
+  title:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "1.625rem"
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: "-0.025em"
+  lead:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "1.1875rem"
+    fontWeight: 500
+    lineHeight: 1.4
+    letterSpacing: "-0.015em"
+  large:
+    fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "1rem"
-    fontWeight: 400
-    lineHeight: 1.5
-  small:
-    fontFamily: "Figtree, system-ui, sans-serif"
+    fontWeight: 600
+    lineHeight: 1.4
+  body:
+    fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
-    lineHeight: 1.5
+    lineHeight: 1.4
+  small:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 400
+    lineHeight: 1.4
+  tiny:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "0.75rem"
+    fontWeight: 500
+    lineHeight: 1.4
 rounded:
-  tag: "4px"
+  block: "5px"
   control: "6px"
   panel: "10px"
 spacing:
-  "1": "0.25rem"
-  "2": "0.5rem"
-  "3": "0.75rem"
-  "4": "1rem"
-  "6": "1.5rem"
-  "8": "2rem"
-  "12": "3rem"
+  gutter: "28px"
+  gutter-phone: "16px"
 components:
   button:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.raised}"
     textColor: "{colors.ink}"
     rounded: "{rounded.control}"
-    padding: "0.25rem 1rem"
-    height: "2.5rem"
+    padding: "0 14px"
+    height: "34px"
   button-main:
-    backgroundColor: "{colors.action}"
-    textColor: "{colors.on-action}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-ink}"
     rounded: "{rounded.control}"
-    padding: "0.25rem 1rem"
-    height: "2.5rem"
-  button-main-hover:
-    backgroundColor: "{colors.action-hover}"
-    textColor: "{colors.on-action}"
+    padding: "0 14px"
+    height: "34px"
   input:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.control}"
-    padding: "0.25rem 0.75rem"
-    height: "2.5rem"
-  next:
-    backgroundColor: "{colors.course-blue}"
+    padding: "6px 10px"
+    height: "34px"
+  block:
+    backgroundColor: "{colors.course-yellow}"
     textColor: "{colors.on-course}"
-    rounded: "{rounded.panel}"
-    padding: "1.5rem"
-  tag-urgent:
-    backgroundColor: "{colors.urgent-tint}"
-    textColor: "{colors.urgent}"
-    rounded: "{rounded.tag}"
-    padding: "0.05em 0.5em"
+    rounded: "{rounded.block}"
+    padding: "4px 9px"
   problem:
-    backgroundColor: "{colors.urgent-tint}"
+    backgroundColor: "{colors.raised}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.control}"
-    padding: "0.75rem 1rem"
+    padding: "10px 28px"
   float:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.panel}"
-    padding: "1.5rem"
+    padding: "20px 22px"
 ---
 
 # Design System: Project COM
 
-The real stylesheet is [`src/web/core/styles.css`](src/web/core/styles.css). Open [`today.html`](docs/design/today.html) and [`states.html`](docs/design/states.html) in a browser to see it in use, and copy their HTML. If this file and the stylesheet disagree, the stylesheet wins: then fix this file.
+**Approved by the owner on 27 December 2026.** The look is called Skyline.
+
+The real thing is [`styles.css`](src/web/core/styles.css) (everything shared) and [`screens.css`](src/web/core/screens.css) (what only one screen uses). Six pages show it in use: [`today.html`](docs/design/today.html), [`calendar.html`](docs/design/calendar.html), [`course.html`](docs/design/course.html), [`study.html`](docs/design/study.html), [`chat.html`](docs/design/chat.html) and [`states.html`](docs/design/states.html). Open them in a browser and copy their HTML and class names. If this file and the stylesheets disagree, the stylesheets win: then fix this file.
 
 ## Overview
 
-**Creative North Star: "The Transit Timetable"**
+**Creative North Star: "The Skyline"**
 
-The day is a line you travel, not a dashboard you monitor. Times stand in a column, a colored line runs down the page, and a stop marks where something starts. One large panel says what is next, where and when.
+Your time is a row of buildings. Each day is a stack of blocks, a block is as tall as it is long, and its color is the course. One look says which day is full, which is free, and what moved.
 
-The look is flat, calm and exact: a cool, pale ground, a dark spruce bar, one clear typeface, and one flat color for each course. Most of a screen is text on the ground, separated by space and thin rules. Color carries meaning, so there is little of it.
+Everything around the blocks is quiet: black, white and warm gray, one clear typeface, thin rules. The blocks carry all the color, so color always means a course.
 
-The look is settled. A new screen uses these parts and tokens, and adds a part only when none of them fits.
+The same block returns on every screen. In the calendar it sits at its hour. On the course page its width is what a part of the grade counts, and its height is the score. While studying it drains as the time runs out. In chat it shows the week as it would be. Nobody has to learn a second picture.
+
+The look is settled. A new screen uses these parts and adds one only when none of them fits.
 
 **Key Characteristics:**
 
-- What is next is the largest thing on Today.
-- Lists have thin rules between rows, not a card around each item.
-- Each course has one flat color, always next to its name.
-- Light and dark are equal, and both come from the same tokens.
-- Only floating things have a shadow.
+- Blocks of time are the picture. There are no other decorations.
+- Color belongs to courses. Buttons, links, warnings and the app itself are black, white and gray.
+- Solid is study, tinted is a class, dashed is where something was, outlined is new or moved.
+- Dark and light are equal, and both come from the same variables.
+- Dense enough to see a week at once, with one large thing on each screen.
 
 ## Colors
 
-Cool greens and greys for the app, one flat color for each course, and one rust color for what is urgent.
+Gray for the app, eight clear colors for courses.
 
-Every theme color is one CSS variable that holds both values: `--ground: light-dark(#f2f6f4, #101614)`. The app follows the system's setting through `color-scheme: light dark` on `:root`. So write `var(--ink)` once and both themes work. Never write a second dark rule or a `prefers-color-scheme` query for colors. In the list at the top of this file, names that end in `-dark` are the dark halves, not separate variables.
-
-### Primary
-
-| Variable | Light | Dark | Use it for |
-|---|---|---|---|
-| `--action` | `#14503f` | `#8fd3ba` | Links, the main button, the focus ring, the Now marker |
-| `--action-hover` | `#0d3b2e` | `#b0e4d1` | The same things under the pointer |
-| `--on-action` | `#ffffff` | `#0c2019` | Text on `--action` |
-| `--shell` | `#12382e` | `#0b2720` | The navigation bar only |
-| `--on-shell` | `#f3f8f6` | `#f3f8f6` | Current and hovered items in the bar |
-| `--on-shell-soft` | `#bcd0c8` | `#bcd0c8` | The other items in the bar |
-
-### Secondary
-
-| Variable | Light | Dark | Use it for |
-|---|---|---|---|
-| `--urgent` | `#983200` | `#ffb48c` | Urgent words, problems and field errors |
-| `--urgent-tint` | `#fdeee5` | `#38211a` | The background behind them |
-
-### Tertiary: course colors
-
-Set `data-course` on the element. It sets two variables:
-
-- `--course` is a fill. It is the same in both themes and carries white text. Only `.next` uses it.
-- `--course-line` draws lines and dots. It equals `--course` in light and gets brighter in dark.
-
-| `data-course` | `--course`, and the line in light | `--course-line` in dark |
-|---|---|---|
-| `blue` | `#1f5fbf` | `#7fb0ff` |
-| `teal` | `#0b6b7a` | `#5cc3d3` |
-| `green` | `#2a7036` | `#7cc98a` |
-| `olive` | `#635d10` | `#c9c05a` |
-| `brown` | `#885224` | `#dda375` |
-| `magenta` | `#ab2970` | `#f08abf` |
-| `violet` | `#6845b3` | `#b79cf5` |
-| `slate` | `#4c5b70` | `#a7b6cc` |
-
-Without `data-course`, both variables have the slate values. Use that for a course with no color yet.
+Every color is one variable that holds both themes: `--ink: light-dark(#1a1a1c, #f1f0ee)`. The app follows the system's setting. Write `var(--ink)` once and both work: never a second dark rule. In the list at the top of this file, names that end in `-dark` are the dark halves, not variables.
 
 ### Neutral
 
 | Variable | Light | Dark | Use it for |
 |---|---|---|---|
-| `--ground` | `#f2f6f4` | `#101614` | The page |
-| `--surface` | `#ffffff` | `#1a2220` | Buttons, inputs, the quiet panel, floating things |
-| `--ink` | `#14201c` | `#e8eeeb` | Normal text |
-| `--ink-soft` | `#4a5a54` | `#a6b4ae` | Second-level text: rooms, reasons, sources. Class `.soft` |
-| `--rule` | `#d0dad6` | `#2f3a36` | Thin rules, free time on the day line, loading shapes |
-| `--control-edge` | `#71817a` | `#7a8a83` | The edge of a button or input |
+| `--frame` | `#e7e6e3` | `#161618` | Around the page: title bar, navigation, the ground of a choice |
+| `--surface` | `#fcfcfb` | `#1e1e21` | The page |
+| `--raised` | `#efeeec` | `#29292d` | Buttons, quotes, your own chat messages, the problem line |
+| `--selected` | `#fcfcfb` | `#29292d` | The current page in the navigation, the pressed part of a choice |
+| `--rule` | `#dddcd8` | `#323237` | Thin rules |
+| `--button-edge` | `#d0cfcb` | `#3b3b41` | The edge of a button. Its words already say that it is one |
+| `--control-edge` | `#86858b` | `#77767d` | The edge of inputs and checkboxes, and the dashed scale lines |
+| `--ink` | `#1a1a1c` | `#f1f0ee` | Text, the main button, focus, the line for now |
+| `--on-ink` | `#fcfcfb` | `#1a1a1c` | Text on `--ink` |
+| `--ink-soft` | `#5c5b61` | `#a5a4a8` | Second-level text. Class `.soft` |
+| `--busy` | `#e3e2df` | `#2b2b2f` | Busy time that is no course, and loading shapes |
+
+### Tertiary: course colors
+
+Set `data-course` on the element or around it. The values are `coral`, `blue`, `yellow`, `violet`, `green`, `pink`, `ice` and `lime`. Give them out in this order. Without one, everything is gray (`#9a99a0`).
+
+| Variable | What it is |
+|---|---|
+| `--course` | The fill, the same in both themes, always with `--on-course` (`#1a1a1c`) on it |
+| `--course-tint` | 22 percent of it on the page: the fill of a class |
+| `--course-ink` | It as text, dark in light and light in dark: words on a tint, dashed edges, flags |
+| `--course-edge` | A darker edge in light, so pale fills stand out from white. Transparent in dark |
+
+The first five stay apart from each other with red-green color blindness (at least 8.1 in OKLab, where 8 is the target). With all eight in use the closest pair is 6.2, which is only fine because of the next rule.
 
 ### Named Rules
 
-**The Color and Name Rule.** A course color comes only from `data-course`, and the course's name always stands with it. In a list, use `.course`. On the day line and in the Next panel, the name is in the words, such as "Stats lecture".
+**The Color and Name Rule.** A course color never stands alone. Every block, flag and dot carries the course's name in words: visible where there is room ("Chem, tonight 11:59"), else in an `.sr-only`. In a block the hidden words are the course, the length and the state: ", Stats, 1 h 15 min, class". A block without a visible time starts them with the time. On the phone, the other days on Today are only shapes: their words stay in the page for screen readers, and the whole day opens the calendar.
 
-**The Urgent Rule.** Urgent is a color, an icon and words together, never color alone. Keep it for something the student must act on now, so that red never piles up.
+**The No Other Color Rule.** Nothing else has a color. Urgent is an alert icon and bold words. So red never piles up, and a course can be coral.
 
 ## Typography
 
-**Font:** Figtree (then `system-ui, sans-serif`), served by the app from `src/web/core/fonts`. It is the only family. Weights are 400, 600 and 700.
+**Font:** Geist (then `system-ui, sans-serif`), served by the app from `src/web/core/fonts`. It is the only family. Weights are 400, 500 and 600.
 
 ### Hierarchy
 
-| Role | Size | Weight | Line height | Use it for |
-|---|---|---|---|---|
-| `--text-time` | 3.5rem, on phones 2.75rem | 700 | 1 | The time in `.next`, nothing else. Tracking is -0.02em |
-| `--text-title` | 1.75rem | 700 | 1.25 | `h1`, and what is next (line height 1.2) |
-| `--text-heading` | 1.375rem | 700 | 1.25 | `h2`, one for each part of a screen |
-| `--text-row` | 1.125rem | 600 | 1.25 | `h3`, the title of a row, stop or question |
-| `--text-body` | 1rem | 400 | 1.5 | Everything else |
-| `--text-small` | 0.875rem | 400 | 1.5 | Sources and side notes (`.small`, `.quote`). Tags and the count use it at 700 |
+| Variable | Size | Use it for |
+|---|---|---|
+| `--text-time` | 2.75rem, weight 600 | The time of what is next. 3.25rem on phones and in the timer |
+| `--text-title` | 1.625rem, weight 600 | `h1`. 1.5rem on phones |
+| `--text-lead` | 1.1875rem, weight 500 | The one sentence a page is about, and scores in blocks |
+| `--text-large` | 1rem | The name of what is next, a question, the app's answers in chat, the title of a side panel |
+| `--text-body` | 0.875rem | Everything else. `h2` is this size at weight 600 |
+| `--text-small` | 0.8125rem | Blocks, second lines, quotes. `h3` is this size at weight 600 |
+| `--text-tiny` | 0.75rem | Times in blocks, scale lines, tags. Nothing is smaller |
 
-Use real headings in order. The elements already have the right size. Paragraphs stop at `70ch`.
+Use real headings in order. Paragraphs stop at `70ch`. Figures are tabular on the whole page.
 
 ### Named Rules
 
-**The Timetable Rule.** Write times with am or pm: "11:00 am", "tonight 11:59 pm", "Tue 4:10 pm". Write lengths as "45 min" or "2 h 45 min", and dates as "Mon Oct 12". Put times in a `time` element with `datetime`. The page uses tabular figures, so times line up in a column. Only the large time in `.next` turns them off.
+**The Plain Time Rule.** Write "Friday 10:00", "in 25 min", "1 h 30 min". On a screen, a time from 8:00 in the morning to 7:59 in the evening stands without am or pm, so "1:00" is the afternoon. Any other time has am, pm or a word such as "tonight 11:59". Messages to the phone and questions about a date always have am or pm. Exactly midnight follows plan 01a, Task 8. Put a single time in a `time` element with `datetime`.
 
 ## Layout
 
-- **Page:** `.page` on `main`, at most 76rem wide and centered. Padding is 1.5rem on top, 2rem at the sides and 3rem below.
-- **Top of a page:** `.page-head` holds the `h1`, the age of the data in `.soft`, and at most one short form, which moves to the right.
-- **Spacing:** use `--space-1` (0.25rem), `--space-2` (0.5rem), `--space-3` (0.75rem), `--space-4` (1rem), `--space-6` (1.5rem), `--space-8` (2rem) and `--space-12` (3rem). Keep things that belong together 0.25 to 1rem apart, and parts of a screen 2 to 3rem apart.
-- **Today:** `.today` is a grid of 3 to 2 columns. Next and the day are on the left, Due and Needs you on the right. If nothing is due, leave the `.due` section out and Needs you moves up.
-
-Two breakpoints, both `max-width`:
+- **Window:** a title bar of 40px, the navigation at the left (212px), and the page with one rounded corner. `body` is the grid, and only `main` scrolls.
+- **Narrow windows:** the title bar stays in the app at every width, because the window has no other Close button. Only the phone leaves it out. The pages in `docs/design` hide it with `.desktop-only`, which the app doesn't set.
+- **Page:** `main` > `.page`. `.page-head` holds the `h1`, one line about it, and at most one choice or two buttons at the right. `--gutter` is 28px, on phones 16px.
+- **Today and Course:** a large picture, and three `.panel` side by side at the foot. What is next needs no scrolling: on a long day the hours get lower, and in windows lower than 43rem the panels stand above the days. The known limit: a day of more than about 12 hours, or of about 10 together with a `.problem`, in a window under about 730px, pushes its buttons below the edge.
+- **Calendar, Study, Chat:** `.split` with a `.side` of 304px (Chat 380px). These fill the window, and their parts scroll.
+- **Settings, Activity, Needs you, setup:** `.column`, at most 48rem wide, with 32px between its parts.
+- **Spacing:** 8px between buttons, 12px under a heading, 16px before actions, 18 to 24px inside a panel.
 
 | Width | What changes |
 |---|---|
-| 60rem (960px) | `.today` becomes one column, in the order of the HTML: Next, Due, the day, Needs you |
-| 44rem (704px) | Phone: the bar moves to the bottom, controls grow to 2.75rem (44px), side padding is 1rem |
+| 85rem (1360px) | The names under the grade picture may take two lines |
+| 68rem (1088px) | What stood side by side stands in one column. Today shows 7 days instead of 10. The timer stands above the slide, without the list below it. Chat leaves its side panel out |
+| 60rem (960px) | The grade picture lies on its side |
+| 44rem (704px) | Phone: navigation at the bottom, controls 44px high. The calendar becomes a list of days, the timer becomes a bar |
+| 22rem (352px) | Times leave the narrow blocks on Today |
 
-No screen scrolls sideways at 320px. In a grid, use `minmax(0, 1fr)` for text, and `overflow-wrap: anywhere` for titles that come from Canvas.
+No screen scrolls sideways at 320px. Use `minmax(0, 1fr)` for grid columns with text.
 
 ## Elevation & Depth
 
-The page is flat. Space and thin rules separate things. `--surface` lifts a control or panel from the ground without a shadow.
+The page is flat. A lighter or darker gray says what lies on what.
 
 **Shadow Vocabulary**
 
-- **`--float`** (`0 8px 24px rgb(10 30 24 / 0.18)`): only for things that lie above the page, such as the quick add form, a menu or a dialog. Use the class `.float`.
+- **`--float`** (`0 8px 24px rgb(0 0 0 / 0.24)`): only for things above the page, such as the command box, a menu or a dialog. Class `.float`.
 
 **The Floating Rule.** If it scrolls with the page, it has no shadow.
 
-Layers in use: the phone bar has `z-index: 2`, the skip link 3.
-
 ## Shapes
 
-- `--radius-control` (6px): buttons, inputs, the problem line.
-- `--radius-panel` (10px): `.next`, `.next-quiet`, `.float`.
-- 4px: small tags and loading shapes.
-- Round: stops, course dots, the count and the Now marker.
-- Borders are 1px. The day line and its stops are 4px, and the mark for the current page is 3px.
-- Icons are outlines on a 24 by 24 grid with a 2px stroke, round ends and no fill. Use `<svg class="icon" aria-hidden="true">`. They take the size and color of the text. Reuse the ones in `today.html`: today, calendar, question, plus, menu, alert.
+- `--radius-block` (5px): blocks, checkboxes. `--radius-control` (6px): buttons, inputs, quotes. `--radius-panel` (10px): the corner of the page and floating things. The timer, chat messages and proposals have 8px.
+- Borders are 1px, dashed ones 1.5px. The line for now is 2px.
+- A course dot is a small rounded square, like a block seen from far away.
+- Icons are outlines on an 18 by 18 grid with a 1.6px stroke, round ends and no fill: `<svg class="icon" aria-hidden="true">`. They take the color of the text. Reuse the ones in `docs/design`.
 
 ## Components
 
-### Buttons
+### Blocks
 
-Calm and flat. At least 2.5rem high, and 44px on phones.
+The signature part: `.block`, inside something with `data-course`. First a `span` with the name, then a `small` with the time.
 
-| Class | Use it for | States |
+| Class | Looks | Means |
 |---|---|---|
-| `.button` | Every normal action | Hover: the edge turns `--ink`. Pressed: `--rule` background |
-| `.button .button-main` | The one main action of a view, such as Save | Hover: `--action-hover` |
-| `.link-button` | A small action that looks like a link, such as "Not now" | Hover: a thicker underline |
+| `.block` | Solid | Study time |
+| `.is-class` | Tinted | A class or an exam, fixed by the school |
+| `.is-gone` | Dashed, empty | Where it was before it moved, or what was missed or will go |
+| `.is-new` | A 2px outline | New, or moved here. Also the chosen one |
+| `.is-busy` | Gray | Busy time that belongs to no course |
 
-Not available: use `disabled`. While saving: use `aria-disabled="true"`, change the words to "Saving...", and ignore clicks in the code, because the button still receives them. Use `a` to go somewhere and `button` to do something. Both can have the class `.button`. Put buttons side by side in `.actions`, which wraps.
+What a look means also stands in words: `<span class="sr-only">, class</span>`. A block that opens something is an `a` or a `button`.
 
-**The One Main Action Rule.** A view has at most one `.button-main`. On Today the white button in the Next panel is the main action, so Today has none.
+**The Skyline** (`.skyline` > `article.day`): `--hours` on a block sets its height, `--hour` on the skyline is the height of one hour. `--most` on the skyline is the longest day in hours, and makes the hours lower when a day is longer than 6. The skyline is a `role="group"` with a label. The first in the HTML is the lowest, so a day reads from morning up to evening. The `.day-name` stands below, opens that day, and says in hidden words how much is planned (", 5 h 15 min planned"). `.flag` on top is what is due. `.now-line` is now. `.scale` is a line for 6 hours to compare days with. **It is not the study limit**, because classes don't count for that.
 
-After "Done", the button becomes "Undo" in the same place, the row gets `.soft`, a `role="status"` line says "Marked done.", and the urgent tag is hidden.
+**The week** (`.week`): each day is a `section.week-column` with its heading, what is due, and its blocks. The scale of hours is hidden from screen readers. `--start` on a block counts hours from the first line, `--hours` is its length, and `--day-hours` says how many hours the grid shows. Blocks under an hour get `.is-short`. On the phone `.agenda` takes its place, with the same blocks in a list.
 
-### Tags
+**The grade picture** (`.grade`): `--weight` is the width, `--score` the height, both in percent. Dashed is what is still needed, `.grade-goal` the line of the next grade. A part of 5 percent or less gets `.is-thin`, without words beside the number. The sentence above it always says the same in words. Grades appear on the course page only ([plan 09](docs/plans/09-grades.plan.md)).
 
-`.tag-urgent` is the only tag: an alert icon and capital words, such as "NOT HANDED IN", in `--urgent` with a 1.5px edge. It also works inside `.next`.
+**The timer** (`.timer`): `--left` is the percentage that remains. The words stand twice, and the second copy is `aria-hidden`.
 
-`.course` is a dot and the course's name: `<span class="course" data-course="teal">Chem</span>`.
+### Buttons and choices
+
+| Class | Use it for |
+|---|---|
+| `.button` | Every action. The edge gets stronger under the pointer |
+| `.button .button-main` | The one main action. At most one in each view |
+| `.button .button-icon` | Only an icon, with an `aria-label` |
+| `.choice` | Two to four views of the same thing. A `role="group"` with a label, and `aria-pressed` on each button |
+| `.check` | An `input type="checkbox"` with a label or `aria-label` |
+
+Not available: `disabled`. While saving: `aria-disabled="true"`, the words change to "Saving...", and the code ignores clicks. Both turn dashed. Put buttons side by side in `.actions`. A link that acts as a button is an `a` with the same classes. After "Done" the row stays where it is and offers Undo.
 
 ### Inputs
 
-`.fields` on the form puts 1rem between fields. `.field` holds a label and an `.input`, with 0.25rem between them. `.input` is for text, dates and selects. For an error, set `aria-invalid="true"` (the edge becomes 2px `--urgent`), and add a `.field-error` with the alert icon and words that say what to do. Connect it with `aria-describedby`. An input without a visible label needs an `aria-label`. `.quick-add` is the one-line form at the top of a page, and is hidden on phones, where the bar has Add.
+`.fields` on the form, `.field` around a label and an `.input`. For an error set `aria-invalid="true"`, and add a `.field-error` with the alert icon and words that say what to do, connected by `aria-describedby`.
 
 ### Navigation
 
-`.shell` > `.shell-inner` > `.app-name` and `.nav`. Mark the current page with `aria-current="page"`: the text turns brighter and bolder and gets a 3px line. `.count` shows how many questions wait. Start every page with the skip link, `<a class="skip" href="#content">`.
+`.nav` with `aria-current="page"`. On the PC: the screens, the courses with their next due day, and at the foot Settings and when Canvas was last read (it opens Activity). `.count` says how many questions wait. **Show only what exists already**: a section adds its screens when it builds them.
 
-On phones the same `.nav` becomes a fixed bar at the bottom, with an icon over each word: Today, Calendar, Needs you, Add, More. Items with `.desktop-only` leave the bar, and items with `.phone-only` appear only there. Every item in the bar needs an `.icon`. Check the bar at 320px when you add one.
+On phones the same `.nav` is the bar at the bottom, never with more than five items. In the end: Today, Calendar, Study, Chat, More. Until Study and Chat exist, Needs you and Add stand in their places. Until Today exists, it holds what there is: Courses and Settings. Settings then stays an ordinary `.nav-end`, because that is only hidden once `.nav` has a `.phone-only` item. The last sync stands in Settings on the phone, so its line in `.nav` gets `.desktop-only`. `.desktop-only` and `.phone-only` hide the rest. `.button-icon.phone-only` in the head of Today is quick add once Study is there.
 
-The bar never has more than five items. In the end they are Today, Calendar, Study, Chat, More. When Study arrives (Section 5), it takes the place of Add, which becomes a "+" button in `.page-head` on phones. When Chat arrives (Section 8), it takes the place of Needs you, which moves under More with its `.count` on More.
+Every page starts with the skip link, `<a class="skip" href="#content">`.
 
-`.page` leaves 6rem free below, so nothing hides behind the bar.
+### The title bar and the command box
 
-### Lists
+The window draws its own title bar: the name, the command box in the middle, and minimize, maximize and close. Dragging works on the empty parts. The rules for this are in [SHARED.md, A9](docs/plans/SHARED.md#a9-permissions-csp-and-what-the-web-side-may-do). In a browser on the PC the three buttons are left out.
 
-`ul.rows` > `li.row`: words on the left, one button on the right, a thin rule below. The title is an `h3.row-what`, and the course and time are in `.row-facts`. Use this for every list of things.
+`.command` opens a `.float` in the middle of the window, also with Ctrl K. Its words name only what works so far: first "Add something", later "Ask, add or find anything".
 
-### The Next panel
+### Lists and quotes
 
-`.next` with `data-course` is the only filled panel in the app, and appears once on Today. It has a heading ("Next, in 25 min"), `.next-time`, `.next-what`, a line with the place, and one `.button`, which turns white by itself. When nothing is left, use `.next-quiet`: a plain panel that says so and what comes tomorrow.
-
-### The day line
-
-The signature part. `ol.line` with one `li` for each stop. In it: `time`, `span.stop` and `.line-body`, in that order.
-
-- `data-course` on the `li` colors the line and the stop.
-- `.line-over`: it has ended. Soft text, a filled stop, a grey line.
-- `.line-now`: the current time, as a filled marker with the word "Now".
-- `.line-free`: free time, only a `.line-body`, such as "Free for 2 h 45 min".
-- A moved or added block says why: "Moved from ~~Mon 9:00 pm~~", with the old time in `<s>`.
-
-### Questions
-
-`.answers` > `.answer`: a button with the answer, and under it a `.quote` with where it comes from. Show the evidence for each answer. "Not now" is a `.link-button`.
+`ul.rows` for every list of things: a `div` with `b` and `small`, then a dot or one button. `.quote` with a `cite` shows where a fact comes from. `.course` is a dot and the course's name, above a title.
 
 ### Messages, empty and loading
 
-- `.problem`: old data or a lost connection. It stands above everything else, with an alert icon, what broke, how old the data is, and one way to fix it.
-- Empty: one plain sentence, such as "Nothing is waiting for you." No picture.
-- `.waiting`: a grey shape where content will come, without movement. Put it in an element with `role="status"` and an `aria-label`.
+- `.problem`: old data or a lost connection, first thing in `main`, above the page. What broke, how old the data is, one way to fix it. `StatusLine` from the plans is this part: one `.problem` for each problem, the most serious first, inside one `aria-live="polite"`. With no problem it shows nothing here, and the words are in the last line of `.nav`, such as "Synced 12 min ago". Until Activity exists, that line opens Settings.
+- `.urgent` on a second line: alert icon and bold words, for what the student must act on now.
+- `.tag`: "Maybe" and "AI-generated".
+- Something that can't be undone, such as "Delete everything", is a `.field` right in the page: what goes away, the word to type, then the button. No dialog.
+- Empty: one plain sentence. No picture.
+- `.waiting`: gray shapes without movement, in a `role="status"` with an `aria-label`.
 
-### Floating things
+### Chat
 
-`.float` gives the surface, edge, padding and shadow. It sets no position. A form in it also gets `.fields`.
+`.mine` is a gray box at the right, `.reply` is plain text. A change is a `.proposal`: a list with checkboxes and one main button. Nothing is saved before that button. On the PC the side panel shows the week as it would be, as a small skyline.
 
 ### Access and settings
 
-- **Focus:** a 3px outline in `--action`, 2px away. In the bar it is `--on-shell`, and in `.next` it is white. Never remove it.
-- **`hidden`:** the attribute works on every part, also on those with their own `display`. Use it instead of a new class.
-- **High contrast mode:** the system replaces the colors and removes fills. What matters needs a border or words. `.next` has a transparent border for this, and course dots are drawn as borders. The bar has a fix that keeps transparent borders from marking every item as current.
-- **Reduced motion:** the only motion is a color change of `--quick` (`160ms cubic-bezier(0.2, 0, 0, 1)`), and it turns off when the system asks for less motion.
-- **Security policy:** it blocks `style="..."` in HTML, `<style>` blocks, and fonts or files from other sites. Use classes. React's `style` prop is allowed, because a script sets it. Keep it for values that must be calculated, such as a position in the calendar.
+- **Focus:** a 2px outline in `--ink`, 2px away. Never remove it.
+- **`hidden`** works on every part. Use it instead of a new class.
+- **High contrast mode:** the system replaces the colors. Blocks, dots, the timer and slides keep theirs, because fill carries meaning there.
+- **Reduced motion:** the only motion is a change of a button's edge and fill (`--quick`, 120ms). It turns off when the system asks for less.
+- **Security policy:** it blocks `style="..."` in HTML, `<style>` blocks, and files from other sites. The pages in `docs/design` use `style` only for numbers such as `--hours`, and for the slide in `study.html`, which stands for a picture. In the app these go through React's `style` prop, which is allowed: `style={{ "--hours": 1.25 }}`.
 
 ### Not designed yet
 
-There is no look yet for these. Don't assume one exists:
-
-- the calendar grid (week, month, semester)
-- charts and tables for grades
-- chat messages
-- a neutral tag, for example for "maybe" or "AI-generated"
-- the menu behind More, side panels and dialogs: only `.float` exists
-- checkboxes, radio buttons, switches, tabs, and long text fields
+- the month and the semester in the calendar, and "Month" on Today
+- the filters in the calendar, and the dialog that shows a block on the phone
+- the results in the command box, the page behind More, menus and dialogs (only `.float` exists)
+- Library, Rules and the list of files, beyond `.rows`
+- review cards and practice questions
 
 To add a part:
 
 1. Check that no part above fits.
-2. Build it in `styles.css` with the existing variables. Add no new colors, sizes or fonts.
-3. Show it in `states.html` with all its states and made-up data.
-4. Look at it in light and dark at 1280, 390 and 320px, with the keyboard and in high contrast mode.
+2. Build it with the existing variables, in `screens.css` if one screen needs it, else in `styles.css`. No new colors, sizes or fonts.
+3. Show it in `states.html` or its own page in `docs/design`, with made-up data.
+4. Look at it in light and dark at 1376, 1280, 1100, 1000, 720, 390 and 320px, in a window 600px high, with long names, a day of 11 hours and an empty one, with the keyboard, and in high contrast mode.
 5. Add it here, and take it off the list above.
 
 The color ramps in `.impeccable/design.json` are only for the design tool's own panel. Don't use them in the app.
@@ -377,20 +342,19 @@ The color ramps in `.impeccable/design.json` are only for the design tool's own 
 
 ### Do:
 
-- **Do** use the variables for every color, size, space and radius.
-- **Do** set course colors with `data-course` and show the course's name.
-- **Do** put lists in `.rows` with a 1px rule between items.
-- **Do** say how old the data is, and where a date comes from.
-- **Do** make every touch target 44px high on phones. Buttons, inputs and links inside `.actions` already are, so put a link that stands alone in `.actions`.
+- **Do** show time as blocks, with the same meaning everywhere.
+- **Do** use the variables for every color and text size.
+- **Do** say why something moved, and where a fact comes from.
+- **Do** make every touch target 44px high on phones, except checkboxes (24px, with a larger area around them) and the parts of a choice (38px).
 - **Do** write short, plain words with real times and numbers.
 
 ### Don't:
 
+- **Don't** give a color to anything that isn't a course.
 - **Don't** use gradients, glow or glass effects.
 - **Don't** build stat tiles or a wall of cards.
-- **Don't** put small decorative labels above headings.
+- **Don't** put small decorative labels above headings. The course name above a title is not one: it says whose page it is.
 - **Don't** use emoji as icons.
 - **Don't** put a shadow on anything that isn't floating.
-- **Don't** fill a second panel with a course color.
-- **Don't** use `style="..."` in HTML.
+- **Don't** show grades outside the course page.
 - **Don't** show a guess as if it were certain, or make the student feel guilty.

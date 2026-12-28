@@ -161,7 +161,7 @@ A bigger feature list makes the order more important, not less. Nothing from a l
 | **Activity** | What did the app do, and why? | 2 |
 | **Settings** | Connection, limits, quiet hours, how much it does alone, AI, backup | 1 |
 
-On the phone, Today, Calendar, Study and Chat are one tap away. All screens work with a keyboard and a screen reader, use readable contrast, and never rely on color alone. How they look is being redone: the first design was rejected on 27 December 2026. No screen is built before the owner has approved the new one.
+On the phone, Today, Calendar, Study and Chat are one tap away. All screens work with a keyboard and a screen reader, use readable contrast, and never rely on color alone. How they look is in [DESIGN.md](../DESIGN.md), approved by the owner on 27 December 2026.
 
 ## 8. Defaults
 
