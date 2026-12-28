@@ -36,7 +36,7 @@
 .day-hours .block { position: absolute; top: calc(var(--start) * var(--hour) + 1px); right: 4px; left: 3px; flex-direction: column; justify-content: flex-start; gap: 0; height: calc(var(--hours) * var(--hour) - 3px); padding: 3px 7px; line-height: 1.3; }
 .day-hours .block > span:first-child { flex: none; max-width: 100%; white-space: nowrap; }
 .day-hours .block small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.day-hours .block.is-short { flex-direction: row; justify-content: space-between; }
+.day-hours .block.is-short { flex-direction: row; justify-content: space-between; gap: 4px; }
 .day-hours .now-line { position: absolute; top: calc(var(--start) * var(--hour)); right: 0; left: 0; z-index: 2; }
 .agenda { display: none; }
 
@@ -96,7 +96,7 @@
 .legend li { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; }
 .legend .block { flex: none; width: 18px; height: 18px; margin-top: 1px; padding: 0; border-radius: 4px; }
 
-@media (max-width: 84rem) {
+@media (max-width: 85rem) {
   .grade { --names: 4.75rem; }
   .grade-name { white-space: normal; }
   .grade-name b { max-width: 100%; }
@@ -118,12 +118,13 @@
   .timer { height: 150px; }
   .study .split { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
   .study .side { border: 0; }
+  .study .side-more { display: none; }
   .chat .side { display: none; }
   .page.chat { flex: 1 1 0; min-height: 0; }
   .chat .split { grid-template-rows: minmax(0, 1fr); }
 }
 
-@media (max-width: 56rem) {
+@media (max-width: 60rem) {
   /* The grade picture lies on its side: height is the weight, width is the score */
   .grade { grid-template-rows: auto auto; }
   .grade-groups { flex-direction: column; gap: 14px; }
@@ -170,7 +171,8 @@
   .week-strip .dot { width: 6px; height: 6px; border-radius: 2px; }
   .agenda-day { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 8px; }
   .agenda-day time { padding-top: 6px; color: var(--ink-soft); font-size: var(--text-small); text-align: right; }
-  .agenda-day .block > span:first-child { white-space: nowrap; }
+  .agenda-day .block > :is(span:first-child, small) { white-space: nowrap; }
+  .agenda-day .block > small { flex: none; }
   .agenda-day .block { height: calc(var(--hours) * 40px); min-height: 32px; padding: 6px 11px; font-size: var(--text-body); }
   .agenda-day .now-line { grid-column: 1 / -1; margin: 2px 0; }
 
@@ -181,7 +183,6 @@
   .grade-says .button { margin-top: 12px; }
 
   .study .side { padding: 0 var(--gutter); border: 0; overflow: visible; }
-  .study .side-more { display: none; }
   .timer { height: 112px; margin-bottom: 10px; }
   .timer-words { top: 14px; right: 14px; bottom: auto; left: 14px; display: flex; align-items: baseline; gap: 10px; }
   .timer-words strong { font-size: 2.6rem; }

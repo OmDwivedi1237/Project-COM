@@ -433,7 +433,7 @@ TODAY, in this order                          DONE
   11:00, Room 204   in 25 min
   [Open course]                               PROBLEM
  DUE TODAY                                      (!) Canvas login expired.
-  Chem problem set 4   tonight 11:59 pm         Showing data from Tue 4:10 pm.
+  Chem problem set 4   tonight 11:59            Showing data from Tue 4:10.
   (!) NOT HANDED IN    [Done]                   [Replace token]
  DUE TOMORROW
   History reading 3    [Done]
@@ -458,7 +458,7 @@ NEEDS YOU                                       QUICK ADD: check before saving
 |---|---|
 | Start page | `/` is Today. With nothing connected it is 02b's "three ways in". |
 | Navigation | On the PC all screens of PRD part 7 that exist can be reached from every screen. On the phone Today, Calendar, Needs you and quick add are one tap away, the rest two. Sections 5 and 8 add Study and Chat to the first group, and quick add and Needs you then move to the second. Where and how it is drawn comes from `DESIGN.md`. |
-| Order | As listed, in the HTML and on the phone. In a wide window the ten days stand above NEXT, DUE and NEEDS YOU, as in `docs/design/today.html`. NEXT never needs scrolling: on a full day the hours get lower, and in a low window NEXT stands above the days. |
+| Order | As listed, in the HTML and on the phone. In a wide window the ten days stand above NEXT, DUE and NEEDS YOU, as in `docs/design/today.html`. NEXT needs no scrolling: on a full day the hours get lower, and in a low window NEXT stands above the days. `DESIGN.md`, Layout, names the one rare exception. |
 
 ### Mandatory Reading
 [Part 03a](#part-03a-time-classes-and-the-calendar): all four patterns, Task 4. [Part 02b](02-course-knowledge.plan.md#part-02b-facts-corrections-and-the-calendar-link): DUE_VALUE, TASK_VIEW, QUESTION_CONTRACT, Tasks 3, 5, 7, 8. [Part 02a](02-course-knowledge.plan.md#part-02a-reading-documents), Task 4. [Part 01a](01-canvas-connection.plan.md#part-01a-foundation): all patterns, Task 7. [Part 01b](01-canvas-connection.plan.md#part-01b-canvas-connection), Task 8. `docs/prd/03-calendar-and-today.md`.
@@ -536,7 +536,7 @@ pub fn read_quick_add(text: &str, context: &QuickAddContext) -> QuickAddDraft;
 ### Step-by-Step Tasks
 
 #### 03b, Task 1: Saying when something is due (S3-03)
-- **ACTION**: Build `describe_due.rs` and `hand_in_label.rs`, pure.
+- **ACTION**: Build `describe_due.rs` and `hand_in_label.rs`, pure. `describe_due(due, now, place)` has two places. `message` (messages, chat, questions about a date) always writes am or pm, as in the table below. `screen` writes the same words by the Plain Time Rule in [DESIGN.md](../../DESIGN.md#typography): "today 5:00", "tonight 11:59", "Fri Oct 9, 11:59 pm".
 - **IMPLEMENT**: the day is always `due.on`, never worked out from the moment. "Today" is the date of `now` in the school's zone.
 
 | Day and time | Text |
@@ -590,7 +590,7 @@ pub fn read_quick_add(text: &str, context: &QuickAddContext) -> QuickAddDraft;
 - Ties: exam, class, block, deadline. Then the higher weight, then title, then id, so the answer never flickers.
 - "Can't tell" never counts for line 4, or a paper hand-in would shout every time. It counts for line 6.
 - An exam with no known time always has its own line above NEXT: "Exam today: Bio midterm, time not known. [Add the time]". It is the next thing only when lines 1 to 6 find nothing, so the day is not "done" until the student marks it done or the day ends.
-- **IMPLEMENT**, words for the two quiet states. Neither appears while there is no data: no course followed gives the start page. If the data is old (Task 3), it says "Nothing more today, as of Tue 4:10 pm".
+- **IMPLEMENT**, words for the two quiet states. Neither appears while there is no data: no course followed gives the start page. If the data is old (Task 3), it says "Nothing more today, as of Tue 4:10".
 
 | State | Text |
 |---|---|
@@ -630,7 +630,7 @@ pub fn read_quick_add(text: &str, context: &QuickAddContext) -> QuickAddDraft;
 | Data | On Today |
 |---|---|
 | Last good sync up to 24 hours ago, state working | "Synced 12 min ago", quiet, next to the date |
-| Older than 24 hours, or a state other than working | A line above NEXT, in words with an icon, with the fix: "Canvas login expired. Showing data from Tue 4:10 pm. [Replace token]". On the phone: "Replace it in the app on your PC" |
+| Older than 24 hours, or a state other than working | A line above NEXT, in words with an icon, with the fix: "Canvas login expired. Showing data from Tue 4:10. [Replace token]". On the phone: "Replace it in the app on your PC" |
 | A followed course whose last sync failed or is blocked in part | "Chem could not be updated today. [Why?]" |
 
 - **IMPLEMENT**: when the PC can't be reached (phone only), the last loaded page stays with "Can't reach your PC. Loaded at 10:12 am", and [Done] says "not saved". Keeping it after the app is closed is Section 5 (S5-03).
