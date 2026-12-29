@@ -20,44 +20,7 @@ jobs:
       - run: npm ci
       - run: npx vite build --mode window-test
       - run: cargo build -p study-app --features test-routes
-      - shell: powershell
-        run: |
-          $ErrorActionPreference = 'Continue'
-          "elevated: " + ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')
-          "session: " + (Get-Process -Id $PID).SessionId
-          Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue | Select-Object pv | Format-List
-          function Show-State($name, $port, $homeDir) {
-            Start-Sleep 20
-            "=== $name"
-            "app running: " + [bool](Get-Process study-app -ErrorAction SilentlyContinue)
-            $views = Get-CimInstance Win32_Process -Filter "name='msedgewebview2.exe'"
-            "webview processes: " + @($views).Count
-            "main webview: " + (($views | Where-Object { $_.CommandLine -notmatch '--type=' }).CommandLine -join "`n")
-            "port open: " + (Test-NetConnection 127.0.0.1 -Port $port -WarningAction SilentlyContinue).TcpTestSucceeded
-            Get-ChildItem "$homeDir\logs" -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 15 }
-            Get-Process study-app, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
-            Start-Sleep 3
-          }
-          function Set-Home($name, $port) {
-            $env:STUDY_HOME = Join-Path $env:RUNNER_TEMP $name
-            New-Item -ItemType Directory -Force $env:STUDY_HOME | Out-Null
-            $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:STUDY_HOME 'webview'
-            $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port"
-          }
-          $exe = Resolve-Path target\debug\study-app.exe
-          Set-Home hidden 9551
-          $launcher = Start-Process powershell -PassThru -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','tests/window/hidden-desktop.ps1',"$exe"
-          Show-State 'A hidden desktop' 9551 $env:STUDY_HOME
-          Set-Home plain 9552
-          Start-Process $exe
-          Show-State 'B normal desktop' 9552 $env:STUDY_HOME
-          Set-Home basic 9553
-          runas /trustlevel:0x20000 "$exe"
-          Show-State 'C normal desktop, without administrator rights' 9553 $env:STUDY_HOME
-          Set-Home policy 9554
-          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
-          New-Item -Force $key | Out-Null
-          New-ItemProperty $key -Name 'study-app.exe' -Value '--remote-debugging-port=9554' | Out-Null
-          Start-Process $exe
-          Show-State 'D normal desktop, port by policy' 9554 $env:STUDY_HOME
-          exit 0
+      - run: icacls target\debug\study-app.exe /setintegritylevel medium
+      - run: npm run test:window
+      - if: always()
+        run: icacls target\debug\study-app.exe
