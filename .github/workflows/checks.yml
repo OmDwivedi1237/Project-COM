@@ -1,4 +1,6 @@
 # The same checks as on the owner's PC, on a clean Windows machine. They need no secret and never reach a real Canvas.
+# Only `npm run test:window` is missing. GitHub runs everything as administrator, and WebView2 then ignores the settings
+# those tests need. They run on the PC, before a pull request is merged.
 name: Checks
 
 on:
@@ -41,7 +43,7 @@ jobs:
       - run: npm test
 
   screens:
-    name: Screens and real window
+    name: Screens
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -56,7 +58,6 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: npm ci
       - run: npm run test:e2e
-      - run: npm run test:window
 
   installer:
     name: Installer builds

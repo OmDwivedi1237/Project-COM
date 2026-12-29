@@ -21,7 +21,7 @@ Where another instruction file or a skill says something else, these rules win. 
 | `feat/00-prove-the-risks`, `feat/01a-foundation`, `docs/prd`, `chore/remove-old-app` | Old. Everything in them is in `develop`. Leave them alone. |
 
 - Pushing section branches and `develop`, opening pull requests into `develop`, and merging them there are approved. Always pass the base: `gh pr create --base develop`.
-- Merge only when all four jobs of `.github/workflows/checks.yml` are green on the pull request: `gh pr checks --watch`. A red job is a finding, never something to switch off.
+- Merge only when all four jobs of `.github/workflows/checks.yml` are green on the pull request: `gh pr checks --watch`. They can't run `npm run test:window`, so run that on the PC first. A red job is a finding, never something to switch off.
 - Merge with `gh pr merge --merge`, so the merge commit stands for the whole section and `git revert -m 1 <merge commit>` undoes it. Then tag it `section-NN` and push the tag.
 - Work in this folder, on the section's branch. No worktrees.
 - Never force-push, rewrite pushed history, delete a branch or a tag, or change git config.
