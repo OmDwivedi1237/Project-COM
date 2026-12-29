@@ -4,6 +4,26 @@ What was built, how it was checked, and how to undo it. Newest first. The rules 
 
 To undo a whole entry, on a new branch from `develop`: `git revert -m 1 <merge commit>`.
 
+## Checks on GitHub, and Section 1 on main, 28 December 2026
+
+**Branch** `chore/github-workflow`. The owner asked for a GitHub workflow, and for everything so far to be brought to the real `main`. That was one approval: `main` stays the owner's, and later sections stop at `develop`.
+
+**What changed**
+- `.github/workflows/checks.yml`, new: four jobs side by side on a clean Windows machine, for every pull request into `develop` or `main`, after each merge, and every Monday. One runs `build`, `check` and `test`, the others `test:e2e`, `tauri build` and `audit`.
+- `.claude/build-rules.md`: a pull request is merged only when all four jobs are green.
+- `main` gets everything from `develop`, through a pull request. The old app leaves `main` with it. It stays in the history, at `b30335b`.
+
+**Not on GitHub: the 26 tests in the real window**
+- They reach the page through a port that WebView2 opens on request. GitHub runs everything as administrator, and WebView2 then ignores that request, as [Microsoft writes](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security).
+- Tried on the throwaway branch `ci/diagnose-window`: normal rights for the app with `runas` and with a lower integrity level, and GitHub's normal desktop. None helped. On the invisible desktop, no window could be made there at all.
+- What did open the port is a policy for the whole machine. The tests would have to write it before each start, so that was left out. They still run on the PC.
+
+**Decided for the owner**
+- The jobs have no secret, may only read, and never reach a real Canvas. The installer is built, but not run or published, because it isn't signed.
+- Nothing on GitHub blocks a merge while a job is red. That is a setting of the repository, so it is the owner's to switch on.
+
+**To undo:** `git revert -m 1 <merge commit>`, for `main` and for `develop` alike.
+
 ## Section 1: Foundation and Canvas connection, 28 December 2026
 
 **Branch** `feat/01-canvas-connection`, tag `section-01`, merge commit `984cc8e`. The app itself: a window, a tray icon, its data, backups, access for the phone, and Canvas. It was built and tested against a made-up Canvas only. **The real one has never been asked**, and the installer was built but never run.
