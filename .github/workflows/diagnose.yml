@@ -21,6 +21,8 @@ jobs:
       - run: npx vite build --mode window-test
       - run: cargo build -p study-app --features test-routes
       - run: icacls target\debug\study-app.exe /setintegritylevel medium
-      - run: npm run test:window
+      - run: npx playwright test --project window
+        env:
+          ON_HIDDEN_DESKTOP: 1
       - if: always()
         run: icacls target\debug\study-app.exe
