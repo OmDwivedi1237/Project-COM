@@ -1,0 +1,660 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-28T00:28:51Z",
+  "title": "Design System: Project COM",
+  "extensions": {
+    "colorMeta": {
+      "frame": {
+        "role": "neutral",
+        "displayName": "Frame",
+        "canonical": "#e7e6e3",
+        "tonalRamp": [
+          "oklch(15% 0.001 91)",
+          "oklch(26% 0.003 91)",
+          "oklch(38% 0.003 91)",
+          "oklch(50% 0.004 91)",
+          "oklch(62% 0.004 91)",
+          "oklch(74% 0.003 91)",
+          "oklch(85% 0.002 91)",
+          "oklch(95% 0.001 91)"
+        ]
+      },
+      "frame-dark": {
+        "role": "neutral",
+        "displayName": "Frame dark",
+        "canonical": "#161618",
+        "tonalRamp": [
+          "oklch(15% 0.001 286)",
+          "oklch(26% 0.002 286)",
+          "oklch(38% 0.003 286)",
+          "oklch(50% 0.004 286)",
+          "oklch(62% 0.004 286)",
+          "oklch(74% 0.003 286)",
+          "oklch(85% 0.002 286)",
+          "oklch(95% 0.001 286)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#fcfcfb",
+        "tonalRamp": [
+          "oklch(15% 0.000 106)",
+          "oklch(26% 0.001 106)",
+          "oklch(38% 0.001 106)",
+          "oklch(50% 0.001 106)",
+          "oklch(62% 0.001 106)",
+          "oklch(74% 0.001 106)",
+          "oklch(85% 0.001 106)",
+          "oklch(95% 0.000 106)"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Surface dark",
+        "canonical": "#1e1e21",
+        "tonalRamp": [
+          "oklch(15% 0.002 286)",
+          "oklch(26% 0.003 286)",
+          "oklch(38% 0.005 286)",
+          "oklch(50% 0.005 286)",
+          "oklch(62% 0.006 286)",
+          "oklch(74% 0.005 286)",
+          "oklch(85% 0.003 286)",
+          "oklch(95% 0.001 286)"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#efeeec",
+        "tonalRamp": [
+          "oklch(15% 0.001 85)",
+          "oklch(26% 0.002 85)",
+          "oklch(38% 0.002 85)",
+          "oklch(50% 0.003 85)",
+          "oklch(62% 0.003 85)",
+          "oklch(74% 0.002 85)",
+          "oklch(85% 0.001 85)",
+          "oklch(95% 0.001 85)"
+        ]
+      },
+      "raised-dark": {
+        "role": "neutral",
+        "displayName": "Raised dark",
+        "canonical": "#29292d",
+        "tonalRamp": [
+          "oklch(15% 0.003 286)",
+          "oklch(26% 0.004 286)",
+          "oklch(38% 0.006 286)",
+          "oklch(50% 0.007 286)",
+          "oklch(62% 0.007 286)",
+          "oklch(74% 0.006 286)",
+          "oklch(85% 0.004 286)",
+          "oklch(95% 0.001 286)"
+        ]
+      },
+      "selected": {
+        "role": "neutral",
+        "displayName": "Selected",
+        "canonical": "#fcfcfb",
+        "tonalRamp": [
+          "oklch(15% 0.000 106)",
+          "oklch(26% 0.001 106)",
+          "oklch(38% 0.001 106)",
+          "oklch(50% 0.001 106)",
+          "oklch(62% 0.001 106)",
+          "oklch(74% 0.001 106)",
+          "oklch(85% 0.001 106)",
+          "oklch(95% 0.000 106)"
+        ]
+      },
+      "selected-dark": {
+        "role": "neutral",
+        "displayName": "Selected dark",
+        "canonical": "#29292d",
+        "tonalRamp": [
+          "oklch(15% 0.003 286)",
+          "oklch(26% 0.004 286)",
+          "oklch(38% 0.006 286)",
+          "oklch(50% 0.007 286)",
+          "oklch(62% 0.007 286)",
+          "oklch(74% 0.006 286)",
+          "oklch(85% 0.004 286)",
+          "oklch(95% 0.001 286)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#dddcd8",
+        "tonalRamp": [
+          "oklch(15% 0.002 95)",
+          "oklch(26% 0.003 95)",
+          "oklch(38% 0.004 95)",
+          "oklch(50% 0.005 95)",
+          "oklch(62% 0.006 95)",
+          "oklch(74% 0.004 95)",
+          "oklch(85% 0.003 95)",
+          "oklch(95% 0.001 95)"
+        ]
+      },
+      "rule-dark": {
+        "role": "neutral",
+        "displayName": "Rule dark",
+        "canonical": "#323237",
+        "tonalRamp": [
+          "oklch(15% 0.003 286)",
+          "oklch(26% 0.005 286)",
+          "oklch(38% 0.007 286)",
+          "oklch(50% 0.008 286)",
+          "oklch(62% 0.009 286)",
+          "oklch(74% 0.007 286)",
+          "oklch(85% 0.004 286)",
+          "oklch(95% 0.002 286)"
+        ]
+      },
+      "button-edge": {
+        "role": "neutral",
+        "displayName": "Button edge",
+        "canonical": "#d0cfcb",
+        "tonalRamp": [
+          "oklch(15% 0.002 95)",
+          "oklch(26% 0.003 95)",
+          "oklch(38% 0.004 95)",
+          "oklch(50% 0.005 95)",
+          "oklch(62% 0.006 95)",
+          "oklch(74% 0.004 95)",
+          "oklch(85% 0.003 95)",
+          "oklch(95% 0.001 95)"
+        ]
+      },
+      "button-edge-dark": {
+        "role": "neutral",
+        "displayName": "Button edge dark",
+        "canonical": "#3b3b41",
+        "tonalRamp": [
+          "oklch(15% 0.004 286)",
+          "oklch(26% 0.006 286)",
+          "oklch(38% 0.008 286)",
+          "oklch(50% 0.010 286)",
+          "oklch(62% 0.010 286)",
+          "oklch(74% 0.008 286)",
+          "oklch(85% 0.005 286)",
+          "oklch(95% 0.002 286)"
+        ]
+      },
+      "control-edge": {
+        "role": "neutral",
+        "displayName": "Control edge",
+        "canonical": "#86858b",
+        "tonalRamp": [
+          "oklch(15% 0.003 294)",
+          "oklch(26% 0.005 294)",
+          "oklch(38% 0.007 294)",
+          "oklch(50% 0.009 294)",
+          "oklch(62% 0.009 294)",
+          "oklch(74% 0.007 294)",
+          "oklch(85% 0.004 294)",
+          "oklch(95% 0.002 294)"
+        ]
+      },
+      "control-edge-dark": {
+        "role": "neutral",
+        "displayName": "Control edge dark",
+        "canonical": "#77767d",
+        "tonalRamp": [
+          "oklch(15% 0.004 293)",
+          "oklch(26% 0.006 293)",
+          "oklch(38% 0.009 293)",
+          "oklch(50% 0.010 293)",
+          "oklch(62% 0.011 293)",
+          "oklch(74% 0.009 293)",
+          "oklch(85% 0.005 293)",
+          "oklch(95% 0.002 293)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1a1a1c",
+        "tonalRamp": [
+          "oklch(15% 0.001 286)",
+          "oklch(26% 0.002 286)",
+          "oklch(38% 0.003 286)",
+          "oklch(50% 0.004 286)",
+          "oklch(62% 0.004 286)",
+          "oklch(74% 0.003 286)",
+          "oklch(85% 0.002 286)",
+          "oklch(95% 0.001 286)"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Ink dark",
+        "canonical": "#f1f0ee",
+        "tonalRamp": [
+          "oklch(15% 0.001 85)",
+          "oklch(26% 0.002 85)",
+          "oklch(38% 0.002 85)",
+          "oklch(50% 0.003 85)",
+          "oklch(62% 0.003 85)",
+          "oklch(74% 0.002 85)",
+          "oklch(85% 0.001 85)",
+          "oklch(95% 0.001 85)"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Ink soft",
+        "canonical": "#5c5b61",
+        "tonalRamp": [
+          "oklch(15% 0.003 294)",
+          "oklch(26% 0.006 294)",
+          "oklch(38% 0.008 294)",
+          "oklch(50% 0.009 294)",
+          "oklch(62% 0.010 294)",
+          "oklch(74% 0.008 294)",
+          "oklch(85% 0.005 294)",
+          "oklch(95% 0.002 294)"
+        ]
+      },
+      "ink-soft-dark": {
+        "role": "neutral",
+        "displayName": "Ink soft dark",
+        "canonical": "#a5a4a8",
+        "tonalRamp": [
+          "oklch(15% 0.002 298)",
+          "oklch(26% 0.003 298)",
+          "oklch(38% 0.005 298)",
+          "oklch(50% 0.006 298)",
+          "oklch(62% 0.006 298)",
+          "oklch(74% 0.005 298)",
+          "oklch(85% 0.003 298)",
+          "oklch(95% 0.001 298)"
+        ]
+      },
+      "on-ink": {
+        "role": "neutral",
+        "displayName": "On ink",
+        "canonical": "#fcfcfb",
+        "tonalRamp": [
+          "oklch(15% 0.000 106)",
+          "oklch(26% 0.001 106)",
+          "oklch(38% 0.001 106)",
+          "oklch(50% 0.001 106)",
+          "oklch(62% 0.001 106)",
+          "oklch(74% 0.001 106)",
+          "oklch(85% 0.001 106)",
+          "oklch(95% 0.000 106)"
+        ]
+      },
+      "on-ink-dark": {
+        "role": "neutral",
+        "displayName": "On ink dark",
+        "canonical": "#1a1a1c",
+        "tonalRamp": [
+          "oklch(15% 0.001 286)",
+          "oklch(26% 0.002 286)",
+          "oklch(38% 0.003 286)",
+          "oklch(50% 0.004 286)",
+          "oklch(62% 0.004 286)",
+          "oklch(74% 0.003 286)",
+          "oklch(85% 0.002 286)",
+          "oklch(95% 0.001 286)"
+        ]
+      },
+      "on-course": {
+        "role": "neutral",
+        "displayName": "On course",
+        "canonical": "#1a1a1c",
+        "tonalRamp": [
+          "oklch(15% 0.001 286)",
+          "oklch(26% 0.002 286)",
+          "oklch(38% 0.003 286)",
+          "oklch(50% 0.004 286)",
+          "oklch(62% 0.004 286)",
+          "oklch(74% 0.003 286)",
+          "oklch(85% 0.002 286)",
+          "oklch(95% 0.001 286)"
+        ]
+      },
+      "busy": {
+        "role": "neutral",
+        "displayName": "Busy",
+        "canonical": "#e3e2df",
+        "tonalRamp": [
+          "oklch(15% 0.001 91)",
+          "oklch(26% 0.003 91)",
+          "oklch(38% 0.003 91)",
+          "oklch(50% 0.004 91)",
+          "oklch(62% 0.004 91)",
+          "oklch(74% 0.003 91)",
+          "oklch(85% 0.002 91)",
+          "oklch(95% 0.001 91)"
+        ]
+      },
+      "busy-dark": {
+        "role": "neutral",
+        "displayName": "Busy dark",
+        "canonical": "#2b2b2f",
+        "tonalRamp": [
+          "oklch(15% 0.003 286)",
+          "oklch(26% 0.004 286)",
+          "oklch(38% 0.006 286)",
+          "oklch(50% 0.007 286)",
+          "oklch(62% 0.007 286)",
+          "oklch(74% 0.006 286)",
+          "oklch(85% 0.004 286)",
+          "oklch(95% 0.001 286)"
+        ]
+      },
+      "course-coral": {
+        "role": "tertiary",
+        "displayName": "Course coral",
+        "canonical": "#ef897a",
+        "tonalRamp": [
+          "oklch(15% 0.045 29)",
+          "oklch(26% 0.076 29)",
+          "oklch(38% 0.102 29)",
+          "oklch(50% 0.121 29)",
+          "oklch(62% 0.127 29)",
+          "oklch(74% 0.102 29)",
+          "oklch(85% 0.064 29)",
+          "oklch(95% 0.025 29)"
+        ]
+      },
+      "course-blue": {
+        "role": "tertiary",
+        "displayName": "Course blue",
+        "canonical": "#74bdfb",
+        "tonalRamp": [
+          "oklch(15% 0.040 246)",
+          "oklch(26% 0.069 246)",
+          "oklch(38% 0.092 246)",
+          "oklch(50% 0.110 246)",
+          "oklch(62% 0.115 246)",
+          "oklch(74% 0.092 246)",
+          "oklch(85% 0.058 246)",
+          "oklch(95% 0.023 246)"
+        ]
+      },
+      "course-yellow": {
+        "role": "tertiary",
+        "displayName": "Course yellow",
+        "canonical": "#f2c04e",
+        "tonalRamp": [
+          "oklch(15% 0.049 85)",
+          "oklch(26% 0.084 85)",
+          "oklch(38% 0.112 85)",
+          "oklch(50% 0.134 85)",
+          "oklch(62% 0.141 85)",
+          "oklch(74% 0.112 85)",
+          "oklch(85% 0.070 85)",
+          "oklch(95% 0.028 85)"
+        ]
+      },
+      "course-violet": {
+        "role": "tertiary",
+        "displayName": "Course violet",
+        "canonical": "#ae84e2",
+        "tonalRamp": [
+          "oklch(15% 0.049 304)",
+          "oklch(26% 0.084 304)",
+          "oklch(38% 0.112 304)",
+          "oklch(50% 0.133 304)",
+          "oklch(62% 0.140 304)",
+          "oklch(74% 0.112 304)",
+          "oklch(85% 0.070 304)",
+          "oklch(95% 0.028 304)"
+        ]
+      },
+      "course-green": {
+        "role": "tertiary",
+        "displayName": "Course green",
+        "canonical": "#75d8af",
+        "tonalRamp": [
+          "oklch(15% 0.039 165)",
+          "oklch(26% 0.067 165)",
+          "oklch(38% 0.089 165)",
+          "oklch(50% 0.106 165)",
+          "oklch(62% 0.111 165)",
+          "oklch(74% 0.089 165)",
+          "oklch(85% 0.056 165)",
+          "oklch(95% 0.022 165)"
+        ]
+      },
+      "course-pink": {
+        "role": "tertiary",
+        "displayName": "Course pink",
+        "canonical": "#fc5cbc",
+        "tonalRamp": [
+          "oklch(15% 0.076 347)",
+          "oklch(26% 0.130 347)",
+          "oklch(38% 0.173 347)",
+          "oklch(50% 0.206 347)",
+          "oklch(62% 0.216 347)",
+          "oklch(74% 0.173 347)",
+          "oklch(85% 0.108 347)",
+          "oklch(95% 0.043 347)"
+        ]
+      },
+      "course-ice": {
+        "role": "tertiary",
+        "displayName": "Course ice",
+        "canonical": "#d0e1f8",
+        "tonalRamp": [
+          "oklch(15% 0.013 256)",
+          "oklch(26% 0.022 256)",
+          "oklch(38% 0.029 256)",
+          "oklch(50% 0.035 256)",
+          "oklch(62% 0.036 256)",
+          "oklch(74% 0.029 256)",
+          "oklch(85% 0.018 256)",
+          "oklch(95% 0.007 256)"
+        ]
+      },
+      "course-lime": {
+        "role": "tertiary",
+        "displayName": "Course lime",
+        "canonical": "#97b20d",
+        "tonalRamp": [
+          "oklch(15% 0.059 120)",
+          "oklch(26% 0.101 120)",
+          "oklch(38% 0.134 120)",
+          "oklch(50% 0.160 120)",
+          "oklch(62% 0.168 120)",
+          "oklch(74% 0.134 120)",
+          "oklch(85% 0.084 120)",
+          "oklch(95% 0.034 120)"
+        ]
+      },
+      "course-none": {
+        "role": "tertiary",
+        "displayName": "Course none",
+        "canonical": "#9a99a0",
+        "tonalRamp": [
+          "oklch(15% 0.004 293)",
+          "oklch(26% 0.006 293)",
+          "oklch(38% 0.008 293)",
+          "oklch(50% 0.010 293)",
+          "oklch(62% 0.010 293)",
+          "oklch(74% 0.008 293)",
+          "oklch(85% 0.005 293)",
+          "oklch(95% 0.002 293)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "time": {
+        "displayName": "Time",
+        "purpose": "The time of what is next, and the timer."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "h1."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "The one sentence a page is about, and scores in blocks."
+      },
+      "large": {
+        "displayName": "Large",
+        "purpose": "The name of what is next, a question, answers in chat."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Everything else, and h2 at weight 600."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Blocks, second lines, quotes."
+      },
+      "tiny": {
+        "displayName": "Tiny",
+        "purpose": "Times in blocks, scale lines, tags."
+      }
+    },
+    "shadows": [
+      {
+        "name": "float",
+        "value": "0 8px 24px rgb(0 0 0 / 0.24)",
+        "purpose": "Only things that lie above the page."
+      }
+    ],
+    "motion": [
+      {
+        "name": "quick",
+        "value": "120ms cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "A button's edge and fill. Off when the system asks for less motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "one-column",
+        "value": "68rem"
+      },
+      {
+        "name": "phone",
+        "value": "44rem"
+      },
+      {
+        "name": "small-phone",
+        "value": "22rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Every action.",
+      "html": "<button class=\"ds-button\">Other action</button>",
+      "css": ".ds-button{box-sizing:border-box;font:500 .875rem/1.4 Geist,system-ui,sans-serif;display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border:1px solid var(--button-edge);border-radius:var(--radius-control);background:var(--raised);color:var(--ink);cursor:pointer}.ds-button:hover{border-color:var(--control-edge)}.ds-button:active{background:var(--rule)}.ds-button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}"
+    },
+    {
+      "name": "Main button",
+      "kind": "button",
+      "refersTo": "button-main",
+      "description": "The one main action of a view.",
+      "html": "<button class=\"ds-main\">Main action</button>",
+      "css": ".ds-main{box-sizing:border-box;font:500 .875rem/1.4 Geist,system-ui,sans-serif;display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border:1px solid var(--ink);border-radius:var(--radius-control);background:var(--ink);color:var(--on-ink);cursor:pointer}.ds-main:hover{border-color:var(--control-edge)}.ds-main:active{opacity:.86}.ds-main:focus-visible{outline:2px solid var(--ink);outline-offset:2px}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Text, dates and selects.",
+      "html": "<input class=\"ds-input\" value=\"Quiz\" aria-label=\"Title\">",
+      "css": ".ds-input{box-sizing:border-box;font:500 .875rem/1.4 Geist,system-ui,sans-serif;font-weight:400;min-height:34px;padding:6px 10px;border:1px solid var(--control-edge);border-radius:var(--radius-control);background:var(--surface);color:var(--ink)}.ds-input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}"
+    },
+    {
+      "name": "Study block",
+      "kind": "custom",
+      "refersTo": "block",
+      "description": "Study time. As tall as it is long.",
+      "html": "<div class=\"ds-block\" data-course=\"yellow\"><span>Problem set 4</span></div>",
+      "css": ".ds-block{box-sizing:border-box;font:500 .875rem/1.4 Geist,system-ui,sans-serif;display:flex;justify-content:space-between;width:150px;height:72px;padding:4px 9px;border:1px solid var(--course-edge);border-radius:var(--radius-block);background:var(--course);color:var(--on-course);font-size:.8125rem;font-weight:600}"
+    },
+    {
+      "name": "Class block",
+      "kind": "custom",
+      "refersTo": "block",
+      "description": "A class or an exam, fixed by the school.",
+      "html": "<div class=\"ds-class\" data-course=\"yellow\"><span>Chem</span></div>",
+      "css": ".ds-class{box-sizing:border-box;font:500 .875rem/1.4 Geist,system-ui,sans-serif;display:flex;justify-content:space-between;width:150px;height:72px;padding:4px 9px;border:1px solid transparent;border-radius:var(--radius-block);background:var(--course-tint);color:var(--course-ink);font-size:.8125rem;font-weight:600}"
+    },
+    {
+      "name": "Where it was",
+      "kind": "custom",
+      "refersTo": "block",
+      "description": "Moved away, missed, or still needed.",
+      "html": "<div class=\"ds-gone\" data-course=\"yellow\"><span>Midterm</span></div>",
+      "css": ".ds-gone{box-sizing:border-box;font:500 .875rem/1.4 Geist,system-ui,sans-serif;display:flex;justify-content:space-between;width:150px;height:72px;padding:4px 9px;border:1.5px dashed var(--course-ink);border-radius:var(--radius-block);background:none;color:var(--course-ink);font-size:.8125rem;font-weight:600}"
+    },
+    {
+      "name": "Problem line",
+      "kind": "custom",
+      "refersTo": "problem",
+      "description": "Old data or a lost connection.",
+      "html": "<div class=\"ds-problem\">Canvas login expired. Showing data from Tuesday 4:10.</div>",
+      "css": ".ds-problem{box-sizing:border-box;font:500 .875rem/1.4 Geist,system-ui,sans-serif;padding:10px 28px;border-bottom:1px solid var(--rule);background:var(--raised);color:var(--ink);font-weight:600}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Skyline",
+    "overview": "Your time is a row of buildings. Each day is a stack of blocks, a block is as tall as it is long, and its color is the course. One look says which day is full, which is free, and what moved.\n\nEverything around the blocks is quiet: black, white and warm gray, one clear typeface, thin rules. The blocks carry all the color, so color always means a course.\n\nThe same block returns on every screen. In the calendar it sits at its hour. On the course page its width is what a part of the grade counts, and its height is the score. While studying it drains as the time runs out. In chat it shows the week as it would be. Nobody has to learn a second picture.\n\nThe look is settled. A new screen uses these parts and adds one only when none of them fits.",
+    "keyCharacteristics": [
+      "Blocks of time are the picture. There are no other decorations.",
+      "Color belongs to courses. Buttons, links, warnings and the app itself are black, white and gray.",
+      "Solid is study, tinted is a class, dashed is where something was, outlined is new or moved.",
+      "Dark and light are equal, and both come from the same variables.",
+      "Dense enough to see a week at once, with one large thing on each screen."
+    ],
+    "rules": [
+      {
+        "name": "The Color and Name Rule",
+        "body": "A course color never stands alone. Every block, flag and dot carries the course's name in words: visible where there is room (\"Chem, tonight 11:59\"), else in an `.sr-only`. In a block the hidden words are the course, the length and the state: \", Stats, 1 h 15 min, class\". A block without a visible time starts them with the time. On the phone, the other days on Today are only shapes: their words stay in the page for screen readers, and the whole day opens the calendar.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Other Color Rule",
+        "body": "Nothing else has a color. Urgent is an alert icon and bold words. So red never piles up, and a course can be coral.",
+        "section": "colors"
+      },
+      {
+        "name": "The Plain Time Rule",
+        "body": "Write \"Friday 10:00\", \"in 25 min\", \"1 h 30 min\". On a screen, a time from 8:00 in the morning to 7:59 in the evening stands without am or pm, so \"1:00\" is the afternoon. Any other time has am, pm or a word such as \"tonight 11:59\". Messages to the phone and questions about a date always have am or pm. Exactly midnight follows plan 01a, Task 8. Put a single time in a `time` element with `datetime`.",
+        "section": "typography"
+      },
+      {
+        "name": "The Floating Rule",
+        "body": "If it scrolls with the page, it has no shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** show time as blocks, with the same meaning everywhere.",
+      "**Do** use the variables for every color and text size.",
+      "**Do** say why something moved, and where a fact comes from.",
+      "**Do** make every touch target 44px high on phones, except checkboxes (24px, with a larger area around them) and the parts of a choice (38px).",
+      "**Do** write short, plain words with real times and numbers."
+    ],
+    "donts": [
+      "**Don't** give a color to anything that isn't a course.",
+      "**Don't** use gradients, glow or glass effects.",
+      "**Don't** build stat tiles or a wall of cards.",
+      "**Don't** put small decorative labels above headings. The course name above a title is not one: it says whose page it is.",
+      "**Don't** use emoji as icons.",
+      "**Don't** put a shadow on anything that isn't floating.",
+      "**Don't** show grades outside the course page.",
+      "**Don't** show a guess as if it were certain, or make the student feel guilty."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "c1b17c9c1bedaeb43e820d02fce33bb1441897ea9b2d2b5555f0e980b70eba61"
+  }
+}

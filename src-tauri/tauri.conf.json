@@ -1,29 +1,31 @@
 {
-  "$schema": "https://schema.tauri.app/config/2",
   "productName": "Project COM",
-  "version": "0.1.0",
-  "identifier": "app.projectcom.desktop",
+  "identifier": "io.github.project-com.desktop",
   "build": {
-    "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
-    "frontendDist": "../dist"
+    "frontendDist": "../dist",
+    "beforeDevCommand": { "script": "npx vite build", "wait": true },
+    "beforeBuildCommand": "npx vite build"
   },
   "app": {
     "windows": [
-      { "title": "Project COM", "width": 1200, "height": 820, "minWidth": 900, "minHeight": 600 }
+      {
+        "label": "main",
+        "create": false,
+        "width": 1280,
+        "height": 800,
+        "minWidth": 640,
+        "minHeight": 560,
+        "decorations": false
+      }
     ],
-    "security": { "csp": null }
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; frame-src 'none'",
+      "capabilities": ["main"]
+    }
   },
   "bundle": {
     "active": true,
-    "targets": "all",
-    "icon": [
-      "icons/32x32.png",
-      "icons/128x128.png",
-      "icons/128x128@2x.png",
-      "icons/icon.icns",
-      "icons/icon.ico"
-    ]
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico"]
   }
 }

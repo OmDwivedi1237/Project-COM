@@ -1,0 +1,239 @@
+/* What only one screen uses. Everything shared is in styles.css, which comes first. */
+
+/* Today */
+.today { grid-template: "head head head" auto "sky sky sky" 1fr "next due ask" auto / 1.05fr 1fr 1fr; }
+/* Next comes first in the HTML, for screen readers and the phone. Here the days stand above it. */
+.today > .page-head { grid-area: head; }
+.today > .skyline { grid-area: sky; }
+.next { grid-area: next; }
+.due { grid-area: due; }
+.ask { grid-area: ask; }
+.next-up { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 16px; }
+.next-time { font-size: var(--text-time); font-weight: 600; line-height: 1; letter-spacing: -0.04em; }
+.next-up b { display: block; font-size: var(--text-large); font-weight: 600; overflow-wrap: anywhere; }
+.then { margin-top: 18px; color: var(--ink-soft); font-size: var(--text-small); }
+.then b { color: var(--ink); font-weight: 500; }
+.ask-words { font-size: var(--text-large); line-height: 1.45; }
+
+@media (max-height: 43rem) and (min-width: 68.01rem) { /* a short window: what is next must never need scrolling */
+  .today { grid-template-areas: "head head head" "next due ask" "sky sky sky"; grid-template-rows: auto auto auto; }
+  .today .skyline { --hour: 42px; }
+  .today > .panel { margin-top: 18px; border-bottom: 1px solid var(--rule); }
+}
+
+/* Calendar: one hour is --hour high, --start counts hours from the first line */
+.week { position: relative; --hour: 46px; --day-hours: 13; display: grid; grid-template: auto max-content minmax(calc(var(--day-hours) * var(--hour)), 1fr) / 46px repeat(7, minmax(0, 1fr)); padding-left: 14px; overflow: auto; scrollbar-width: thin; }
+.week-column { grid-row: 1 / 4; display: grid; grid-template: subgrid / minmax(0, 1fr); min-width: 0; }
+.week-day { margin: 0; padding: 10px 8px 6px; border-left: 1px solid var(--rule); color: var(--ink-soft); font-size: var(--text-body); font-weight: 500; }
+.week-day b { color: var(--ink); font-weight: 600; }
+.week-day.is-today b { padding: 1px 6px; border-radius: 4px; background: var(--ink); color: var(--on-ink); }
+.week-due { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 3px; min-width: 0; min-height: 30px; padding: 2px 4px 8px 6px; border: solid var(--rule); border-width: 0 0 1px 1px; }
+.week-due .flag { gap: 4px; font-size: var(--text-tiny); }
+.week-corner { border-bottom: 1px solid var(--rule); }
+.hours { position: relative; color: var(--ink-soft); font-size: var(--text-tiny); }
+.hours span { position: absolute; top: calc(var(--start) * var(--hour)); right: 8px; transform: translateY(-55%); }
+.day-hours { position: relative; border-left: 1px solid var(--rule); background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--hour) - 1px), var(--rule) calc(var(--hour) - 1px) var(--hour)); }
+.day-hours .block { position: absolute; top: calc(var(--start) * var(--hour) + 1px); right: 4px; left: 3px; flex-direction: column; justify-content: flex-start; gap: 0; height: calc(var(--hours) * var(--hour) - 3px); padding: 3px 7px; line-height: 1.3; }
+.day-hours .block > span:first-child { flex: none; max-width: 100%; white-space: nowrap; }
+.day-hours .block small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-hours .block.is-short { flex-direction: row; justify-content: space-between; gap: 4px; }
+.day-hours .now-line { position: absolute; top: calc(var(--start) * var(--hour)); right: 0; left: 0; z-index: 2; }
+.agenda { display: none; }
+
+/* Course: the width of a block is its weight, and its height is the score */
+.course-page { grid-template: "head head head" auto "grade grade grade" minmax(20rem, 1fr) "one two three" auto / 1.05fr 1fr 1fr; }
+.course-page > .page-head { grid-area: head; }
+.grade { --names: 3.25rem; grid-area: grade; display: grid; grid-template-rows: auto minmax(0, 1fr); margin: 0 var(--gutter) 14px; }
+.panel p + .quote { margin-top: 12px; }
+.grade-says { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; padding-top: 18px; }
+.grade-says p { font-size: var(--text-lead); font-weight: 500; letter-spacing: -0.015em; }
+.grade-groups { position: relative; display: flex; gap: 10px; margin-top: 30px; }
+.grade-group { flex: var(--weight) 1 0; min-width: 0; display: grid; grid-template: minmax(0, 1fr) var(--names) / minmax(0, 1fr); }
+.grade-parts { display: flex; align-items: flex-end; gap: 3px; min-width: 0; }
+.grade-parts .block { flex: var(--weight) 1 0; display: block; height: calc(var(--score) * 1%); min-width: 0; padding: 7px 10px; }
+.grade-parts strong { display: block; font-size: var(--text-lead); font-weight: 600; letter-spacing: -0.02em; }
+.grade-parts .is-gone strong { font-size: var(--text-large); }
+.grade-parts .is-thin { padding: 7px 0; text-align: center; }
+.grade-parts .is-thin strong { font-size: var(--text-small); }
+.grade-name { margin: 8px 0 0; color: var(--ink-soft); font-size: var(--text-small); font-weight: 400; letter-spacing: 0; overflow: hidden; white-space: nowrap; }
+.grade-name b { display: inline-block; max-width: calc(100% - 2.5rem); overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; color: var(--ink); font-weight: 600; white-space: nowrap; }
+.grade-goal { position: absolute; right: 0; bottom: calc(var(--names) + var(--score) * (100% - var(--names)) / 100); left: 0; z-index: 1; border-top: 1px dashed var(--control-edge); color: var(--ink-soft); font-size: var(--text-tiny); }
+.grade-goal span { position: absolute; top: -21px; left: 0; }
+
+/* Connect Canvas */
+.connect .column { overflow: auto; }
+.connect .fields { margin-top: 12px; }
+.connect .fields .actions { align-items: center; margin: 0; }
+.column section > .button + p, .connect section > .actions + p { margin-top: 8px; } /* what its button did, or why it is off */
+.step-drawing { display: block; width: 100%; max-width: 30rem; margin: 18px 0 4px; }
+.side .rows > li > div:not(.actions) { flex-basis: 100%; }
+.side .rows > li { flex-wrap: wrap; }
+
+/* Courses, and choosing them */
+.followed h2 { font-size: var(--text-large); overflow-wrap: anywhere; }
+.followed > .button { margin: 8px 8px 0 0; }
+.followed .actions { align-items: center; } /* a link beside a button */
+.followed .actions a { padding: 3px 0; }
+.page-head .field-error { order: 1; align-self: center; margin: 0; color: var(--ink); } /* after the buttons */
+.rows > li:has(> .short-name) { flex-wrap: wrap; }
+.rows > li:has(> .short-name) > div { flex-basis: 13rem; }
+.short-name { flex: 0 1 11rem; }
+.save-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; border-top: 1px solid var(--rule); background: var(--surface); }
+main:has(.save-bar) { scroll-padding-bottom: 5rem; } /* what has the focus stays above the bar */
+
+/* Study */
+.work { display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); gap: 14px; min-height: 0; padding: 20px var(--gutter); }
+.slide { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; padding: 4% 6%; border: 1px solid var(--rule); border-radius: var(--radius-control); overflow: hidden; background: #fdfdfb; color: #1d1d20; }
+.slide img { width: 100%; height: 100%; object-fit: contain; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.pager span { min-width: 110px; color: var(--ink-soft); text-align: center; }
+.note { display: flex; align-items: center; gap: 16px; padding: 11px 14px; border: 1px solid var(--rule); border-radius: var(--radius-control); }
+.note p { flex: 1; }
+/* The block drains as time runs out. The words stand twice, so that they stay readable where the fill ends. */
+.timer { position: relative; height: 246px; margin-bottom: 12px; border: 1.5px dashed var(--course-ink); border-radius: 8px; overflow: hidden; background: var(--surface); color: var(--ink); }
+.timer-planned { position: absolute; top: 12px; left: 16px; color: var(--course-ink); font-size: var(--text-small); font-weight: 500; }
+.timer-words { position: absolute; bottom: 14px; left: 16px; font-weight: 500; }
+.timer-words strong { display: block; font-size: 3.25rem; font-weight: 600; line-height: 1; letter-spacing: -0.04em; }
+.timer-fill { position: absolute; inset: auto 0 0; height: calc(var(--left) * 1%); overflow: hidden; background: var(--course); color: var(--on-course); }
+.timer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.timer-actions .button-main { grid-column: 1 / -1; }
+.side-more h2 { margin: 22px 0 6px; font-size: var(--text-small); }
+
+/* Chat */
+.chat .split { grid-template-columns: minmax(0, 1fr) 380px; }
+.talk { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; padding: 0 var(--gutter) 20px; }
+.messages { position: relative; display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 620px; min-height: 0; margin: 0 auto; padding-bottom: 22px; overflow: auto; scrollbar-width: thin; }
+.messages > * { flex: none; }
+.messages > :first-child { margin-top: auto; }
+.mine { align-self: flex-end; max-width: 80%; padding: 9px 14px; border-radius: 8px; background: var(--raised); overflow-wrap: anywhere; }
+.reply > p { font-size: var(--text-large); }
+.reply .quote { margin-top: 8px; }
+.proposal { margin-top: 10px; padding: 2px 14px 14px; border: 1px solid var(--rule); border-radius: 8px; }
+.proposal .actions { margin-top: 10px; }
+.composer { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 620px; min-height: 46px; margin: 0 auto; padding: 5px 5px 5px 14px; border: 1px solid var(--control-edge); border-radius: 8px; }
+.composer:focus-within { outline: 2px solid var(--ink); outline-offset: 1px; }
+.composer input { flex: 1; min-width: 0; min-height: 34px; border: 0; outline: 0; background: none; }
+.composer input::placeholder { color: var(--ink-soft); opacity: 1; }
+.legend li { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; }
+.legend .block { flex: none; width: 18px; height: 18px; margin-top: 1px; padding: 0; border-radius: 4px; }
+
+@media (max-width: 85rem) {
+  .grade { --names: 4.75rem; }
+  .grade-name { white-space: normal; }
+  .grade-name b { max-width: 100%; }
+}
+
+/* A small window: what stood side by side stands in one column, and the page scrolls */
+@media (max-width: 68rem) {
+  .today .skyline { --hour: 44px; }
+  .today { grid-template: "head" auto "next" auto "sky" auto "due" auto "ask" auto / minmax(0, 1fr); }
+  .course-page { grid-template: "head" auto "grade" auto / minmax(0, 1fr); }
+  .next { border-top: 0; }
+  .today .day:nth-of-type(n + 8) { display: none; }
+  .panel { border-right: 0; }
+  .grade { grid-template-rows: auto 21rem; }
+  .page:has(> .split) { flex: 1 0 auto; }
+  .split, .chat .split { grid-template: auto auto / minmax(0, 1fr); }
+  .side { border: solid var(--rule); border-width: 1px 0 0; }
+  .connect .side { padding-inline: var(--gutter); }
+  .work .slide { height: auto; aspect-ratio: 16 / 10; }
+  .timer { height: 150px; }
+  .study .split { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+  .study .side { border: 0; }
+  .study .side-more { display: none; }
+  .chat .side { display: none; }
+  .page.chat { flex: 1 1 0; min-height: 0; }
+  .chat .split { grid-template-rows: minmax(0, 1fr); }
+}
+
+@media (max-width: 60rem) {
+  /* The grade picture lies on its side: height is the weight, width is the score */
+  .grade { grid-template-rows: auto auto; }
+  .grade-groups { flex-direction: column; gap: 14px; }
+  .grade-group { grid-template-rows: auto auto; }
+  .grade-name { grid-row: 1; margin: 0 0 5px; }
+  .grade-name br { display: none; }
+  .grade-name span { margin-left: 6px; }
+  .grade-parts { flex-direction: column; align-items: flex-start; }
+  .grade-parts .block, .grade-parts .is-thin { flex: none; display: flex; align-items: baseline; justify-content: flex-start; width: calc(var(--score) * 1%); height: calc(var(--weight) * 2px + 22px); padding: 5px 10px; text-align: left; }
+  .grade-goal { top: 0; right: auto; bottom: 0; left: calc(var(--score) * 1%); border: 0; border-left: 1px dashed var(--control-edge); }
+  .grade-goal span { right: 0; left: auto; white-space: nowrap; }
+}
+
+@media (max-width: 44rem) {
+  .rows > li > .short-name { flex: 1 1 100%; margin-left: 34px; } /* under the name */
+  .followed .actions a { padding: 13px 0; }
+  .panel { padding: 20px var(--gutter) 4px; border: 0; }
+
+  .today .page-head { align-items: flex-start; }
+  .next-time { font-size: 3.25rem; }
+  .next .actions .button { flex: 1; }
+  .then { display: none; }
+  /* Other days are only shapes here. Their words stay for screen readers, and the whole day opens the calendar. */
+  .today .skyline { --hour: 34px; --foot: 32px; gap: 6px; margin-top: 8px; }
+  .today .day.is-today { flex: 4.4; }
+  .today .day .block { padding: 2px 6px; }
+  .today .is-today .flag { gap: 4px; padding-left: 0; }
+  .today .day:not(.is-today) :is(.block, .flag) { padding: 0; font-size: 0; }
+  .today .day:not(.is-today) .block > * { font-size: 0; }
+  .today .day:not(.is-today) .flag { justify-content: center; gap: 0; margin: 0; padding-bottom: 3px; }
+  .today .day-name { bottom: -28px; }
+  .today .day:not(.is-today) .day-name { right: 0; left: 0; text-align: center; }
+  .today .day:not(.is-today) .day-name b { font-size: 0; }
+  .today .day:not(.is-today) .day-name::after { content: ""; position: absolute; bottom: -4px; left: -3px; right: -3px; height: 260px; }
+
+  .week, .calendar .side { display: none; }
+  .agenda { display: block; padding: 0 var(--gutter) 20px; }
+  .agenda h2 { margin: 18px 0 8px; font-size: var(--text-large); }
+  .agenda .flag { padding: 4px 0 8px; font-size: var(--text-body); }
+  .agenda .flag time { margin-left: auto; color: var(--ink-soft); font-weight: 500; }
+  .week-strip { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .week-strip a { display: grid; justify-items: center; gap: 5px; padding: 7px 0; border-radius: 7px; color: var(--ink-soft); font-size: var(--text-tiny); font-weight: 500; text-decoration: none; }
+  .week-strip b { color: var(--ink); font-size: var(--text-large); font-weight: 600; }
+  .week-strip .is-today { background: var(--raised); }
+  .week-strip i { display: flex; gap: 2px; height: 6px; }
+  .week-strip .dot { width: 6px; height: 6px; border-radius: 2px; }
+  .agenda-day { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 8px; }
+  .agenda-day time { padding-top: 6px; color: var(--ink-soft); font-size: var(--text-small); text-align: right; }
+  .agenda-day .block > :is(span:first-child, small) { white-space: nowrap; }
+  .agenda-day .block > small { flex: none; }
+  .agenda-day .block { height: calc(var(--hours) * 40px); min-height: 32px; padding: 6px 11px; font-size: var(--text-body); }
+  .agenda-day .now-line { grid-column: 1 / -1; margin: 2px 0; }
+
+  .course-page .page-head { display: block; }
+  .course-page .choice { margin-top: 14px; }
+  .course-page .choice button { flex: 1; padding: 4px; }
+  .grade-says { display: block; }
+  .grade-says .button { margin-top: 12px; }
+
+  .study .side { padding: 0 var(--gutter); border: 0; overflow: visible; }
+  .timer { height: 112px; margin-bottom: 10px; }
+  .timer-words { top: 14px; right: 14px; bottom: auto; left: 14px; display: flex; align-items: baseline; gap: 10px; }
+  .timer-words strong { font-size: 2.6rem; }
+  .timer-fill { inset: auto auto 0 0; width: calc(var(--left) * 1%); height: 36px; }
+  .timer-fill .timer-words { display: none; }
+  .timer-actions { grid-template-columns: repeat(3, 1fr); }
+  .timer-actions .button { padding: 0 6px; }
+  .timer-actions .button-main { grid-column: auto; }
+  .work { display: block; padding: 16px var(--gutter); }
+  .work > * + * { margin-top: 12px; }
+  .slide { padding: 16px 18px; }
+  .note { flex-wrap: wrap; }
+  .note p { flex-basis: 100%; }
+
+  .chat .split { display: block; min-height: 0; margin-top: 8px; }
+  .talk { height: 100%; padding-bottom: 12px; }
+  .messages { gap: 16px; padding-bottom: 14px; }
+  .proposal .actions .button { flex: 1; }
+  .composer { min-height: 56px; }
+  .composer input { font-size: 1rem; }
+}
+
+@media (max-width: 22rem) {
+  .next-time { font-size: var(--text-time); }
+  .today .day .block small { display: none; }
+}
+
+@media (forced-colors: active) {
+  .week-day.is-today b { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
